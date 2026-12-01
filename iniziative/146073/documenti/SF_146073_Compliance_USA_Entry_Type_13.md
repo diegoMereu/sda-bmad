@@ -7,19 +7,20 @@ ticket: null
 compilato_da: "GDL ACN"
 verificato_da: ""
 approvato_da: ""
-versione: "0.3"
+versione: "0.4"
 distribuito_a: "DTO/IT/BASSPDCB/IT AS COR ESPR"
 revisioni:
   - {data: "25/11/2026", versione: "0.1", stato: "Bozza", descrizione: "Prima emissione, fase 1", autore: "ACN"}
   - {data: "25/11/2026", versione: "0.2", stato: "Bozza", descrizione: "Figura 1, allegati allineati al DP (HLD, descrizione, ICD, DDL, schemi drawio)", autore: "ACN"}
   - {data: "26/11/2026", versione: "0.3", stato: "Bozza", descrizione: "Tolti la sezione Riferimenti e vincoli, assunzioni ed esclusioni: resta il solo Open Point sui flussi PDB (informazioni non ancora ricevute); builder non più indicato fuori perimetro", autore: "ACN"}
+  - {data: "01/12/2026", versione: "0.4", stato: "Bozza", descrizione: "Nuova sezione Invio verso BEP (ICD BEP canale file v2.6 e web service v2.2, errori 100/101); verifica sui flussi PDB a carico di BEP, Open Point 1 riformulato; Account Key e Declaration ID sul collo; ce-dichiarato-ldv-pdb e ce-dichiarato-ldv-pdb-sync fra i sistemi impattati; ICD BEP negli allegati", autore: "ACN"}
 ---
 
 # Introduzione
 
 ## Scopo
 
-Il presente documento contiene l'analisi degli impatti funzionali relativi all'Iniziativa "146073 - Compliance USA Entry Type 13 — nuovi campi e controlli sul preadvising". Il documento copre la fase 1 dell'iniziativa (dati di accettazione); la fase 2 (lavorazione Zonos) sarà oggetto di una revisione successiva.
+Il presente documento contiene l'analisi degli impatti funzionali relativi all'Iniziativa "146073 - Compliance USA Entry Type 13 — nuovi campi e controlli sul preadvising". Il documento copre la fase 1 dell'iniziativa (dati di accettazione) e l'invio dei nuovi campi a BEP, anticipato dalla fase 2; la lavorazione Zonos della fase 2 sarà oggetto di una revisione successiva.
 
 ## Definizione, Acronimi e Abbreviazioni
 
@@ -42,7 +43,8 @@ Il presente documento contiene l'analisi degli impatti funzionali relativi all'I
 
 | Id | Tipo | Descrizione | Riferimento |
 |---|---|---|---|
-| 1 | Open Point | Flussi PDB (PDB, PDW, ILP, EUD): non sono ancora state ricevute le informazioni necessarie (nomi e livello di Account Key e Product ID nei messaggi sorgente, regola di verifica). Fino alla ricezione i campi vengono propagati senza controlli e l'adeguamento di `ce-dichiarato-adapter` e del consumer `sew_spedizioni_poste` è rimandato a una seconda tranche della fase 1. | Acquisizione; Verifica Compliance USA; Storicizzazione nelle SEW; Poste |
+| 1 | Open Point | Flussi PDW e ILP e tabelle SEW Poste: non sono ancora state ricevute le informazioni necessarie (nomi e livello di Account Key e Product ID nei messaggi sorgente PDW e ILP, se ancora pertinenti; dettagli del consumer `sew_spedizioni_poste`). Per l'acquisizione da BEP (canale PDB su ANAG_LDV) i nomi sono già noti, `contract_accountKey` e `customsDeclaration_items[].productId`. L'adeguamento di `ce-dichiarato-adapter` e del consumer `sew_spedizioni_poste` è rimandato a una seconda tranche della fase 1. | Acquisizione; Storicizzazione nelle SEW; Poste |
+| 2 | Vincolo | La verifica Compliance USA sui canali PDB (`PDB_*`, `EUD_*`) è a carico di BEP, con gli errori 100 e 101 degli ICD BEP aggiornati. La catena di preadvising non applica regole di compliance a questi canali: propaga i campi e li invia a BEP. | Verifica Compliance USA; Invio verso BEP |
 
 # Obiettivo dell'iniziativa
 
@@ -57,6 +59,7 @@ Gli obiettivi della fase 1 sono:
 - propagare i campi senza alterazioni attraverso validazione, orchestrazione e smistamento, mantenendo la loro cardinalità;
 - renderli disponibili nella persistenza, negli eventi di stato e nelle API di consultazione;
 - storicizzarli nelle tabelle SEW;
+- inviarli a BEP nella richiesta di creazione della LDV dei flussi PDB, dove BEP ne verifica obbligatorietà e formato;
 - non alterare il comportamento per le spedizioni non soggette e per i preavvisi che non portano i nuovi campi.
 
 # Soluzione
@@ -67,6 +70,7 @@ La soluzione descritta di seguito tratta i seguenti temi:
 - l'acquisizione dei campi nella catena;
 - la validazione e la propagazione dei campi nella catena;
 - la verifica Compliance USA in fase di associazione della LDV;
+- l'invio verso BEP dei flussi PDB;
 - lo smistamento verso i sistemi di destinazione;
 - il tracciamento, la persistenza e la consultazione;
 - la storicizzazione nelle tabelle SEW.
@@ -85,9 +89,9 @@ I nuovi campi vengono aggiunti al tracciato unico con i nomi seguenti. Sono opzi
 
 | Campo | Posizione nel tracciato | Cardinalità | Lunghezza | Fase |
 |---|---|---|---|---|
-| `zonos_account_key` | testata della spedizione (`spedizione[]`) | una per spedizione | 52 caratteri | 1 |
+| `zonos_account_key` | collo (`spedizione[].collo[]`) | una per LDV, ripetuta sui colli della spedizione | 52 caratteri | 1 |
 | `zonos_product_id` | articolo (`spedizione[].collo[].articolo[]`) | uno per articolo | da 1 a 255 caratteri | 1 |
-| `zonos_declaration_id` | testata della spedizione (`spedizione[]`) | una per spedizione | 13 caratteri | predisposto in fase 1, valorizzato in fase 2 |
+| `zonos_declaration_id` | collo (`spedizione[].collo[]`) | una per LDV | 13 caratteri | predisposto in fase 1, valorizzato in fase 2 |
 
 Tabella 1: Nuovi campi del tracciato unico
 
@@ -96,9 +100,8 @@ Esempio, con valori fittizi:
 ```json
 {
   "spedizione": [{
-    "zonos_account_key": "TESTAK0000000000000000000000000000000000000000000001",
-    "zonos_declaration_id": null,
     "collo": [{
+      "zonos_account_key": "credential_live_00000000-0000-0000-0000-000000000001",
       "articolo": [
         { "posizione": "1", "codice_taric": "6109100010", "zonos_product_id": "PRD-TEST-0001" },
         { "posizione": "2", "codice_taric": "6203420000", "zonos_product_id": "PRD-TEST-0002" }
@@ -151,7 +154,7 @@ La verifica viene eseguita da `ce-dichiarato-ldv`, la lavorazione che assegna o 
 La verifica non si applica:
 
 - ai preavvisi dei portali e del web service, lavorati da `ce-dichiarato-ldv` con il processo semplificato;
-- ai flussi PDB (PDB, PDW, ILP, EUD), che non passano da `ce-dichiarato-ldv` (Open Point 1).
+- ai flussi PDB (`PDB_*`, `EUD_*`), che non passano da `ce-dichiarato-ldv`: per questi la verifica la fa BEP alla creazione della LDV, con gli errori 100 e 101 (Vincolo 2, sezione Invio verso BEP).
 
 ### Spedizioni soggette
 
@@ -195,6 +198,61 @@ Tabella 4: Esiti della verifica
 
 Ulteriori dettagli: il ms `ce-dichiarato-ldv`, namespace OpenShift `corriere-espresso-preadvising`, legge `preadvising.enrichment.ldv` e scrive l'esito della lavorazione, con i nuovi campi, su `preadvising.enrichment`.
 
+## Invio verso BEP
+
+### Servizi e canali
+
+Per i flussi PDB la LDV viene creata da BEP. Due lavorazioni dell'orchestratore costruiscono la richiesta di creazione e ne ricevono l'esito:
+
+| Lavorazione | Canali | Interfaccia BEP | ICD |
+|---|---|---|---|
+| `ce-dichiarato-ldv-pdb` | `PDB_*` (InvioFile, InvioSystem, InvioEasy, Stampa Massiva), `EUD_INVIOSYSTEM` | richiesta su topic Kafka `PACCHI.MEDIATION.BEP.<canale>REQUEST`, esito su `PACCHI.BEP.MEDIATION.<canale>RESPONSE` | Canale file Kafka, versione 2.6 |
+| `ce-dichiarato-ldv-pdb-sync` | `EUD_INVIOFILE` (EURODIS) | servizio REST sincrono di creazione della lettera di vettura (`createWaybill`) | Canale web service REST/JSON, versione 2.2 |
+
+Tabella 5: Lavorazioni verso BEP
+
+Con l'iniziativa le due lavorazioni riconoscono i nuovi campi, li inviano a BEP e li conservano nel tracciato che restituiscono all'orchestratore su `preadvising.enrichment`.
+
+### Campi inviati
+
+| Campo del tracciato unico | Campo della richiesta BEP | Regola |
+|---|---|---|
+| `spedizione[].collo[].zonos_account_key` | `accountKey`, in testata | Il primo valore presente fra i colli della richiesta (anche nel caso andata e ritorno, inviato in un'unica richiesta); BEP lo riporta su tutte le LdV della richiesta |
+| `spedizione[].collo[].articolo[].zonos_product_id` | `waybills[].data.declared[].items[].productId` | Sull'articolo della richiesta che corrisponde all'articolo del tracciato, senza trasformazioni |
+| `spedizione[].collo[].zonos_declaration_id` | non inviato | Riservato alla fase 2 |
+
+Tabella 6: Campi inviati a BEP
+
+Un valore vuoto o di soli spazi vale come non valorizzato e non viene inviato. Una richiesta per una spedizione senza i nuovi campi resta identica a quella di oggi. Se i colli della stessa richiesta portano Account Key diverse, viene inviata la prima e la differenza viene segnalata nei log applicativi, senza riportare i valori. I valori dei nuovi campi non compaiono mai nei log.
+
+Le lavorazioni non verificano obbligatorietà e formato: la verifica è di BEP (Vincolo 2). Per BEP i campi sono obbligatori per le spedizioni di merce verso gli USA, cioè con destinatario USA (`receiver.country` uguale a `USA1`) e codice contenuto diverso da `91` (documenti); l'`accountKey` ha il formato `credential_live_` seguito da un UUID (52 caratteri) e il `productId` è lungo al massimo 255 caratteri.
+
+### Errori di BEP sui nuovi campi
+
+BEP segnala i nuovi campi mancanti o non conformi con gli errori 100 e 101:
+
+| Codice | Testo restituito da BEP |
+|---|---|
+| 100 | `Dati obbligatori mancanti: accountKey (obbligatorio per spedizioni merce verso USA)` |
+| 100 | `Dati obbligatori mancanti: productId articolo <n> (obbligatorio per spedizioni merce verso USA)` |
+| 101 | `Dati non conformi: accountKey (formato atteso credential_live_XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)` |
+| 101 | `Dati non conformi: productId articolo <n> (lunghezza massima 255 caratteri)` |
+
+Tabella 7: Errori BEP sui nuovi campi
+
+L'errore torna nel tracciato come esito `KO` della lavorazione e il preavviso viene scartato come per gli altri errori di BEP: l'orchestratore registra l'errore e pubblica lo stato `PREADVISING_PARZIALE_E_BLOCCATO`.
+
+| Lavorazione | Descrizione dell'errore nel tracciato | Campo in errore in console |
+|---|---|---|
+| `ce-dichiarato-ldv-pdb` | `BEP:<codice>-<campo>: <testo BEP>`, con il campo ricondotto al nome del tracciato, per esempio `BEP:100-zonos_account_key: Dati obbligatori mancanti: accountKey (obbligatorio per spedizioni merce verso USA)` o `BEP:101-zonos_product_id: Dati non conformi: productId articolo 2 (lunghezza massima 255 caratteri)` | `zonos_account_key` o `zonos_product_id` |
+| `ce-dichiarato-ldv-pdb-sync` | `PDB:<codice>-<testo BEP>`, come oggi per tutti gli errori di BEP, per esempio `PDB:100-Dati obbligatori mancanti: accountKey (obbligatorio per spedizioni merce verso USA)` | il testo prima dei due punti (`Dati obbligatori mancanti` o `Dati non conformi`); il nome del campo e l'articolo sono nella descrizione |
+
+Tabella 8: Errori BEP nel tracciato
+
+I nomi dei campi `costCenterCode` e `fileRecordOrder`, corretti nelle nuove versioni degli ICD, coincidono con quelli già inviati: non richiedono interventi.
+
+Ulteriori dettagli: i ms `ce-dichiarato-ldv-pdb` e `ce-dichiarato-ldv-pdb-sync`, namespace OpenShift `corriere-espresso-preadvising`. `ce-dichiarato-ldv-pdb` legge `preadvising.enrichment.pdb`, scrive i topic di richiesta BEP del canale, legge i topic di esito e scrive `preadvising.enrichment`; `ce-dichiarato-ldv-pdb-sync` legge `preadvising.enrichment.bepsync`, invoca il servizio REST di BEP e scrive `preadvising.enrichment`.
+
 ## Smistamento
 
 `ce-dichiarato-smistatore` legge il preavviso completato e lo inoltra su `preadvising.completed.poste` o su `preadvising.completed.sda` secondo il canale. I nuovi campi vengono inoltrati identici su entrambi i topic, ciascuno nella propria posizione; per i preavvisi che non li contengono il messaggio resta quello di oggi, senza le nuove chiavi. Il tracciato verso i palmari non riceve i nuovi campi.
@@ -228,7 +286,7 @@ Il consumer `sew_spedizioni` legge i preavvisi SDA completati e li scrive nelle 
 | `zonos_account_key` | `char(52)`, default `''` | `sew_spedizioni_work` |
 | `zonos_declaration_id` | `char(13)`, default `''` | `sew_spedizioni_work` |
 
-Tabella 5: Nuove colonne lato SDA
+Tabella 9: Nuove colonne lato SDA
 
 Le colonne vengono aggiunte con istruzioni DDL eseguite dal DBA prima che i campi arrivino valorizzati; lo script è nell'allegato 4. Il Product ID non viene storicizzato lato SDA, perché il consumer non scrive una tabella articoli.
 
@@ -249,6 +307,9 @@ Ulteriori dettagli: il consumer `consumer-sew_sped` del repository `sda-ldv-prea
 | Catena preadvising | `ce-dichiarato-bff` | Nuovi campi nelle API di consultazione e nella risottomissione | Esistente |
 | Catena preadvising | `ce-event-handler-event-store` | Nessuna modifica al software, verifica di non regressione | Esistente |
 | Catena preadvising | `ce-event-handler-monitoring` | Nessuna modifica al software, verifica di non regressione | Esistente |
+| Catena preadvising | `ce-dichiarato-ldv-pdb` | Propagazione dei nuovi campi e invio a BEP (`accountKey`, `productId`) sul canale file Kafka; errori BEP 100/101 ricondotti ai nuovi campi | Esistente |
+| Catena preadvising | `ce-dichiarato-ldv-pdb-sync` | Propagazione dei nuovi campi e invio a BEP (`accountKey`, `productId`) sul servizio REST di creazione LDV | Esistente |
+| BEP | Creazione LDV (canale file e web service) | Verifica dei nuovi campi ed errori 100/101 (adeguamento a cura di BEP, ICD versioni 2.6 e 2.2) | Esistente |
 | Catena preadvising | `ce-dichiarato-adapter` | Acquisizione dei campi da PDB, PDW e ILP (seconda tranche) | Esistente |
 | SDA | `consumer-sew_sped` | Scrittura dei nuovi campi in `sew_spedizioni_work` | Esistente |
 | SDA | `producer-sew-sped` | Invio dei nuovi campi da portali e web service | Esistente |
@@ -256,7 +317,7 @@ Ulteriori dettagli: il consumer `consumer-sew_sped` del repository `sda-ldv-prea
 | Informix SDA | `sew_spedizioni_work` | Nuove colonne (DDL) | Esistente |
 | Informix Poste | `sew_spedizioni_poste`, `sew_spedizioni_poste_inter` | Nuove colonne (DDL, seconda tranche) | Esistente |
 
-Tabella 6: Sistemi impattati
+Tabella 10: Sistemi impattati
 
 # Allegati
 
@@ -268,3 +329,5 @@ Tabella 6: Sistemi impattati
 | 4 | DDL | Script DDL Informix delle colonne `zonos_*` su `sew_spedizioni_work`, con verifica e rollback, versione 0.3 | ddl-sew-146073.md |
 | 5 | Figura | Schema drawio della soluzione: catena di preadvising e punti di intervento (Figura 1) | fig-1-architettura.drawio |
 | 6 | Figura | Schema drawio dei flussi dati, con la numerazione del Documento di Progettazione | fig-2-flussi-dati.drawio |
+| 7 | ICD | ICD BEP Mediation, canale file su Kafka, versione 2.6 (`accountKey`, `productId`, errori 100 e 101) | ICD_BEP_MEDIATION_CanaleFile_KAFKA_v2.6 |
+| 8 | ICD | ICD BEP canale web service REST/JSON, versione 2.2 (`accountKey`, `productId`, errori 100 e 101) | ICD_BEP_ALL_CanaleWEBSERVICE_RESTJSON_v2.2 |

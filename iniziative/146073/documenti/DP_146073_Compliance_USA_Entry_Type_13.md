@@ -8,11 +8,12 @@ approvazione: {nome: "", struttura: ""}
 revisioni:
   - {versione: "0.1", data: "25/11/2026", paragrafi: "Tutti", motivazioni: "Prima emissione, fase 1 primo passo"}
   - {versione: "0.2", data: "26/11/2026", paragrafi: "1, 1.2, 3.1, Allegati", motivazioni: "Risorse OpenShift di Sviluppo, Collaudo e Produzione lette dai repository dei microservizi, Figure 1 e 2, allineamento alla SF 0.2"}
+  - {versione: "0.3", data: "01/12/2026", paragrafi: "1, 1.1, 1.2, 2.1, Allegati", motivazioni: "Invio di Account Key e Product ID a BEP: ce-dichiarato-ldv-pdb (Kafka, ICD canale file v2.6) e ce-dichiarato-ldv-pdb-sync (REST createWaybill, ICD web service v2.2), flussi 23-28; verifica sui flussi PDB a carico di BEP; Account Key e Declaration ID sul collo; allineamento alla SF 0.4"}
 ---
 
 # Architettura Applicativa
 
-L'iniziativa adegua la catena di preadvising del Corriere Espresso alla normativa USA Entry Type 13 per le spedizioni con merce dirette negli USA. Nella fase 1, oggetto di questo documento, il tracciato unico porta tre nuovi campi: `zonos_account_key` (per spedizione, 52 caratteri), `zonos_product_id` (per articolo, da 1 a 255 caratteri) e `zonos_declaration_id` (per spedizione, 13 caratteri, solo predisposto per la fase 2). I campi attraversano la catena esistente senza trasformazioni fino alla tabella SEW `sew_spedizioni_work`; la verifica di presenza e lunghezza sulle spedizioni soggette si esegue in `ce-dichiarato-ldv`, nel processo normale dei flussi SDA, e produce gli scarti `1320`…`1323`. Non sono previsti nuovi microservizi né nuove risorse infrastrutturali. La lavorazione Zonos e l'invio dei campi a BEP appartengono alla fase 2 e non sono descritti qui. Le regole funzionali sono descritte nella Specifica Funzionale dell'iniziativa (allegato SF_146073_Compliance_USA_Entry_Type_13, versione 0.2).
+L'iniziativa adegua la catena di preadvising del Corriere Espresso alla normativa USA Entry Type 13 per le spedizioni con merce dirette negli USA. Nella fase 1, oggetto di questo documento, il tracciato unico porta tre nuovi campi: `zonos_account_key` (sul collo, una per LDV, 52 caratteri), `zonos_product_id` (per articolo, da 1 a 255 caratteri) e `zonos_declaration_id` (sul collo, 13 caratteri, solo predisposto per la fase 2). I campi attraversano la catena esistente senza trasformazioni fino alla tabella SEW `sew_spedizioni_work`; la verifica di presenza e lunghezza sulle spedizioni soggette si esegue in `ce-dichiarato-ldv`, nel processo normale dei flussi SDA, e produce gli scarti `1320`…`1323`. Non sono previsti nuovi microservizi né nuove risorse infrastrutturali. Sui flussi PDB i campi vengono inviati a BEP nella richiesta di creazione della LDV, `accountKey` e `productId`: da `ce-dichiarato-ldv-pdb` su Kafka (ICD canale file 2.6) e da `ce-dichiarato-ldv-pdb-sync` con il servizio REST `createWaybill` (ICD web service 2.2). La verifica sui flussi PDB la fa BEP, con gli errori 100 e 101. La lavorazione Zonos appartiene alla fase 2 e non è descritta qui. Le regole funzionali sono descritte nella Specifica Funzionale dell'iniziativa (allegato SF_146073_Compliance_USA_Entry_Type_13, versione 0.4).
 
 ## Business Architecture – Preadvising Compliance USA
 
@@ -27,7 +28,8 @@ L'iniziativa adegua la catena di preadvising del Corriere Espresso alla normativ
 | Preadvising | Orchestrazione | CE (AP-00988) / `ce-dichiarato-orchestratore` (PK-03089) | Conserva i tre campi su MongoDB e attraverso le lavorazioni; li protegge nel merge con le lavorazioni che non li conoscono (`check-ldv`, `ldv-pdb`, `ldv-bep-sync`, `enrichment_bep`); trasforma lo scarto di compliance nell'evento `PREADVISING_PARZIALE_E_BLOCCATO` | S | Esistente |
 | Preadvising | Assegnazione LDV e verifica Compliance USA | CE (AP-00988) / `ce-dichiarato-ldv` (PK-03089) | Propaga i tre campi; nel processo normale (`IS`, `IF`, `IE`), dopo l'assegnazione della LDV, riconosce le spedizioni soggette e verifica Account Key e Product ID (errori `1320`…`1323`), con abilitazione spenta di default. Non verifica nel processo semplificato dei portali | S | Esistente |
 | Preadvising | Determinazione del prodotto | CE (AP-00988) / ce-rules (PK-03089) | Calcola il codice prodotto della LDV, usato dalla verifica; nessuna modifica | N | Esistente |
-| Preadvising | Creazione LDV su PDB/BEP | CE (AP-00988) / `ce-dichiarato-ldv-pdb`, `ce-dichiarato-ldv-pdb-sync` (PK-03089) | Lavorazioni dei flussi PDB: non conoscono i campi, che l'orchestratore conserva. Nessuna verifica di compliance sui flussi PDB fino alle specifiche di Poste | N | Esistente |
+| Preadvising | Creazione LDV su PDB/BEP | CE (AP-00988) / `ce-dichiarato-ldv-pdb`, `ce-dichiarato-ldv-pdb-sync` (PK-03089) | Lavorazioni dei flussi PDB: propagano i tre campi e inviano a BEP `accountKey` (primo `zonos_account_key` dei colli) e `productId` (per articolo); `ce-dichiarato-ldv-pdb` riconduce gli errori BEP 100/101 ai campi `zonos_*`. Nessuna verifica lato preadvising | S | Esistente |
+| Preadvising | Creazione LDV e verifica Compliance USA dei flussi PDB | BEP (AP DA DEFINIRE) / creazione LDV, canale file e web service | Verifica obbligatorietà e formato di `accountKey` e `productId` per le spedizioni di merce verso gli USA, errori 100/101. Adeguamento a cura di BEP (ICD 2.6 e 2.2), fuori dal perimetro di questo documento | S | Esistente |
 | Preadvising | Smistamento | CE (AP-00988) / `ce-dichiarato-smistatore` (PK-03089) | Propaga i campi su `preadvising.completed.sda` e `preadvising.completed.poste`, solo se valorizzati; non li invia ai palmari | S | Esistente |
 | Preadvising | Storicizzazione SEW SDA | SDA (AP DA DEFINIRE) / `sda-ldv-preadv-consumer`, modulo `consumer-sew_sped` (PK DA DEFINIRE) | Scrive `zonos_account_key` e `zonos_declaration_id` su `sew_spedizioni_work`, solo quando valorizzati | S | Esistente |
 | Preadvising | Base dati SEW SDA | Informix SDA (AP DA DEFINIRE) / tabella `sew_spedizioni_work` | Nuove colonne `zonos_account_key`, `zonos_declaration_id`, `zonos_product_id` (DDL a cura del DBA) | S | Esistente |
@@ -42,7 +44,7 @@ Tabella 1: Business Architecture – Preadvising Compliance USA
 
 ## Information System Architecture
 
-I campi nascono nei sistemi di acquisizione: il builder per i file dei clienti, fuori perimetro, e il producer `producer-sew-sped` per portali e web service. Entrano nella catena su `preadvising.pre-enrichment` e la percorrono fino a `preadvising.completed`, con il validatore e l'orchestratore che li conservano su MongoDB. `ce-dichiarato-ldv` li verifica nella lavorazione `ldv`, e l'eventuale scarto raggiunge monitoraggio ed event store tramite `preadvising.evensource`. Lo smistatore li inoltra sulle uscite SDA e Poste e `consumer-sew_sped` li storicizza in `sew_spedizioni_work`. I flussi dei componenti della seconda tranche della fase 1 (adapter, `consumer-sew_sped_poste`) non sono riportati.
+I campi nascono nei sistemi di acquisizione: il builder per i file dei clienti, fuori perimetro, e il producer `producer-sew-sped` per portali e web service. Entrano nella catena su `preadvising.pre-enrichment` e la percorrono fino a `preadvising.completed`, con il validatore e l'orchestratore che li conservano su MongoDB. `ce-dichiarato-ldv` li verifica nella lavorazione `ldv`, e l'eventuale scarto raggiunge monitoraggio ed event store tramite `preadvising.evensource`. Lo smistatore li inoltra sulle uscite SDA e Poste e `consumer-sew_sped` li storicizza in `sew_spedizioni_work`. Sui flussi PDB, `ce-dichiarato-ldv-pdb` e `ce-dichiarato-ldv-pdb-sync` inviano i campi a BEP e restituiscono all'orchestratore il tracciato con i campi e l'esito (flussi 23-28, non ancora disegnati nella Figura 2). I flussi dei componenti della seconda tranche della fase 1 (adapter, `consumer-sew_sped_poste`) non sono riportati.
 
 ![Figura 2: Information System Architecture – Preadvising Compliance USA](fig-2-flussi-dati.png)
 
@@ -59,7 +61,7 @@ I campi nascono nei sistemi di acquisizione: il builder per i file dei clienti, 
 | Flusso dati 9 | `ce-dichiarato-orchestratore` invia il tracciato a `ce-dichiarato-ldv` tramite il topic `preadvising.enrichment.ldv` (lavorazione `ldv`, flussi SDA `IS`, `IF`, `IE` e portali). |
 | Flusso dati 10 | `ce-dichiarato-ldv` assegna o genera la LDV e ottiene da ce-rules il codice prodotto (chiamata esistente, invariata). |
 | Flusso dati 11 | `ce-dichiarato-ldv`, nel processo normale, verifica le spedizioni soggette e pubblica su `preadvising.enrichment` il tracciato con i tre campi invariati e l'esito: `OK`, oppure `KO` con il primo errore fra `1320`…`1323`. |
-| Flusso dati 12 | `ce-dichiarato-orchestratore` invia il tracciato alle lavorazioni dei flussi PDB (`preadvising.enrichment.pdb`, `preadvising.enrichment.bepsync`) e ne fonde gli esiti escludendo i tre campi dal merge (`campi-esclusi`), così che non si perdano. |
+| Flusso dati 12 | `ce-dichiarato-orchestratore` invia il tracciato alle lavorazioni dei flussi PDB (`preadvising.enrichment.pdb` verso `ce-dichiarato-ldv-pdb`, `preadvising.enrichment.bepsync` verso `ce-dichiarato-ldv-pdb-sync`) e ne fonde gli esiti escludendo i tre campi dal merge (`campi-esclusi`). |
 | Flusso dati 13 | In caso di scarto, `ce-dichiarato-orchestratore` pubblica sul topic `preadvising.evensource` l'evento `PREADVISING_PARZIALE_E_BLOCCATO` con la mappa degli errori (es. `1320`). |
 | Flusso dati 14 | `ce-event-handler-event-store` e `ce-event-handler-monitoring` consumano gli eventi da `preadvising.evensource`, senza modifiche; il monitoraggio mostra gli errori `1320`…`1323` come gli altri errori di business. |
 | Flusso dati 15 | `ce-dichiarato-orchestratore` pubblica il tracciato completato, con i tre campi, sul topic `preadvising.completed`. |
@@ -70,6 +72,13 @@ I campi nascono nei sistemi di acquisizione: il builder per i file dei clienti, 
 | Flusso dati 20 | `ce-dichiarato-bff` legge il preavviso, con i tre campi, da `dichiarato_events` per le API di dettaglio e ricerca, e lo risottomette su un topic della catena senza perderli. |
 | Flusso dati 21 | `ce-dichiarato-validatore` pubblica gli eventi di stato del preavviso, che contengono il tracciato con i tre campi, sul topic `preadvising.evensource`. |
 | Flusso dati 22 | `ce-event-handler-monitoring` pubblica i messaggi per la console di monitoraggio sul topic `PRE-ADV.MONITORAGGIO-CAMBIO-STATO`, con i codici `1320`…`1323` come gli altri errori; il messaggio non riceve i nuovi campi. |
+
+| Flusso dati 23 | `ce-dichiarato-ldv-pdb` pubblica la richiesta di creazione LDV sul topic BEP del canale (`PACCHI.MEDIATION.BEP.INVIOFILEREQUEST`, `…INVIOSYSTEMREQUEST`, `…RICHMASSIVAREQUEST`, `…INVIOEASYREQUEST`) con `accountKey` in testata e `productId` sugli articoli, solo se valorizzati; senza i campi la richiesta resta quella di oggi. |
+| Flusso dati 24 | BEP verifica i campi (spedizioni di merce verso gli USA) e pubblica l'esito sul topic di risposta del canale (`PACCHI.BEP.MEDIATION.<canale>RESPONSE`), con gli errori 100/101 sui campi mancanti o non conformi; `ce-dichiarato-ldv-pdb` lo consuma. |
+| Flusso dati 25 | `ce-dichiarato-ldv-pdb` rilegge il tracciato da `dichiarato_events` (lettura esistente, ora con i tre campi). |
+| Flusso dati 26 | `ce-dichiarato-ldv-pdb` pubblica su `preadvising.enrichment` il tracciato con i tre campi e l'esito; un errore 100/101 sui nuovi campi diventa `KO` con descrizione `BEP:<codice>-zonos_account_key: …` o `BEP:<codice>-zonos_product_id: …`. |
+| Flusso dati 27 | `ce-dichiarato-ldv-pdb-sync` invoca il servizio REST `createWaybill` di BEP con `accountKey` e `productId`, solo se valorizzati, e riceve in risposta l'esito, con gli errori 100/101. |
+| Flusso dati 28 | `ce-dichiarato-ldv-pdb-sync` pubblica su `preadvising.enrichment` il tracciato con i tre campi e l'esito; un errore 100/101 diventa `KO` con descrizione `PDB:<codice>-<testo BEP>`. |
 
 Tabella 2: Information System Architecture – Flussi dati
 
@@ -88,7 +97,10 @@ Tutti i componenti sono esistenti. I microservizi `ce-` seguono lo stack standar
 | `ce-dichiarato-bff` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente (DTO) |
 | `ce-event-handler-event-store` | Microservizio | DA DEFINIRE | Application | Esistente (nessuna modifica) |
 | `ce-event-handler-monitoring` | Microservizio | DA DEFINIRE | Application | Esistente (nessuna modifica) |
-| `ce-dichiarato-ldv-pdb`, `ce-dichiarato-ldv-pdb-sync` | Microservizio | DA DEFINIRE | Application | Esistente (nessuna modifica) |
+| `ce-dichiarato-ldv-pdb` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente (DTO, request BEP, etichette errori 100/101) |
+| `ce-dichiarato-ldv-pdb-sync` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente (DTO, request `createWaybill`) |
+| BEP, creazione LDV (canale file e web service) | Sistema esterno | ICD 2.6 e 2.2 | Application | Esistente (adeguamento a cura di BEP) |
+| `PACCHI.MEDIATION.BEP.*REQUEST`, `PACCHI.BEP.MEDIATION.*RESPONSE` | Topic Kafka | Non applicabile | Integration | Esistente (nuovi campi e codici di errore) |
 | ce-rules | Microservizio | DA DEFINIRE | Application | Esistente (nessuna modifica) |
 | `sda-ldv-preadv-consumer` – `consumer-sew_sped` | Applicazione Java 8, client Kafka 2.2, JDBC Informix | DA DEFINIRE | Application | Esistente (scrittura delle nuove colonne) |
 | `sda-ldv-preadv-consumer` – `producer-sew-sped` | Batch Java 8, client Kafka, JDBC Informix | DA DEFINIRE | Application | Esistente (lettura delle nuove colonne) |
@@ -131,6 +143,12 @@ Tabella 3: Preadvising Compliance USA – dettaglio applicativi
 | Flusso 20 | MongoDB | `ce-dichiarato-bff` | Collection `dichiarato_events` | Sincrona | Su richiesta dell'operatore; invariata | DA DEFINIRE | stima: 3-4 KB | DA DEFINIRE | Esistente (nuovi campi) |
 | Flusso 21 | Kafka | `ce-dichiarato-validatore` | Topic `preadvising.evensource` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente (nuovi campi) |
 | Flusso 22 | Kafka | `ce-event-handler-monitoring` | Topic `PRE-ADV.MONITORAGGIO-CAMBIO-STATO` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: inferiore a 1 KB | DA DEFINIRE | Esistente (nuovi codici di errore) |
+| Flusso 23 | Kafka | `ce-dichiarato-ldv-pdb` | Topic `PACCHI.MEDIATION.BEP.<canale>REQUEST` | Asincrona | A evento, una richiesta per spedizione (andata e ritorno in una richiesta); invariata | DA DEFINIRE (volumi) | stima: 2-3 KB (52 caratteri in più per richiesta, fino a 255 per articolo) | DA DEFINIRE | Esistente (nuovi campi) |
+| Flusso 24 | Kafka | BEP, topic `PACCHI.BEP.MEDIATION.<canale>RESPONSE` | `ce-dichiarato-ldv-pdb` | Asincrona | A evento, una risposta per richiesta; invariata | DA DEFINIRE (volumi) | stima: circa 1 KB | DA DEFINIRE | Esistente (nuovi codici di errore) |
+| Flusso 25 | MongoDB | `ce-dichiarato-ldv-pdb` | Collection `dichiarato_events` | Sincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente (nuovi campi) |
+| Flusso 26 | Kafka | `ce-dichiarato-ldv-pdb` | Topic `preadvising.enrichment` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente (nuovi campi) |
+| Flusso 27 | https (REST/JSON) | `ce-dichiarato-ldv-pdb-sync` | BEP, servizio `createWaybill` | Sincrona | A evento, una chiamata per spedizione; invariata | DA DEFINIRE (volumi) | stima: 2-3 KB | DA DEFINIRE | Esistente (nuovi campi e codici di errore) |
+| Flusso 28 | Kafka | `ce-dichiarato-ldv-pdb-sync` | Topic `preadvising.enrichment` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente (nuovi campi) |
 
 Tabella 4: Preadvising Compliance USA – dettaglio flussi
 
@@ -209,10 +227,12 @@ Tabella 10: Openshift Cloud
 
 | Codice Documento | Nome |
 |---|---|
-| SF_146073_Compliance_USA_Entry_Type_13 | Specifica Funzionale dell'iniziativa 146073 - Compliance USA Entry Type 13 — nuovi campi e controlli sul preadvising, versione 0.2 |
+| SF_146073_Compliance_USA_Entry_Type_13 | Specifica Funzionale dell'iniziativa 146073 - Compliance USA Entry Type 13 — nuovi campi e controlli sul preadvising, versione 0.4 |
 | HLD_146073_dati_preadvising_fase_1 | HLD v.1 del 09/11/2026 "Dazi dati preadvising", fase 1 |
 | 20261116_descrizione_compliance_usa_entry_type_13 | Descrizione generale dell'iniziativa Compliance USA Entry Type 13 |
 | ddl-sew-146073 | Script DDL Informix delle colonne `zonos_*` su `sew_spedizioni_work`, con verifica e rollback |
 | ICD_PREADVISING_LDV_EVENT_SOURCE | ICD del tracciato unico preadvising, da aggiornare con i campi `zonos_*` (versione DA DEFINIRE) |
 | fig-1-architettura | Schema drawio della catena di preadvising e dei punti di intervento della fase 1 (Figura 1) |
-| fig-2-flussi-dati | Schema drawio dei flussi dati, frecce numerate da 1 a 22 come la Tabella 2 (Figura 2) |
+| fig-2-flussi-dati | Schema drawio dei flussi dati, frecce numerate da 1 a 22 come la Tabella 2 (Figura 2); i flussi 23-28 verso BEP non sono ancora disegnati |
+| ICD_BEP_MEDIATION_CanaleFile_KAFKA_v2.6 | ICD BEP Mediation, canale file su Kafka, versione 2.6 (`accountKey`, `productId`, errori 100 e 101) |
+| ICD_BEP_ALL_CanaleWEBSERVICE_RESTJSON_v2.2 | ICD BEP canale web service REST/JSON, versione 2.2 (`accountKey`, `productId`, errori 100 e 101) |
