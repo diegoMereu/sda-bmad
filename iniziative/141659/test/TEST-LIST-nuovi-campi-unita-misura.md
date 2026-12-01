@@ -284,6 +284,177 @@ Osservazioni, non legate ai nuovi campi unità di misura:
    valori non numerici negli importi e nel peso (`importo_contrassegno` `"EU"`, `valore_spedizione` `"T"`, `peso` `"AQ001"`),
    probabile disallineamento del tracciato in ingresso: quando arriveranno, sono il caso per verificare TC-UM-C-007.
 
+### Esempio completo di completed (anonimizzato)
+
+`preadvising.completed` partizione 1 offset 94077, 01/12/2026 11:43:51, canale PDB, primo messaggio dopo il rilascio con `peso_grammi` e `importo_assicurata_centesimi` (nessun PDB dopo il rilascio ha anche `valore_spedizione_centesimi` insieme all'assicurata). Anonimizzato: anagrafiche, indirizzi, telefoni, CF/P.IVA e normalizzazione indirizzo in `TEST99 ...`; id, LDV, codici cliente e coordinate sostituiti con `99...` della stessa lunghezza; tolto `x_canary_*`. Importi, pesi, canale, prodotto, servizi, CAP e provincia reali. Il `completed.poste` dello stesso id è nel foglio "Esempio PDB completed" dell'Excel di collaudo.
+
+```json
+{
+ "canale": "PDB",
+ "id_preadvising": "99000000-0000-4000-8000-990000000001",
+ "cliente": {
+  "id_cliente_ldv": "99002",
+  "codice_auc": "9999999003",
+  "partita_iva": "99999999999",
+  "codice_fiscale": "99999999999",
+  "ragione_sociale": "TEST99 RAGIONE_SOCIALE",
+  "iban": "TEST99 IBAN",
+  "codice_contratto_poste": "999-99999004",
+  "codice_postazione": "99002",
+  "id_postazione": "99002",
+  "id_listino": "9999-9999-99005",
+  "technical_id": "999999-99999006",
+  "logica_prezzo": "Volumi Promessi"
+ },
+ "ritiro": [
+  {}
+ ],
+ "spedizione": [
+  {
+   "numero_colli": 2,
+   "rif_spedizione": "99999007",
+   "id_ldv_tt": "9999999999999999999008",
+   "centro_costo": "999-99999009",
+   "nome_centro_costo": "TEST99 NOME_CENTRO_COSTO",
+   "descrizione_contenuto": "DDT ",
+   "ora_spedizione": "10:42:53",
+   "codice_servizio_pagamento": "ZPOS",
+   "tipo_spedizione": "NAZ",
+   "data_ordine": "2026-12-01 10:43:45",
+   "data_spedizione": "2026-12-01",
+   "data_inserimento": "2026-12-01",
+   "ultimo_stato": "Emessa",
+   "codice_prodotto": "PBE",
+   "codice_prodotto_aptus": "APT000901",
+   "flag_stampa_ddt": "N",
+   "url_pdf_ddt": "9999999/999-99999999/9999-99-99/9999999999999.010",
+   "mittente": {
+    "ragione_sociale": "TEST99 RAGIONE_SOCIALE",
+    "dug_normalizzato": "VIA",
+    "indirizzo": "TEST99 INDIRIZZO",
+    "descrizione_normalizzazione": "OK",
+    "indirizzo_normalizzato": "TEST99 INDIRIZZO_NORMALIZZA",
+    "numero_civico": "99",
+    "cap": "20085",
+    "cap_normalizzato": "20085",
+    "provincia": "MI",
+    "provincia_normalizzato": "MILANO",
+    "localita": "TEST99 LOCALITA",
+    "localita_normalizzato": "TEST99 LOCALITA_NORMALIZZAT",
+    "indirizzo_normalizzato_tipo": "normalizzato",
+    "codice_nazione": "ITA",
+    "codice_nazione_iso_2": "IT",
+    "codice_nazione_poste": "ITA1",
+    "id_civico_normalizzato": "99",
+    "longitudine_normalizzato": "9.99999011",
+    "latitudine_normalizzato": "99.99999012",
+    "frazionario_ufi_normalizzato": "99013",
+    "cellulare_tipo": "vuoto",
+    "cellulare_normalizzato_tipo": "vuoto",
+    "telefono_tipo": "vuoto",
+    "telefono_normalizzato_tipo": "vuoto",
+    "id_cap_normalizzato": "9999",
+    "id_comune_normalizzato": "9999",
+    "id_provincia_normalizzato": "13",
+    "dizione_telegrafica_comune_normalizzato": "TEST99 DIZIONE_TELEGRAFICA_",
+    "id_toponimo_normalizzato": "9999016",
+    "zone_id_normalizzato": "17",
+    "frazionario_normalizzato": "99017",
+    "ur_normalizzato": "TEST99 UR_NORMALIZZATO",
+    "subzone_id_normalizzato": "B",
+    "zone_type_normalizzato": "A",
+    "esito_normalizzato": "1",
+    "entita_normalizzato": "Civico",
+    "qualita_normalizzato": "140",
+    "frazionario_inesito_normalizzato": [
+     {
+      "frazionario": "99013",
+      "categoria": 99,
+      "descrizione": "Descritta"
+     },
+     {
+      "frazionario": "99013",
+      "categoria": 98,
+      "descrizione": "Pacchi"
+     }
+    ],
+    "indirizzo_completo_normalizzato": "TEST99 INDIRIZZO_COMPLETO_N",
+    "nome_via_normalizzato": "TEST99 NOME_VIA_NORMALIZZAT",
+    "esponente_normalizzato": "9",
+    "fonte_normalizzato": "M",
+    "civico_numerico_normalizzato": "99",
+    "codice_tecnico_normalizzato": "9999",
+    "codice_Belfiore_normalizzato": "9999",
+    "cd_normalizzato": "TEST99 CD_NORMALIZZATO",
+    "frazionario_cd_normalizzato": "99017",
+    "modificato_normalizzato": "000011"
+   },
+   "destinatario": {
+    "ragione_sociale": "TEST99 RAGIONE_SOCIALE",
+    "referente": "TEST99 REFERENTE",
+    "indirizzo": "TEST99 INDIRIZZO",
+    "indirizzo_normalizzato": "TEST99 INDIRIZZO_NORMALIZZA",
+    "descrizione_normalizzazione": "AMBIGUO",
+    "cap": "80121",
+    "cap_normalizzato": "80121",
+    "provincia": "NA",
+    "provincia_normalizzato": "NA",
+    "localita": "TEST99 LOCALITA",
+    "localita_normalizzato": "TEST99 LOCALITA_NORMALIZZAT",
+    "indirizzo_normalizzato_tipo": "preavviso",
+    "codice_nazione": "ITA",
+    "codice_nazione_iso_2": "IT",
+    "codice_nazione_poste": "ITA1",
+    "telefono": "0600000099",
+    "cellulare_tipo": "vuoto",
+    "cellulare_normalizzato": "0600000099",
+    "cellulare_normalizzato_tipo": "fisso",
+    "telefono_tipo": "fisso",
+    "telefono_normalizzato_tipo": "vuoto",
+    "esito_normalizzato": "3"
+   },
+   "internazionale": {},
+   "assicurata": {
+    "spedizione_assicurata": "S",
+    "importo_assicurata": 100,
+    "importo_assicurata_centesimi": 10000
+   },
+   "consegna": {
+    "filiale": "NF",
+    "modifica_modalita": "S",
+    "codice_servizio_accessorio": "MAP",
+    "servizi_spedizione": "PP0|GSP",
+    "contactless": "S",
+    "id_fil_dest": "NF"
+   },
+   "collo": [
+    {
+     "id_ldv": "999999021",
+     "id_ldv_madre": "9999999999022",
+     "id_ldv_figlio": "9999999999999999999008",
+     "tipo_collo": "F",
+     "numero_colli_parz": "2",
+     "peso": "13.000",
+     "peso_grammi": 13000,
+     "lunghezza": "1",
+     "altezza": "1",
+     "profondita": "1",
+     "articolo": []
+    }
+   ],
+   "transito": "N",
+   "ritiro_contestuale": "N",
+   "spedizione_a_valore": false
+  }
+ ],
+ "id_canale": "WEBSERVICES",
+ "dataInizioFlusso": "2026-12-01T10:43:46.596",
+ "instantInizioFlusso": "2026-12-01T10:43:46.596Z",
+ "flag_autoproduttore": "N",
+ "versione_tracciato": 1
+}
+```
+
 ## Run in sviluppo, altri canali
 
 Run `RUN-UM-SVIL2-20261201`, ambiente **sviluppo**, 01/12/2026, iniezioni tra le 12:20 e le 12:50.
