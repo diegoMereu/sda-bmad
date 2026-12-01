@@ -23,7 +23,8 @@ validatore ora porta solo i campi (commit `6cd722a`).
 
 Stato del codice: commit `1bd3517` su `develop` del ldv. Il documento descrive quello che c'è:
 
-- campi `zonos_account_key`, `zonos_declaration_id` (spedizione) e `zonos_product_id` (articolo) nei
+- campi `zonos_account_key`, `zonos_declaration_id` (collo, commit `b3a7319` del 26-11: una Account Key
+  per LDV, e la LDV sta sul collo) e `zonos_product_id` (articolo) nei
   DTO con `@JsonProperty`, `@Field` e `@ToString.Exclude`, propagati senza trasformazioni;
   `ObjectMapper` `NON_NULL`;
 - package `compliance/` (`ComplianceUsaProperties` con prefisso `compliance-usa`,

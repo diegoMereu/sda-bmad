@@ -1,14 +1,15 @@
 # `ce-dichiarato-ldv` — Documento funzionale per lo sviluppo (Compliance USA, fase 1)
 
-**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.1 · **Data**: 2026-11-25
+**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.2 · **Data**: 2026-12-01
 **Autrice**: Mary (analyst) · **Destinatario**: sviluppatore del ldv (Amelia)
 **Intervento HLD**: nessuno. Il ldv non è nell'HLD della fase 1 (PA-10); la verifica Compliance USA è la logica dell'intervento 01 (validatore), spostata qui da Diego il 2026-11-25
 **Repository**: `gitlab.alm.poste.it/CORRIERE-ESPRESSO/PREADVISING/ce-dichiarato-ldv` (in locale `gitposte/SDA/preadvising/ce-dichiarato-ldv`)
-**Branch**: `develop` [DECISO, Diego 2026-11-24, come gli altri servizi preadvising]. Stato: commit `1bd3517` del 25-11 su `develop`, 78 test verdi
+**Branch**: `develop` [DECISO, Diego 2026-11-24, come gli altri servizi preadvising]. Stato: su `develop` commit `1bd3517` del 25-11 (verifica), `b3a7319` del 26-11 (Account Key e Declaration ID sul collo), `51e0fd4` del 27-11 (Sonar)
 **Stack**: Spring Boot 3, Java 17, Kafka, MongoDB, client REST verso ce-rules, ce-vendite, ce-ldv, ce-anagrafica
 **Generato da**: [prompt-ce-dichiarato-ldv.md](prompt-ce-dichiarato-ldv.md)
-**Fonti**: [analisi.md](../analisi.md), "Contratto della fase 1" (AS-01…AS-07, **vincolante**); `cliente/20261116_descrizione_compliance_usa_entry_type_13.md` (§4 `ce-dichiarato-ldv`); decisione di Diego del 25-11; codice di `origin/develop` al commit `1bd3517`
+**Fonti**: [analisi.md](../analisi.md), "Contratto della fase 1" (AS-01…AS-07, **vincolante**); `cliente/20261116_descrizione_compliance_usa_entry_type_13.md` (§4 `ce-dichiarato-ldv`); decisione di Diego del 25-11; campi sul collo (Diego, 26-11); codice di `origin/develop` al commit `51e0fd4`
 **Documento collegato**: [ce-dichiarato-validatore.md](ce-dichiarato-validatore.md) 0.5 (il validatore ora porta solo i campi)
+**Modifiche della 0.2**: `zonos_account_key` e `zonos_declaration_id` passano dalla spedizione al **collo** (una Account Key per LDV, e la LDV sta sul collo, `collo[].id_ldv`); `1320`/`1321` si verificano per collo e le occorrenze indicano il collo; spedizione soggetta senza colli: nessun errore, solo WARN
 
 Etichette usate nel documento:
 - **[FATTO]**: scritto nell'HLD, nella descrizione o nel codice; la fonte è indicata.
@@ -34,10 +35,10 @@ tracciato su `preadvising.enrichment` con `result` `OK` o `KO` [FATTO, `applicat
 
 Nella 146073 il ldv deve:
 
-1. **portare i campi** `zonos_account_key`, `zonos_declaration_id` (spedizione) e `zonos_product_id`
+1. **portare i campi** `zonos_account_key`, `zonos_declaration_id` (collo) e `zonos_product_id`
    (articolo): senza dichiararli nei DTO si perderebbero in uscita (descrizione §4: "mantenere i campi
    nell'associazione della LDV");
-2. **verificare** presenza e lunghezza di Account Key e Product ID sulle spedizioni soggette (R-01,
+2. **verificare** presenza e lunghezza di Account Key (per collo) e Product ID (per articolo) sulle spedizioni soggette (R-01,
    R-02, R-03), con gli errori `1320`…`1323` (AS-03), **solo nel processo normale**.
 
 **Non fa**:
@@ -57,13 +58,13 @@ Nella 146073 il ldv deve:
 | HLD fase 1, int. 01: riconoscere le spedizioni soggette e validarle (spostato qui il 25-11) | regola R-01, controlli R-02, errori R-03 | 5.2, 5.3, 5.4 |
 | Descrizione §5: nessun impatto su scenari non USA ed eventi storici | campi opzionali, flag spento | 5.1, 7 |
 
-## 3. Dove si interviene nel codice [FATTO, commit `1bd3517`]
+## 3. Dove si interviene nel codice [FATTO, commit `1bd3517`, `b3a7319`]
 
 ### 3.1 DTO
 
 | Classe (`kafka/dto/`) | Campo |
 |---|---|
-| `SpedizioneDTO` | `zonosAccountKey`, `zonosDeclarationId` |
+| `ColloDTO` | `zonosAccountKey`, `zonosDeclarationId` (fino al `1bd3517` erano su `SpedizioneDTO`) |
 | `ArticoloDTO` | `zonosProductId` |
 
 Ogni campo ha `@JsonProperty("zonos_…")`, `@Field("zonos_…")` con il nome del tracciato e
@@ -108,8 +109,8 @@ mapping, IF/IE dentro `assegnaLdv` dopo la generazione) e i codici nazione sono 
 
 | Dato | Percorso JSON | Uso |
 |---|---|---|
-| Account Key | `spedizione[].zonos_account_key` | controllo 5.3, propagazione |
-| Declaration ID | `spedizione[].zonos_declaration_id` | solo propagazione |
+| Account Key | `spedizione[].collo[].zonos_account_key` | controllo 5.3, propagazione |
+| Declaration ID | `spedizione[].collo[].zonos_declaration_id` | solo propagazione |
 | Product ID | `spedizione[].collo[].articolo[].zonos_product_id` | controllo 5.3, propagazione |
 | Nazione del destinatario | `destinatario.codice_nazione_iso_2` / `destinatario.codice_nazione` (già normalizzati) | riconoscimento |
 | Tipo merce | `spedizione[].tipo_merce` | riconoscimento |
@@ -149,13 +150,14 @@ mancante.
 
 | ID | Controllo | Codice |
 |---|---|---|
-| RL-10 | `zonos_account_key` mancante | `1320` |
-| RL-11 | `zonos_account_key` di lunghezza diversa da 52 | `1321` |
+| RL-10 | per ogni collo, `zonos_account_key` mancante | `1320` |
+| RL-11 | per ogni collo, `zonos_account_key` di lunghezza diversa da 52 | `1321` |
 | RL-12 | per ogni articolo di ogni collo, `zonos_product_id` mancante | `1322` |
 | RL-13 | per ogni articolo, `zonos_product_id` di lunghezza fuori 1-255 (in pratica oltre 255: il vuoto è già `1322`) | `1323` |
 
-Una spedizione soggetta senza articoli non produce errori di Product ID: si logga un WARN con
-`id_preadvising` (LDV-AS-04).
+Una spedizione soggetta senza colli (o con soli colli nulli) non produce errori: si logga un WARN con
+`id_preadvising`. Con i colli ma senza articoli non produce errori di Product ID, solo il WARN
+(LDV-AS-04). Un collo nullo si salta senza rinumerare gli altri.
 
 ### 5.4 Errori: descrizioni e un solo errore per messaggio [DECISO, AS-03; FATTO, `1bd3517`]
 
@@ -166,11 +168,14 @@ Una spedizione soggetta senza articoli non produce errori di Product ID: si logg
 | `1322` | `zonos_product_id: Campo obbligatorio mancante` |
 | `1323` | `zonos_product_id: lunghezza non valida, attesi 1-255 caratteri` |
 
-- Le occorrenze vanno fra parentesi, separate da `"; "`: `(collo 1 articolo 2; collo 2 articolo #1)`.
-  `<n>` del collo parte da 1; l'articolo è `posizione`, oppure `#<k>` (indice da 1) se manca.
+- Le occorrenze vanno fra parentesi, separate da `"; "`: per `1320`/`1321` il collo, `(collo 2)`;
+  per `1322`/`1323` collo e articolo, `(collo 1 articolo 2; collo 2 articolo #1)`. `<n>` del collo
+  parte da 1; l'articolo è `posizione`, oppure `#<k>` (indice da 1) se manca.
 - Con più elementi in `spedizione[]` ogni occorrenza ha il prefisso `spedizione <k>`, dentro le
-  parentesi: `(spedizione 2 collo 1 articolo 1)`; per l'Account Key `(spedizione 2)`. Con una sola
-  spedizione `1320` e `1321` non hanno parentesi.
+  parentesi: `(spedizione 2 collo 1 articolo 1)`; per l'Account Key `(spedizione 2 collo 1)`.
+- La descrizione di `1321` contiene già `(attesi 52 caratteri)`: l'errore esce con due parentesi di
+  seguito, `1321-zonos_account_key: lunghezza non valida (attesi 52 caratteri) (collo 1)` [FATTO,
+  `b3a7319`]. Da rivedere (LDV-AS-07).
 - Le descrizioni non contengono mai i valori dei campi.
 - **Un solo errore per messaggio**, come per le altre verifiche del ldv: vale il **primo nell'ordine
   `1320`, `1321`, `1322`, `1323`**, con le sue occorrenze. `Utils.addError` imposta `result` = `KO` e
@@ -214,12 +219,14 @@ Ingresso su `preadvising.enrichment.ldv` (ridotto). Dopo `assegnaLdv` `codice_pr
   "id_preadvising": "b1000000-0000-4000-8000-000000000001",
   "spedizione": [{
     "tipo_merce": "M",
-    "zonos_account_key": "TESTAK0000000000000000000000000000000000000000000001",
     "destinatario": { "codice_nazione": "USA", "codice_nazione_iso_2": "US" },
-    "collo": [{ "articolo": [
-      { "posizione": "1", "zonos_product_id": "PRD-TEST-0001" },
-      { "posizione": "2", "zonos_product_id": "PRD-TEST-0002" }
-    ]}]
+    "collo": [{
+      "zonos_account_key": "TESTAK0000000000000000000000000000000000000000000001",
+      "articolo": [
+        { "posizione": "1", "zonos_product_id": "PRD-TEST-0001" },
+        { "posizione": "2", "zonos_product_id": "PRD-TEST-0002" }
+      ]
+    }]
   }]
 }
 ```
@@ -228,11 +235,11 @@ Esito: nessun errore di compliance, il processo continua; in uscita i campi sono
 
 ### 6.2 Account Key mancante e articolo senza Product ID (IS)
 
-Come 6.1 ma `"canale": "IS"`, senza `zonos_account_key` e con il secondo articolo senza
+Come 6.1 ma `"canale": "IS"`, senza `zonos_account_key` sul collo e con il secondo articolo senza
 `zonos_product_id`. Errori trovati: `1320` e `1322`. In uscita (ridotto):
 
 ```json
-{ "result": "KO", "description": "1320-zonos_account_key: Campo obbligatorio mancante" }
+{ "result": "KO", "description": "1320-zonos_account_key: Campo obbligatorio mancante (collo 1)" }
 ```
 
 Span: `errore.codice` = `1320,1322`. Log: `COMPLIANCE_USA | id_preadvising=… soggette=1 esito=ko
@@ -279,7 +286,7 @@ Liste separate da virgola; elenco prodotti vuoto = tutti i prodotti. Nessun secr
   contatore degli errori di business di `Utils.addError`.
 - **Log**: INFO all'avvio con la configurazione; INFO per i messaggi con spedizioni soggette
   (`COMPLIANCE_USA | id_preadvising=… soggette=… esito=… codici=…`); WARN per la spedizione soggetta
-  senza articoli. Mai i valori `zonos_*` né le descrizioni.
+  senza colli o senza articoli. Mai i valori `zonos_*` né le descrizioni.
 
 ## 9. Criteri di accettazione
 
@@ -287,8 +294,8 @@ Liste separate da virgola; elenco prodotti vuoto = tutti i prodotti. Nessun secr
 |---|---|
 | AC-01 | Dato 6.1 con flag acceso, su `preadvising.enrichment` esce `result` `OK` con i tre campi identici e nelle stesse posizioni |
 | AC-02 | Con flag spento nessuna verifica, nessuna metrica di compliance, campi propagati |
-| AC-03 | Dato 6.2, `result` `KO` e `description` `1320-zonos_account_key: Campo obbligatorio mancante`; span con `1320,1322` |
-| AC-04 | Account Key di 51 e 53 caratteri → `1321`; 52 (spazi compresi) → nessun errore |
+| AC-03 | Dato 6.2, `result` `KO` e `description` `1320-zonos_account_key: Campo obbligatorio mancante (collo 1)`; span con `1320,1322` |
+| AC-04 | Account Key di 51 e 53 caratteri → `1321`; 52 (spazi compresi) → nessun errore. Multicollo con Account Key mancante solo sul secondo collo → `1320` con `(collo 2)` |
 | AC-05 | Product ID mancante o blank → `1322` con collo e articolo; 256 caratteri → `1323`; 1 e 255 → nessun errore |
 | AC-06 | Più articoli senza Product ID → una sola descrizione con le occorrenze fra parentesi, separate da `"; "` |
 | AC-07 | Spedizione non USA, solo documenti o prodotto fuori elenco → nessun errore; prodotto su `id_servizio` in elenco con `codice_prodotto` fuori elenco → soggetta |
@@ -301,7 +308,7 @@ Liste separate da virgola; elenco prodotti vuoto = tutti i prodotti. Nessun secr
 
 | TC | Tipo | Cosa | AC |
 |---|---|---|---|
-| TC-01 | unit `ComplianceUsaValidatorTest` | condizioni C1…C3 (una alla volta false, maiuscole e spazi, elenco vuoto), lunghezze 51/52/53 e 1/255/256, blank, più colli, articolo senza posizione, più spedizioni, nessun articolo | AC-04…AC-07 |
+| TC-01 | unit `ComplianceUsaValidatorTest` | condizioni C1…C3 (una alla volta false, maiuscole e spazi, elenco vuoto), lunghezze 51/52/53 e 1/255/256, blank, più colli con Account Key mancante o errata su colli diversi, collo nullo, articolo senza posizione, più spedizioni, nessun collo, collo senza articoli | AC-04…AC-07 |
 | TC-02 | `ProcessLdvServiceComplianceUsaTest` | aggancio in `doProcessEvento` nelle due varianti, primo errore in ordine di codice, interruzione dei controlli successivi, flag spento, metrica | AC-01…AC-03, AC-09 |
 | TC-03 | unit | processo semplificato con spedizione soggetta senza campi | AC-08 |
 | TC-04 | regressione | suite esistente | AC-11 |
@@ -317,16 +324,17 @@ fase 1), AS-07 (assente = `null`).
 | LDV-AS-01 | **Un solo errore per messaggio**, come per le altre verifiche del ldv: il cliente vede `1322` solo dopo aver corretto `1320` | primo errore in ordine di codice, gli altri su span e log | Diego / Poste |
 | LDV-AS-02 | Il processo semplificato dei portali non verifica (i campi arrivano dai portali solo se scritti nelle SEW, PRD-05) | nessuna verifica | Poste (VAL-DA-04) |
 | LDV-AS-03 | In IF/IE il KO di compliance arriva dopo `generaLdv`: la LDV risulta consumata, come oggi per gli altri errori successivi | accettato, non anticipabile | Diego / Poste |
-| LDV-AS-04 | Spedizione soggetta senza articoli: nessun errore di Product ID, WARN | come il validatore (VAL-DA-05) | Poste |
+| LDV-AS-04 | Spedizione soggetta senza colli o senza articoli: nessun errore per i campi non verificabili, WARN | come il validatore (VAL-DA-05) | Poste |
 | LDV-AS-05 | `values_TEMPLATE` cert/prod non toccato: vale `false` | da valorizzare quando si accende | Diego |
 | LDV-AS-06 | Il ldv non è nell'HLD della fase 1: la verifica è a carico della stima dell'intervento 01 | da allineare con Poste (PA-10) | Diego |
+| LDV-AS-07 | La descrizione di `1321` ha già una parentesi, `(attesi 52 caratteri)`, e le occorrenze ne aggiungono una seconda | lasciato com'è; eventuale correzione: `lunghezza non valida, attesi 52 caratteri`, come per `1323` | Diego |
 
 ## 12. Riferimenti
 
 - [analisi.md](../analisi.md): contratto della fase 1, R-01…R-05, PA-10, PA-12, PA-14.
 - [ce-dichiarato-validatore.md](ce-dichiarato-validatore.md): campi nei DTO del validatore, nota storica.
 - [ce-dichiarato-orchestratore.md](ce-dichiarato-orchestratore.md): gestione del KO delle lavorazioni.
-- Codice (`origin/develop`, `1bd3517`): `kafka/consumer/KafkaConsumer.java`,
+- Codice (`origin/develop`, `51e0fd4`): `kafka/consumer/KafkaConsumer.java`,
   `service/ProcessLdvService.java`, `service/ProcessLdvCollaboratori.java`, `compliance/*.java`,
-  `kafka/dto/{SpedizioneDTO,ArticoloDTO}.java`, `util/Utils.java`, `application.yaml`,
+  `kafka/dto/{ColloDTO,ArticoloDTO}.java`, `util/Utils.java`, `application.yaml`,
   `.helm/values.yaml`, `deploy-coll/values.yaml`.
