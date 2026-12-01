@@ -45,6 +45,22 @@ iniziative:
       Dashboard di business sulle lettere di vettura: indicatori di volume e
       stato LdV per le funzioni commerciali.
 
+  - id: "141659"
+    titolo: "RDS Pacchi"
+    prj: null  # da verificare
+    stato: in_corso
+    owner_cliente: null  # da definire
+    perimetro: >-
+      Unità di misura di pesi e importi lungo la catena preadvising: nuovi
+      campi unità di misura (importo_contrassegno_centesimi,
+      importo_assicurata_centesimi, valore_spedizione_centesimi,
+      collo/peso_grammi) calcolati nel ce-dichiarato-validatore dopo la
+      normalizzazione del telefono e propagati da orchestratore e smistatore
+      su preadvising.completed / .completed.poste / .completed.sda; campi
+      esistenti invariati. Campi nell'ICD_PREADVISING_LDV v13. Analisi in
+      contesto/pesi-importi.md e contesto/impatti-centesimi-cm.md, test in
+      iniziative/141659/test/.
+
   - id: "144191"
     titolo: "PDW Boxless — VAS Boxless su Poste Delivery Web"
     prj: PRJ0049407
