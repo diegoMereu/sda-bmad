@@ -61,7 +61,7 @@ tracciato unico**: Account Key sulla testata della spedizione, ogni Product ID s
 
 | Fuori perimetro | Chi lo fa |
 |---|---|
-| Controllo di presenza e lunghezza, riconoscimento delle spedizioni soggette (R-01, R-02, R-03) | `ce-dichiarato-ldv`, processo normale (Diego 25-11). Sui flussi PDB, PDW e ILP dell'adapter nessuna verifica fino alle specifiche (PA-14) |
+| Controllo di presenza e lunghezza, riconoscimento delle spedizioni soggette (R-01, R-02, R-03) | `ce-dichiarato-ldv`, processo normale (Diego 25-11). Sui flussi PDB la verifica la fa BEP, con gli errori 100/101 (Diego 2026-12-01, PA-14 chiuso); per il canale PDB su ANAG_LDV i nomi sono `contract_accountKey` e `customsDeclaration_items[].productId` |
 | Aggiunta dei campi nei messaggi di PDB, PDW e ILP | sistemi sorgente (ADA-01) |
 | Ingresso da file e da API | `ce-dichiarato-builder` (team applicativo, AS-05) |
 | Merge nell'orchestratore dei dati arrivati con gli esiti BEP | `ce-dichiarato-orchestratore` (int. 02, ADA-06) |
@@ -136,7 +136,7 @@ mandano con un nome diverso, il messaggio si elabora come oggi e i campi escono 
 
 | ID | Regola |
 |---|---|
-| RF-01 | Valori copiati **così come arrivano**: niente `trim`, maiuscolo, troncamento, ricalcolo; stringa vuota resta stringa vuota (R-04). L'adapter non valida (sui suoi flussi nessuna verifica fino a PA-14) |
+| RF-01 | Valori copiati **così come arrivano**: niente `trim`, maiuscolo, troncamento, ricalcolo; stringa vuota resta stringa vuota (R-04). L'adapter non valida (sui flussi PDB verifica BEP, PA-14 chiuso il 2026-12-01) |
 | RF-02 | Campo assente o `null` nella sorgente → `null` nel tracciato, nessun errore, nessun log WARN (R-05) |
 | RF-03 | Il Product ID resta sull'**articolo da cui viene**: stesso elemento, stessa `posizione`, stesso collo. L'ordine degli articoli non cambia |
 | RF-04 | L'adapter non valida e non scarta: nessun controllo su lunghezza o obbligatorietà, nessun riconoscimento delle spedizioni USA |
@@ -289,7 +289,7 @@ Uscita identica a quella di oggi più `"zonos_account_key": null`, `"zonos_decla
 ### UC-06 — Valori "sporchi"
 
 `code_accountKey` = `" AK… "` (con spazi) e `productId` = `""`: escono identici (RF-01). Sui flussi
-dell'adapter oggi non c'è verifica di compliance (PA-14): il validatore propaga i campi senza controlli.
+dell'adapter la catena non fa verifica di compliance: la fa BEP, con gli errori 100/101 (Diego 2026-12-01, PA-14 chiuso); il validatore propaga i campi senza controlli.
 
 ## 7. Configurazione
 

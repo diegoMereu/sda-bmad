@@ -45,7 +45,7 @@ Nella 146073 il ldv deve:
 | Fuori perimetro | Riferimento |
 |---|---|
 | Verifica nel processo semplificato (`processEventoSemplificato`, preadvising dei portali: `TFI`, `TWS`, `BNC`, `MYSDA`, `SDA_WS`, `INVIO_WEB`) | 3.2, LDV-AS-02 |
-| Verifica sui flussi PDB (PDB, PDW, ILP, EUD): passano da `ce-dichiarato-ldv-pdb`, non da qui | PA-14, fino alle specifiche |
+| Verifica sui flussi PDB (`PDB_*`, `EUD_*`): passano da `ce-dichiarato-ldv-pdb` / `-ldv-pdb-sync`, non da qui | la fa BEP, con gli errori 100/101 (Diego 2026-12-01, PA-14 chiuso) |
 | Lookup in anagrafica, chiamate a Zonos, valorizzazione del Declaration ID | R-02, AS-06 |
 | Trasformazione dei campi (`trim`, maiuscole, troncamenti) | R-04 |
 

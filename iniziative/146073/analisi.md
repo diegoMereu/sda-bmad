@@ -1,6 +1,8 @@
 # 146073 — Compliance USA Entry Type 13: nuovi campi e controlli sul preadvising — analisi
 
-Versione 0.6 del 2026-11-25 (decisioni di Diego del 23 e 24-11 su nomi, regola, colonne SEW, branch e
+Versione 0.7 del 2026-12-01 (dal 01-12 **invio di Account Key e Product ID a BEP nello sviluppo**,
+intervento 06 della fase 2 anticipato, con gli ICD BEP canale file v2.6 e web service v2.2; **verifica
+sui flussi PDB a carico di BEP**, errori 100/101. Versioni precedenti: decisioni di Diego del 23 e 24-11 su nomi, regola, colonne SEW, branch e
 primo passo della fase 1; dal 24-11 anche colonne SDA solo su `sew_spedizioni_work`, spazi di
 riempimento nel producer, nomi su MongoDB e stato dello sviluppo; dal 25-11 flussi PDB rimandati al
 punto 2 e **verifica di R-01 spostata dal validatore a `ce-dichiarato-ldv`, processo normale**: il
@@ -68,8 +70,9 @@ Declaration ID si predispone nella fase 1 e si valorizza nella fase 2 (PA-01).
     portali: `MYSDA`, `SDA_WS`, `INVIO_WEB`, `TFI`, `TWS`, `BNC`). Commit `1bd3517` del ldv.
   - Il **validatore** porta solo i campi, senza controlli, su tutti i canali (commit `6cd722a`, che
     supera `090d037`, `43f5cbe`, `c7f82eb`).
-  - **Flussi PDB** (PDB, PDW, ILP, EUD): nessuna verifica finché non arrivano le specifiche; passano da
-    `ce-dichiarato-ldv-pdb`, non dal ldv. La regola per i flussi PDB va nel punto 2 della fase 1 (PA-14).
+  - **Flussi PDB** (`PDB_*`, `EUD_*`): la verifica la fa **BEP**, con gli errori 100/101 degli ICD
+    canale file v2.6 e web service v2.2 [DECISO, Diego 2026-12-01]. La catena non applica regole:
+    propaga i campi e `ce-dichiarato-ldv-pdb` / `-ldv-pdb-sync` li inviano a BEP (PA-14 chiuso).
 - **R-02**: la verifica controlla **solo presenza e lunghezza**. Niente lookup in
   anagrafica, niente chiamate a Zonos.
 - **R-03**: l'errore deve indicare il campo e, per il Product ID, **l'articolo** non valido
@@ -136,7 +139,7 @@ con il prefisso `zonos_`. I nomi provvisori `account_key`, `product_id`, `declar
 
 La verifica si fa **in `ce-dichiarato-ldv`, solo nel processo normale**, dopo l'assegnazione della
 LDV [DECISO, Diego 25-11; commit `1bd3517`]. Il validatore propaga i campi senza controlli
-(`6cd722a`). Sui flussi PDB (PDB, PDW, ILP, EUD) nessuna verifica finché non arriva la regola (PA-14).
+(`6cd722a`). Sui flussi PDB la verifica la fa BEP (errori 100/101, Diego 2026-12-01).
 
 La condizione "cliente business" della versione precedente non c'è più. Per le spedizioni
 soggette `zonos_account_key` è obbligatorio (esattamente 52 caratteri) e `zonos_product_id` è
@@ -199,7 +202,9 @@ consumer deve distinguere i due casi. Nelle SEW un campo assente non entra nello
 colonna resta al default `''` (AS-04).
 
 **AS-06, fuori dalla fase 1.**
-- Zonos, valorizzazione del Declaration ID, dazi e fee, verso BEP.
+- Zonos, valorizzazione del Declaration ID, dazi e fee. L'invio di Account Key e Product ID a BEP
+  **non è più escluso**: dal 2026-12-01 è nello sviluppo (sezione "Invio a BEP"). Il Declaration ID
+  non va a BEP.
 - Stampe.
 - Palmari (`sew_sped_pre_adv_online_out_tot`), T&T-Repo e OneTracking.
 
@@ -234,9 +239,10 @@ sviluppano validatore, orchestratore, smistatore e bff (su `develop`) e `sda-ldv
 `sew_spedizioni_work` e da compilare in Eclipse con i jar di `L:` prima del rilascio); orchestratore,
 smistatore e bff restano nel primo passo su `develop` e ripartono il 24-11. L'adapter (int. 05) e `consumer-sew_sped_poste` (int. 08) sono **rimandati al
 punto 2 della fase 1**: mancano i nomi dei campi nei messaggi sorgente PDB, PDW e ILP e i dettagli
-lato Poste (PA-13). I loro funzionali sono comunque allineati ai nomi `zonos_*`. Nel punto 2 va
-anche la **verifica di compliance sui flussi PDB** (PDB, PDW, ILP, EUD), perché per i flussi PDB
-mancano le informazioni (PA-14).
+lato Poste (PA-13). I loro funzionali sono comunque allineati ai nomi `zonos_*`. La verifica di
+compliance sui flussi PDB non è più nel punto 2: dal 2026-12-01 la fa BEP (PA-14 chiuso). Per il
+canale PDB su ANAG_LDV i nomi sono già noti (`contract_accountKey`,
+`customsDeclaration_items[].productId`); restano PDW e ILP, se pertinenti, e `sew_spedizioni_poste`.
 
 **Stato al 25-11.** Il 25-11 Diego ha spostato la verifica di R-01 dal validatore a
 **`ce-dichiarato-ldv`**, che entra nel primo passo: `1bd3517` su `develop` del ldv (campi, regola,
@@ -262,7 +268,7 @@ rimosse). Orchestratore `9a96564`, smistatore `9289aeb`, bff `d2f5027` su `devel
 **Rischi emersi oltre l'HLD**
 
 - **La verifica non copre tutti i canali.** Gira solo nel processo normale del ldv (IF, IS, IE). I
-  flussi PDB/EUD sono esclusi fino alla regola per i flussi PDB (PA-14). I portali e il web service
+  flussi PDB/EUD li verifica BEP (errori 100/101, dal 2026-12-01). I portali e il web service
   (MYSDA, SDA_WS, INVIO_WEB, TFI/TWS/BNC) passano dal processo semplificato senza verifica; adapter e
   TUP non passano dal ldv: una spedizione USA che arriva da lì non viene controllata (VAL-DA-04).
 - **Un solo errore per messaggio.** Il ldv riporta solo il primo errore (in ordine di codice): il
@@ -270,9 +276,9 @@ rimosse). Orchestratore `9a96564`, smistatore `9289aeb`, bff `d2f5027` su `devel
 - **LDV consumata in IF/IE.** Il KO di compliance arriva dopo la generazione della LDV, come già oggi
   per gli altri errori successivi; non si può anticipare, perché il prodotto è noto solo dopo
   (LDV-AS-03).
-- **Le lavorazioni PDB non conoscono i campi.** `-ldv-pdb` e `-ldv-pdb-sync` restituiscono il
-  tracciato senza i campi (il ldv li porta dal `1bd3517`). In fase 1 l'orchestratore li conserva da
-  Mongo, ma in fase 2 servono verso BEP. Questi servizi non sono nell'HLD (PA-10).
+- **Le lavorazioni PDB non conoscevano i campi.** Dal 2026-12-01 `-ldv-pdb` (`2a2de06`) e
+  `-ldv-pdb-sync` (`24cfa58`), branch `146073_bep_zonos`, li dichiarano nei DTO, li ripubblicano e li
+  inviano a BEP (sezione "Invio a BEP").
 - **Due retry li perdono.** `retry-eurodis` e `retry-pread-completo` usano un proprio DTO
   tipizzato (ORC-08).
 - **Il merge per indice.** Colli e articoli si fondono per indice nella lista, non per
@@ -300,9 +306,39 @@ rimosse). Orchestratore `9a96564`, smistatore `9289aeb`, bff `d2f5027` su `devel
 | 06 | Invio e ricezione verso BEP | Aggiunge alla richiesta verso BEP i **due nuovi campi** che servono alla verifica Zonos (evento Kafka verso BEP) | — | 0,54 |
 | 03, 04, 07, 08, 09 | smistatore, monitoring/event store/bff, consumer SEW, producer | Nessuna stima: l'HLD presume che il campo sia già predisposto in fase 1 | Event store: esito e stato della lavorazione Zonos, replay senza chiamate duplicate | — |
 
-I "due nuovi campi" verso BEP sono, con ogni probabilità, Account Key e Product ID (PA-07).
-Verso BEP passano `ce-dichiarato-ldv-pdb` (asincrono, `preadvising.enrichment.pdb`) e
-`ce-dichiarato-ldv-pdb-sync` (`waybillCreate`).
+I "due nuovi campi" verso BEP sono Account Key e Product ID: confermato dagli ICD BEP aggiornati
+(PA-07 chiuso). Verso BEP passano `ce-dichiarato-ldv-pdb` (asincrono, `preadvising.enrichment.pdb`) e
+`ce-dichiarato-ldv-pdb-sync` (`createWaybill`).
+
+### Invio a BEP (intervento 06, nello sviluppo dal 2026-12-01)
+
+Decisione di Diego del 2026-12-01: l'invio dei campi a BEP **rientra ora nello sviluppo**, prima
+della fase 2. Fonti: `documenti/ICD_BEP_MEDIATION_CanaleFile_KAFKA_v2.6.md` (Kafka, `-ldv-pdb`) e
+`documenti/ICD_BEP_ALL_CanaleWEBSERVICE_RESTJSON_v2.2.md` (REST `createWaybill`, `-ldv-pdb-sync`).
+
+| Tracciato unico | Request BEP | Regola |
+|---|---|---|
+| `spedizione[].collo[].zonos_account_key` | `accountKey` (testata) | primo valore non vuoto fra i colli della request (andata/ritorno compresa); se diversi si invia il primo, WARN senza valori |
+| `spedizione[].collo[].articolo[].zonos_product_id` | `waybills[].data.declared[].items[].productId` | dall'articolo da cui nasce l'item, senza trasformazioni |
+| `spedizione[].collo[].zonos_declaration_id` | — | non inviato (fase 2) |
+
+- I campi stanno sul **collo** (Account Key e Declaration ID, uno per LDV) e sull'articolo: decisione
+  di Diego del 26-11, già su `develop` negli altri servizi.
+- Vuoto o di soli spazi = non valorizzato, non inviato; senza Zonos la request è identica a oggi.
+- **Verifica PDB a carico di BEP [DECISO, Diego 2026-12-01].** Sui canali PDB (`PDB_*`, `EUD_*`) la
+  catena non fa regole né verifiche: BEP controlla obbligatorietà (destinatario USA, contenuto diverso
+  da `91`) e formato e risponde con gli errori 100/101. Nel tracciato l'errore torna come scarto:
+  `-ldv-pdb` lo riconduce al campo (`BEP:100-zonos_account_key: Dati obbligatori mancanti: accountKey
+  (…)`, `…-zonos_product_id: …productId articolo <n>…`), `-ldv-pdb-sync` riporta il testo BEP intero
+  (`PDB:100-Dati obbligatori mancanti: accountKey (…)`).
+- I valori Zonos non vanno nei log: payload e request loggati sono mascherati.
+- Nomi `costCenterCode` e `fileRecordOrder` già conformi agli ICD: nessuna correzione.
+- Per l'acquisizione da BEP (canale PDB su ANAG_LDV) i nomi sono già noti, `contract_accountKey` e
+  `customsDeclaration_items[].productId`, gestiti dall'adapter.
+
+Funzionali: [ce-dichiarato-ldv-pdb.md](sviluppo/ce-dichiarato-ldv-pdb.md),
+[ce-dichiarato-ldv-pdb-sync.md](sviluppo/ce-dichiarato-ldv-pdb-sync.md). Commit `2a2de06` e
+`24cfa58` sul branch `146073_bep_zonos`, non pubblicati (li controlla Diego).
 
 ### Differenze fra la descrizione e l'HLD
 
@@ -333,14 +369,14 @@ Ci sono anche due punti da chiarire nel contenuto:
 | PA-04 | **Chiuso il 23-11 (Diego).** Codici `1320`…`1323` con le descrizioni di AS-03, esito scarto | `ce-dichiarato-ldv`, scarti |
 | PA-05 | DDL: **colonne, tipi e nomi decisi il 23 e 24-11** (AS-04). **Tabelle SDA chiuse il 24-11 (Diego)**: solo `sew_spedizioni_work` (SEW-01). Restano aperti: chi le esegue su Informix SDA e dove va il Product ID lato SDA, che non ha una tabella articoli (SEW-02) | Int. 07, 08 |
 | PA-06 | Repo del batch producer dei preavvisi da portali e web service | Int. 09 |
-| PA-07 | Fase 2: quali sono i due campi verso BEP, con quale contratto e quale flusso (`ldv-pdb` o `ldv-pdb-sync`) | Int. 06 |
+| PA-07 | **Chiuso il 2026-12-01.** I due campi verso BEP sono `accountKey` e `productId` (ICD canale file v2.6, web service v2.2), inviati da `ldv-pdb` e `ldv-pdb-sync` | Int. 06 |
 | PA-08 | Fase 2: contratto del microservizio comune Zonos (sincrono o su topic, chiave di idempotenza, formato di dazi e fee, codici di errore) e punto del processo in cui si avvia la lavorazione | Orchestratore fase 2 |
 | PA-09 | Fase 2: elenco dei campi che la lavorazione Zonos può sovrascrivere nel preavviso; dazi e fee rientrano? | Orchestratore fase 2 |
 | PA-10 | `ce-dichiarato-ldv` e `ce-dichiarato-state-machine-handler` compaiono nella descrizione ma non nell'HLD: chi li fa? **Per il ldv deciso internamente il 25-11 (Diego)**: in fase 1 lo adegua Accenture (campi e verifica di R-01, `1bd3517`). Resta da allineare con Poste la stima, che nell'HLD è sull'intervento 01, e `-ldv-pdb`, `-ldv-pdb-sync` e la state machine | Perimetro, stima |
 | PA-11 | Palmari (`sew_sped_pre_adv_online_out_tot`), T&T-Repo e OneTracking: sono fuori perimetro? | Perimetro |
 | PA-12 | **Nuovo (23-11).** Diego ha elencato CRONO INTERNAZIONALE quattro volte, ma in `ce_prodotto` di ce-rules risultano solo `515` e `516` (516 = assicurato): l'elenco dei prodotti va confermato. Si cambia in configurazione | `ce-dichiarato-ldv` (configurazione) |
 | PA-13 | **Nuovo (24-11).** Punto 2 della fase 1: nomi e livello dei campi nei messaggi sorgente PDB, PDW e ILP (adapter, int. 05) e dettagli lato Poste (`consumer-sew_sped_poste`, int. 08) | Int. 05, 08 |
-| PA-14 | **Nuovo (25-11).** Regola di compliance per i flussi PDB (PDB, PDW, ILP, EUD): la verifica è nel processo normale di `ce-dichiarato-ldv` (flussi SDA) e sui flussi PDB non si fa; il validatore propaga i campi senza controlli. Servono da Poste le informazioni sui flussi PDB (quali spedizioni sono soggette, su quale campo prodotto, es. `id_servizio`) e il punto della catena dove verificarli (`ce-dichiarato-ldv-pdb`?). Va nel punto 2 della fase 1 | Punto 2 |
+| PA-14 | **Chiuso il 2026-12-01 (Diego): la verifica sui flussi PDB la fa BEP** con gli errori 100/101; la catena propaga e invia i campi. Restano aperti, nel punto 2, solo PDW e ILP (se pertinenti) e il consumer `sew_spedizioni_poste`. Testo originale: regola di compliance per i flussi PDB (PDB, PDW, ILP, EUD): la verifica è nel processo normale di `ce-dichiarato-ldv` (flussi SDA) e sui flussi PDB non si fa; il validatore propaga i campi senza controlli. Servono da Poste le informazioni sui flussi PDB (quali spedizioni sono soggette, su quale campo prodotto, es. `id_servizio`) e il punto della catena dove verificarli (`ce-dichiarato-ldv-pdb`?). Va nel punto 2 della fase 1 | Punto 2 |
 
 ## Casi di test minimi (fase 1, dalla descrizione)
 

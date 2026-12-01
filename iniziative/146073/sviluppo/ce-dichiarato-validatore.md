@@ -54,7 +54,7 @@ perderebbero (3.1).
 | Fuori perimetro | Chi lo fa |
 |---|---|
 | Riconoscimento delle spedizioni soggette, controllo di presenza e lunghezza, errori `1320`…`1323` | `ce-dichiarato-ldv`, processo normale ([ce-dichiarato-ldv.md](ce-dichiarato-ldv.md)) |
-| Verifica sui flussi PDB (PDB, PDW, ILP, EUD) | nessuno, finché non arrivano le specifiche (PA-14) |
+| Verifica sui flussi PDB (PDB, PDW, ILP, EUD) | BEP, con gli errori 100/101 (Diego 2026-12-01, PA-14 chiuso) |
 | Lookup in anagrafica, chiamate a Zonos, valorizzazione del Declaration ID | fase 2 (AS-06) |
 | Normalizzazione, `trim`, conversione dei campi | nessuno (R-04) |
 | Acquisizione dei campi dai canali | builder, adapter (AS-05) |
