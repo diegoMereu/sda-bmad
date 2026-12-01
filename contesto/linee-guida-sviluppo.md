@@ -22,7 +22,8 @@
 - Letterali ripetuti 3+ volte nello stesso file → costante (S1192), anche nei test.
 - Complessità cognitiva ≤ 15: estrarre metodi; prima test di caratterizzazione, poi refactoring.
 - Nessun accesso a valori che possono essere null senza controllo.
-- Nessun campo, import o metodo inutilizzato.
+- Nessun campo, import o metodo inutilizzato, nemmeno nei test (Sonar lo segnala come blocker: es. una costante `private static final` lasciata in un test).
+- Prima del push: scansione dei soli file toccati (main e test) per letterali duplicati e costanti/import non usati; vale anche per il codice scritto dagli agenti.
 - Nessun riferimento a punti aperti (PA/DF) o documenti di analisi nei commenti del codice.
 
 ## Osservabilità e dati
