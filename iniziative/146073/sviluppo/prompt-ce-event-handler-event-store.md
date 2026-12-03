@@ -6,14 +6,22 @@
 >
 > Aggiornato il 2026-11-24: nomi dei campi `zonos_account_key`, `zonos_product_id`,
 > `zonos_declaration_id` e colonne SEW `zonos_*` (decisioni di Diego del 23 e 24-11), branch del 24-11.
+>
+> Aggiornato il 2026-12-03 (versione 0.3 del documento): `zonos_account_key` e `zonos_declaration_id`
+> sul collo (decisione di Diego del 26-11) nei servizi che pubblicano l'evento; errori `1320`…`1323`
+> di `ce-dichiarato-ldv` con le occorrenze per collo, uno per messaggio. Nessuna modifica di codice.
 
 ---
 
 # Contesto
 
 Sei l'Analyst del progetto sda-iniziative. Iniziativa 146073 "Compliance USA Entry Type 13", **solo
-fase 1**: il preavviso porta `zonos_account_key` (testata di `spedizione[]`), `zonos_product_id` (ogni
-`spedizione[].collo[].articolo[]`) e `zonos_declaration_id` solo predisposto (sempre assente o `null`).
+fase 1**: il preavviso porta `zonos_account_key` (ogni `spedizione[].collo[]`, una per LDV),
+`zonos_product_id` (ogni `spedizione[].collo[].articolo[]`) e `zonos_declaration_id` (sul collo, solo
+predisposto per la fase 2, fuori dall'ICD v13, sempre assente o `null`). I due campi del collo erano
+sulla spedizione fino al 26-11 (decisione di Diego: la LDV sta sul collo; validatore `08955e6`,
+orchestratore `5a62549`, smistatore `b03bdac`). Gli errori `1320`…`1323` di `ce-dichiarato-ldv`
+arrivano nell'evento di scarto come gli altri errori.
 L'HLD, intervento 04, chiede di adeguare monitoring, event store e bff per "ricevere e propagare i
 nuovi campi". La descrizione generale aggiunge per l'event store: cardinalità per articolo in
 serializzazione e deserializzazione, replay e ricostruzione dello stato, compatibilità con gli

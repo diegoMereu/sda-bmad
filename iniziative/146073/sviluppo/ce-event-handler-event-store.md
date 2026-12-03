@@ -1,6 +1,6 @@
 # `ce-event-handler-event-store` — Documento funzionale per lo sviluppo (Compliance USA, fase 1)
 
-**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.2 · **Data**: 2026-11-24
+**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.3 · **Data**: 2026-12-03
 **Autrice**: Mary (analyst) · **Destinatario**: sviluppatore dell'event store (Amelia) e test manager
 **Intervento HLD**: 04 della fase 1 ("Adeguamento ce-dichiarato-monitoring, event store, bff"), stima TOW 1.2 di 0,40 per i tre servizi insieme
 **Repository**: `gitlab.alm.poste.it/CORRIERE-ESPRESSO/PREADVISING/ce-event-handler-event-store` (in locale `gitposte/SDA/preadvising/ce-event-handler-event-store`)
@@ -26,6 +26,12 @@ Etichette:
 > **Verdetto: nessuna modifica di codice.** L'event store tratta `eventData` come JSON generico e
 > lo salva così com'è: `zonos_account_key`, `zonos_declaration_id` e `zonos_product_id` (per articolo) arrivano su
 > Mongo senza interventi. L'intervento si riduce a **verifica e test di non regressione**.
+>
+> **Modifiche della 0.3 (2026-12-03).** `zonos_account_key` e `zonos_declaration_id` stanno sul collo
+> (`spedizione[].collo[]`, decisione di Diego del 26-11: l'Account Key è una per LDV) nei servizi che
+> pubblicano l'evento (validatore `08955e6`, orchestratore `5a62549`, smistatore `b03bdac`). Percorsi,
+> esempi e criteri aggiornati. Gli errori `1320`…`1323` di `ce-dichiarato-ldv` arrivano come gli altri,
+> uno per messaggio, con le occorrenze per collo. **Nessuna modifica di codice**: il verdetto non cambia.
 
 ---
 
@@ -40,8 +46,9 @@ tipi [FATTO, ICD eventsource §3-§6]:
 | `file` | `ce-dichiarato-builder`, `ce-dichiarato-eurodis-in` | `FileDigest` (dati del file) |
 | `ldv`, `collo` | validatore, orchestratore, smistatore, `ce-dichiarato-ldv` | il `DichiaratoDTO` completo del preavviso, con `spedizione[].collo[].articolo[]` |
 
-Con la fase 1 il preavviso porta tre campi nuovi (AS-01): `zonos_account_key` e `zonos_declaration_id` sulla
-testata di `spedizione[]`, `zonos_product_id` su ogni `spedizione[].collo[].articolo[]`. La descrizione
+Con la fase 1 il preavviso porta tre campi nuovi (AS-01): `zonos_account_key` e `zonos_declaration_id` su
+ogni `spedizione[].collo[]` (una Account Key per LDV, Diego 26-11; il Declaration ID è della fase 2,
+fuori dall'ICD v13), `zonos_product_id` su ogni `spedizione[].collo[].articolo[]`. La descrizione
 chiede all'event store di [FATTO, descrizione]:
 
 1. estendere il modello degli eventi con Account Key e Product ID;
@@ -56,7 +63,7 @@ riguarda codice di questo servizio (sezione 3.3). Definisce i test che lo dimost
 
 | Fuori perimetro | Chi lo fa |
 |---|---|
-| Mettere i campi nel `DichiaratoDTO` che finisce in `eventData` | i servizi che pubblicano l'evento: validatore (int. 01), orchestratore (int. 02), smistatore (int. 03). `ce-dichiarato-ldv` porta i campi dal commit `1bd3517` (non è nell'HLD, PA-10) |
+| Mettere i campi nel `DichiaratoDTO` che finisce in `eventData` | i servizi che pubblicano l'evento: validatore (int. 01, `08955e6`), orchestratore (int. 02, `5a62549`), smistatore (int. 03, `b03bdac`), tutti con i due campi sul collo. `ce-dichiarato-ldv` porta i campi dal commit `1bd3517`, sul collo dal `b3a7319` (non è nell'HLD, PA-10) |
 | Consultazione dell'event store | `ce-dichiarato-bff` ([ce-dichiarato-bff.md](ce-dichiarato-bff.md)) |
 | Esito e stato della lavorazione Zonos, Declaration ID valorizzato | fase 2 (AS-06) |
 | Altri consumer di `preadvising.evensource` (T&T-Repo, `ce-event-handler-file-pdb`, scarti) | fuori fase 1 (AS-06) o fuori HLD |
@@ -90,8 +97,8 @@ Codice di `origin/develop` @ `94bb901` [FATTO, letto il 16-11].
   questo percorso, quindi un campo nuovo non può essere scartato.
 - `MongoTemplate.insert` scrive la mappa come documento BSON annidato con le stesse chiavi e lo
   stesso ordine. Gli array restano array: ogni `zonos_product_id` resta nell'elemento di `articolo[]` in
-  cui è arrivato, e ogni `zonos_account_key` nel suo elemento di `spedizione[]` (cardinalità per articolo
-  e per spedizione, R-04).
+  cui è arrivato, e ogni `zonos_account_key` nel suo elemento di `collo[]` (cardinalità per articolo
+  e per collo, R-04).
 - Le chiavi sono quelle del JSON dell'evento, cioè i nomi del tracciato `zonos_account_key`,
   `zonos_declaration_id`, `zonos_product_id`: gli stessi che, per decisione di Diego del 24-11,
   validatore e orchestratore usano su `dichiarato_events`. L'event store non legge
@@ -136,7 +143,7 @@ usa una mappa): nessuna incompatibilità.
 | ID | Regola |
 |---|---|
 | RE-01 | L'evento si salva com'è arrivato: i tre campi nuovi, se presenti in `eventData`, sono nel documento di `event_store` con lo stesso nome, la stessa posizione e lo stesso valore |
-| RE-02 | `zonos_product_id` resta sull'elemento di `articolo[]` in cui è arrivato, con più colli e più articoli |
+| RE-02 | `zonos_account_key` e `zonos_declaration_id` restano sull'elemento di `collo[]` e `zonos_product_id` sull'elemento di `articolo[]` in cui sono arrivati, con più colli e più articoli |
 | RE-03 | Un evento senza i campi (scenari non USA, eventi `file`, eventi storici) si salva come oggi |
 | RE-04 | Nessuna validazione dei campi: presenza e lunghezza le controlla solo `ce-dichiarato-ldv`, nel processo normale (R-02) |
 | RE-05 | Nessun cambio a topic, collection, gruppo consumer, metriche |
@@ -158,10 +165,10 @@ In ingresso su `preadvising.evensource` (ridotto ai campi utili):
     "canale": "PDB_INVIOFILE",
     "spedizione": [{
       "rif_spedizione": "99RIF-USA-0001",
-      "zonos_account_key": "TESTACCOUNTKEY00000000000000000000000000000000000001",
-      "zonos_declaration_id": null,
       "collo": [{
         "id_collo": "99COLLO0001",
+        "zonos_account_key": "TESTACCOUNTKEY00000000000000000000000000000000000001",
+        "zonos_declaration_id": null,
         "articolo": [
           { "posizione": "1", "codice_taric": "6109100010", "zonos_product_id": "PRD-TEST-0001" },
           { "posizione": "2", "codice_taric": "6203420000", "zonos_product_id": "PRD-TEST-0002" }
@@ -176,14 +183,21 @@ In ingresso su `preadvising.evensource` (ridotto ai campi utili):
 ```
 
 Documento in `event_store`: stesso contenuto, con `_id` = `id` e `timestamp` come `Date`. In
-`eventData.spedizione[0]` ci sono `zonos_account_key` (52 caratteri) e `zonos_declaration_id` (`null`); in
-`eventData.spedizione[0].collo[0].articolo[0]` e `[1]` i due `zonos_product_id`, ognuno sul suo articolo.
+`eventData.spedizione[0].collo[0]` ci sono `zonos_account_key` (52 caratteri) e `zonos_declaration_id`
+(`null`); in `eventData.spedizione[0].collo[0].articolo[0]` e `[1]` i due `zonos_product_id`, ognuno
+sul suo articolo.
 
 ### 5.2 Scarto `ST_R0006` per Product ID mancante
 
 `eventData.errori` = `{"1322": "zonos_product_id: Campo obbligatorio mancante (collo 1 articolo 2)"}` (codice di
 `ce-dichiarato-ldv`, mandato dall'orchestratore con lo stato `PREADVISING_PARZIALE_E_BLOCCATO`), il secondo articolo senza `zonos_product_id`. Si salva com'è: l'articolo senza `zonos_product_id`
 resta senza la chiave.
+
+Il ldv manda **un solo errore per messaggio** (il primo nell'ordine `1320`…`1323`). Per l'Account Key
+le occorrenze indicano il collo, `1320` → `zonos_account_key: Campo obbligatorio mancante (collo 1)`;
+il testo di `1321` oggi esce con due parentesi di seguito, `lunghezza non valida (attesi 52 caratteri)
+(collo 1)` (proposta di correzione aperta, LDV-AS-07). Con più spedizioni le occorrenze hanno il
+prefisso `spedizione <k>`. L'event store salva la mappa `errori` così com'è in tutti i casi.
 
 ### 5.3 Spedizione non USA
 
@@ -196,7 +210,7 @@ Nessuna proprietà nuova, nessun cambio ai values (`.helm`, `deploy-svil`, `depl
 
 ## 7. Requisiti non funzionali e osservabilità
 
-- Volumi e tempi invariati: due stringhe per spedizione e una per articolo, al massimo 255 caratteri.
+- Volumi e tempi invariati: due stringhe per collo e una per articolo, al massimo 255 caratteri.
 - **Log** [FATTO]: `processaMessaggio` scrive in INFO l'intero evento (`Evento ricevuto da topic…`) e
   `gestisciErroreTecnico` in ERROR l'intero payload. Con la fase 1 nei log finiscono anche
   `zonos_account_key` e `zonos_product_id`. Oggi ci finiscono già nomi, indirizzi e P.IVA, contro le linee guida:
@@ -209,11 +223,11 @@ Nessuna proprietà nuova, nessun cambio ai values (`.helm`, `deploy-svil`, `depl
 
 | # | Given / When / Then |
 |---|---|
-| AC-01 | Dato l'evento 5.1 su `preadvising.evensource`, il documento in `event_store` con `_id` = `e1000000-…0001` ha `eventData.spedizione[0].zonos_account_key` uguale al valore inviato (52 caratteri, identico) |
+| AC-01 | Dato l'evento 5.1 su `preadvising.evensource`, il documento in `event_store` con `_id` = `e1000000-…0001` ha `eventData.spedizione[0].collo[0].zonos_account_key` uguale al valore inviato (52 caratteri, identico) |
 | AC-02 | Nello stesso documento `articolo[0].zonos_product_id` = `PRD-TEST-0001` e `articolo[1].zonos_product_id` = `PRD-TEST-0002`: nessuno spostamento né accorpamento |
 | AC-03 | `zonos_declaration_id` è `null` o assente nel documento; nessun errore nei log |
-| AC-04 | Con due colli e tre articoli ciascuno, ogni `zonos_product_id` è sull'articolo di partenza; un `zonos_product_id` di 255 caratteri è salvato intero |
-| AC-05 | L'evento 5.2 (articolo senza `zonos_product_id`) si salva senza la chiave sull'articolo e con `errori` invariato |
+| AC-04 | Con due colli con Account Key diverse e tre articoli ciascuno, ogni `zonos_account_key` è sul collo di partenza e ogni `zonos_product_id` sull'articolo di partenza; un `zonos_product_id` di 255 caratteri è salvato intero |
+| AC-05 | L'evento 5.2 (articolo senza `zonos_product_id`) si salva senza la chiave sull'articolo e con `errori` invariato; lo stesso per uno scarto `1320`/`1321` con l'occorrenza `(collo <n>)` |
 | AC-06 | L'evento 5.3 (non USA) e un evento `file` si salvano come prima: confronto con un evento equivalente salvato da `94bb901` senza i campi |
 | AC-07 | Il BFF legge con `EventStoreEntry` sia un documento della fase 1 sia uno storico, senza errori |
 | AC-08 | Nessuna modifica a codice, values, topic, collection, metriche (diff vuoto sul repo) |
@@ -228,9 +242,9 @@ test al repo se non emerge una modifica: le verifiche si fanno in svil. Regole d
 | TC | Tipo | Input | Atteso | AC |
 |---|---|---|---|---|
 | TC-01 | integrato svil | evento 5.1 iniettato su `preadvising.evensource` | documento in `event_store` con i tre campi al posto giusto | AC-01, AC-02 |
-| TC-02 | integrato svil | 2 colli × 3 articoli, `zonos_product_id` di 1 e di 255 caratteri | cardinalità e valori invariati | AC-04 |
+| TC-02 | integrato svil | 2 colli con Account Key diverse × 3 articoli, `zonos_product_id` di 1 e di 255 caratteri | cardinalità e valori invariati, ogni Account Key sul suo collo | AC-04 |
 | TC-03 | integrato svil | evento con `zonos_declaration_id: null` e uno senza la chiave | `null` o assente (annotare quale), nessun errore | AC-03 |
-| TC-04 | integrato svil | evento 5.2 | articolo senza chiave, `errori` invariato | AC-05 |
+| TC-04 | integrato svil | evento 5.2; scarto `1320` con `(collo 2)` | articolo senza chiave, `errori` invariato | AC-05 |
 | TC-05 | regressione svil | evento non USA, evento `file` | come prima | AC-06 |
 | TC-06 | integrato svil, catena | preavviso USA vero da `preadvising.pre-enrichment` (AS-05), dopo i rilasci di validatore, orchestratore e smistatore | gli eventi `ST_R0002` e `ST_R0004` di quell'`aggregateId` hanno i campi in `event_store` | AC-01, AC-02 |
 | TC-07 | integrato svil | lettura dal BFF dei documenti di TC-01 e di un evento storico | nessun errore, campi presenti dove c'erano | AC-07 |
@@ -255,5 +269,6 @@ Valgono AS-01…AS-06 di [analisi.md](../analisi.md). Nuove (Mary, 16-11):
 
 - [analisi.md](../analisi.md): contratto della fase 1.
 - [ce-dichiarato-ldv.md](ce-dichiarato-ldv.md): codici di errore di compliance (verifica spostata dal validatore il 25-11).
+- [ce-dichiarato-validatore.md](ce-dichiarato-validatore.md), [ce-dichiarato-orchestratore.md](ce-dichiarato-orchestratore.md), [ce-dichiarato-smistatore.md](ce-dichiarato-smistatore.md): i servizi che mettono i campi nell'evento.
 - [ce-dichiarato-bff.md](ce-dichiarato-bff.md), [ce-event-handler-monitoring.md](ce-event-handler-monitoring.md): gli altri due servizi dell'int. 04.
 - [contesto/microservizi-preadvising.md](../../../contesto/microservizi-preadvising.md), [contesto/test-integrati.md](../../../contesto/test-integrati.md).

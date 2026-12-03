@@ -6,14 +6,20 @@
 >
 > Aggiornato il 2026-11-24: nomi dei campi `zonos_account_key`, `zonos_product_id`,
 > `zonos_declaration_id` e colonne SEW `zonos_*` (decisioni di Diego del 23 e 24-11), branch del 24-11.
+>
+> Aggiornato il 2026-12-03 (versione 0.3 del documento): `zonos_account_key` e `zonos_declaration_id`
+> sul collo (`ColloDTO`, decisione di Diego del 26-11, commit `fd62bff`); il BFF non è in collaudo
+> (fermo a `26.09.04`).
 
 ---
 
 # Contesto
 
 Sei l'Analyst del progetto sda-iniziative. Iniziativa 146073 "Compliance USA Entry Type 13", **solo
-fase 1**: il preavviso porta `zonos_account_key` (testata di `spedizione[]`), `zonos_product_id` (ogni
-`spedizione[].collo[].articolo[]`) e `zonos_declaration_id` solo predisposto. L'HLD, intervento 04, chiede
+fase 1**: il preavviso porta `zonos_account_key` (ogni `spedizione[].collo[]`, una per LDV),
+`zonos_product_id` (ogni `spedizione[].collo[].articolo[]`) e `zonos_declaration_id` (sul collo, solo
+predisposto per la fase 2, fuori dall'ICD v13). I due campi del collo erano sulla spedizione fino al
+26-11 (decisione di Diego: la LDV sta sul collo). L'HLD, intervento 04, chiede
 di adeguare monitoring, event store e bff per "ricevere e propagare i nuovi campi".
 
 Il "Contratto della fase 1" di `iniziative/146073/analisi.md` (AS-01…AS-06) è **vincolante**: il
@@ -48,6 +54,10 @@ Approfondisci:
 Se per qualche API i dati sono JSON generico, dillo con [FATTO] e riducila a test di non regressione.
 Se per tutto il servizio non serve nessuna modifica, scrivi comunque un funzionale breve e dillo in
 testa al documento: è un'informazione importante per la stima.
+
+**Stato del codice**: su `develop` commit `d2f5027` (esposizione dei campi) e `fd62bff` (campi sul
+collo, `ColloDTO` con `@Field`, `@JsonProperty`, `@ToString.Exclude`); non in collaudo (fermo a
+`26.09.04`). Il documento lo dice nell'intestazione.
 
 # Regole
 

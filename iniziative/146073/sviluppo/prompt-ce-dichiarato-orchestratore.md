@@ -8,6 +8,11 @@
 > Aggiornato il 2026-11-24: nomi dei campi `zonos_account_key`, `zonos_product_id`,
 > `zonos_declaration_id` e colonne SEW `zonos_*` (decisioni di Diego del 23 e 24-11), branch del 24-11,
 > nomi delle chiavi su MongoDB (Diego, 24-11).
+>
+> Aggiornato il 2026-12-03 (versione 0.4 del documento): `zonos_account_key` e `zonos_declaration_id`
+> sul collo (decisione di Diego del 26-11, commit `5a62549`, esclusi nel merge come
+> `collo.zonos_account_key` e `collo.zonos_declaration_id`); campi del tracciato unico mancanti
+> dell'ICD v13 (`c67a6b9`); in collaudo con il tag `26.11.25`.
 
 ---
 
@@ -17,9 +22,10 @@ Sei l'Analyst del progetto. Devi scrivere il **documento funzionale per la svilu
 `ce-dichiarato-orchestratore`, nell'iniziativa 146073 "Compliance USA Entry Type 13" (Poste Italiane /
 SDA, filone PCL-127), **solo fase 1** [DECISO 16-11, Diego].
 
-In fase 1 il preavviso porta `zonos_account_key` (testata di `spedizione[]`), `zonos_product_id` (ogni
-`spedizione[].collo[].articolo[]`) e `zonos_declaration_id` (testata, solo predisposto, sempre assente o
-`null`). L'orchestratore deve propagarli senza perdita né appiattimento: intervento 02 dell'HLD
+In fase 1 il preavviso porta `zonos_account_key` (ogni `spedizione[].collo[]`, una per LDV),
+`zonos_product_id` (ogni `spedizione[].collo[].articolo[]`) e `zonos_declaration_id` (sul collo, solo
+predisposto per la fase 2, fuori dall'ICD v13, sempre assente o `null`). I due campi del collo erano
+sulla spedizione fino al 26-11 (decisione di Diego: la LDV sta sul collo; commit `5a62549`). L'orchestratore deve propagarli senza perdita né appiattimento: intervento 02 dell'HLD
 (modifica del DTO, del salvataggio a DB e del metodo di merge; nessuna perdita nei rami, nei retry e
 nelle ripartenze).
 
@@ -30,6 +36,11 @@ non lo cambia. Incoerenze e buchi vanno fra le assunzioni, con prefisso **ORC-**
 nomi del tracciato `zonos_account_key`, `zonos_declaration_id`, `zonos_product_id`, non camelCase.
 Spring Data usa il nome del campo Java e ignora `@JsonProperty`: con nomi Java camelCase serve anche
 `@Field("zonos_…")`. Il documento lo dice nei DTO, nelle regole, nei criteri di accettazione e nei test.
+
+**Stato del codice**: su `develop` commit `9a96564` (propagazione), `5a62549` (campi sul collo, policy
+di merge `collo.zonos_*` per `check-ldv`, `ldv-pdb`, `ldv-bep-sync`, `enrichment_bep`) e `c67a6b9`
+(campi del tracciato unico mancanti, ICD v13), in collaudo con il tag `26.11.25`. Il documento li
+cita nell'intestazione e nei riferimenti.
 
 # Fonti
 

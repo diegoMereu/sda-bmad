@@ -6,15 +6,26 @@
 >
 > Aggiornato il 2026-11-24: nomi dei campi `zonos_account_key`, `zonos_product_id`,
 > `zonos_declaration_id` e colonne SEW `zonos_*` (decisioni di Diego del 23 e 24-11), branch del 24-11.
+>
+> Aggiornato il 2026-12-03 (versione 0.3 del documento): `zonos_account_key` e `zonos_declaration_id`
+> sul collo (decisione di Diego del 26-11); testi degli errori `1320`…`1323` come escono oggi dal ldv;
+> un solo errore per messaggio. Nessuna modifica di codice nella variante A.
 
 ---
 
 # Contesto
 
 Sei l'Analyst del progetto sda-iniziative. Iniziativa 146073 "Compliance USA Entry Type 13", **solo
-fase 1**: il preavviso porta `zonos_account_key` (testata di `spedizione[]`), `zonos_product_id` (ogni
-`spedizione[].collo[].articolo[]`) e `zonos_declaration_id` solo predisposto. `ce-dichiarato-ldv` (processo normale; fino al 25-11 era il validatore) aggiunge quattro
-errori nuovi (codici `1320`…`1323`). L'HLD, intervento 04, chiede di adeguare monitoring,
+fase 1**: il preavviso porta `zonos_account_key` (ogni `spedizione[].collo[]`, una per LDV),
+`zonos_product_id` (ogni `spedizione[].collo[].articolo[]`) e `zonos_declaration_id` (sul collo, solo
+predisposto per la fase 2, fuori dall'ICD v13). I due campi del collo erano sulla spedizione fino al
+26-11 (decisione di Diego: la LDV sta sul collo). `ce-dichiarato-ldv` (processo normale; fino al 25-11
+era il validatore) aggiunge quattro errori nuovi, **uno per messaggio** (il primo in ordine di codice):
+`1320 zonos_account_key: Campo obbligatorio mancante (collo <n>)`, `1321 zonos_account_key: lunghezza
+non valida (attesi 52 caratteri) (collo <n>)` (oggi con due parentesi di seguito, proposta di
+correzione LDV-AS-07), `1322`/`1323` su `zonos_product_id` con `(collo <n> articolo <pos>)`; con più
+spedizioni le occorrenze hanno il prefisso `spedizione <k>`. Sui flussi `PDB_*` ed `EUD_*` la verifica
+la fa BEP (errori 100/101). L'HLD, intervento 04, chiede di adeguare monitoring,
 event store e bff per "ricevere e propagare i nuovi campi sul topic"; il foglio Impatti cita
 "Adeguamento ce-dichiarato-monitoring" con impatto M50.
 

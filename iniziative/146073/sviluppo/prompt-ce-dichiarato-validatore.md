@@ -8,6 +8,10 @@
 > (decisione di Diego); il validatore porta solo i campi. Versioni precedenti: nomi `zonos_*` e
 > colonne SEW (23 e 24-11), branch (24-11), chiavi su MongoDB (24-11), verifica solo sui flussi SDA
 > (25-11 mattina, superata).
+>
+> Aggiornato il 2026-12-03 (versione 0.6 del documento): `zonos_account_key` e `zonos_declaration_id`
+> passano da `SpedizioneDTO` a `ColloDTO` (decisione di Diego del 26-11, commit `08955e6`, in collaudo
+> con il tag `26.11.17`); BEP verifica solo i flussi `PDB_*` ed `EUD_*`.
 
 ---
 
@@ -17,20 +21,26 @@ Sei l'Analyst del progetto. Scrivi il **documento funzionale per lo sviluppo** d
 `ce-dichiarato-validatore` (intervento 01 dell'HLD) per l'iniziativa 146073 "Compliance USA Entry
 Type 13" (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato), **solo fase 1**.
 
-Nella fase 1 il preavviso porta **Account Key** sulla testata della spedizione (52 caratteri),
-**Product ID** su ogni articolo (1-255) e `zonos_declaration_id`, solo predisposto.
+Nella fase 1 il preavviso porta **Account Key** sul collo (`spedizione[].collo[].zonos_account_key`,
+52 caratteri, una per LDV), **Product ID** su ogni articolo
+(`spedizione[].collo[].articolo[].zonos_product_id`, 1-255) e `zonos_declaration_id`, sul collo, solo
+predisposto per la fase 2 e fuori dall'ICD v13. I due campi del collo erano sulla spedizione fino al
+commit `6cd722a`; li ha spostati `08955e6` (decisione di Diego del 26-11: la LDV sta sul collo).
 
 **Decisione di Diego del 2026-11-25**: la verifica Compliance USA (spedizioni soggette ed errori
 `1320`…`1323`) **non è più nel validatore**. È in `ce-dichiarato-ldv`, nel processo normale, perché
 solo lì `codice_prodotto` è sicuramente valorizzato (calcolato da ce-rules sulla LDV); in ingresso al
 validatore i flussi SDA reali non portano i codici prodotto in modo affidabile. Il validatore:
 
-- aggiunge `zonos_account_key`, `zonos_declaration_id` (`SpedizioneDTO`) e `zonos_product_id`
+- aggiunge `zonos_account_key`, `zonos_declaration_id` (`ColloDTO`) e `zonos_product_id`
   (`ArticoloDTO`), con `@JsonProperty`, `@Field` con il nome del tracciato e `@ToString.Exclude`;
 - li propaga senza controlli e senza trasformazioni su tutti i canali, SDA e PDB, verso
   `preadvising.enrichment`, l'event store e Mongo `dichiarato_events`;
 - non ha regola, errori, metrica né configurazione di compliance (rimossi con il commit `6cd722a`, che
   supera `090d037`, `43f5cbe` e `c7f82eb`).
+
+Sui flussi `PDB_*` ed `EUD_*` la verifica la fa BEP (errori 100/101); PDW e ILP non passano da BEP e
+non hanno verifica.
 
 Il **contratto della fase 1** (`analisi.md`, AS-01…AS-07) è **vincolante**. Il documento deve avere in
 testa una nota storica breve sullo spostamento della verifica e sui commit.
@@ -47,7 +57,8 @@ testa una nota storica breve sullo spostamento della verifica e sui commit.
 
 # Cosa ti chiedo
 
-Intestazione con **branch** `develop` (decisione del 2026-11-24) e stato del commit. Sezioni:
+Intestazione con **branch** `develop` (decisione del 2026-11-24), stato del commit (`08955e6`) e tag
+di collaudo (`26.11.17`). Sezioni:
 contesto e obiettivo, interventi HLD coperti, dove si interviene nel codice (DTO, serializzazione,
 handler, cosa è stato rimosso), dati, regole, esempi JSON inventati, configurazione (nessuna),
 criteri di accettazione, casi di test, assunzioni e domande aperte (indica quali VAL-AS sono
