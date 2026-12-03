@@ -75,8 +75,8 @@ I campi nascono nei sistemi di acquisizione: il builder per i file dei clienti, 
 | Flusso dati 25 | `ce-dichiarato-ldv-pdb-sync` pubblica su `preadvising.enrichment` il tracciato con i tre campi e l'esito; un errore 100/101 diventa `KO` con descrizione `PDB:<codice>-<testo BEP>`. |
 | Flusso dati 26 | `ce-dichiarato-adapter` consuma dal topic `PACCHI.BEP.ALL.ANAG_LDV` l'anagrafica LDV di PDB, con `contract_accountKey` (PARAM_CLASS `ACCOUNT_KEY`) e `customsDeclaration_items[].productId` (`CUSTOMS_PRODUCT_ID`). Già sviluppato. |
 | Flusso dati 27 | `ce-dichiarato-adapter` pubblica su `preadvising.pre-enrichment` il tracciato unico con `zonos_account_key` sul collo e `zonos_product_id` sugli articoli, senza trasformazioni. Già sviluppato. |
-| Flusso dati 28 | `ce-dichiarato-adapter` consuma dal topic `PACCHI.PDW.TT.PREWEB` il tracciato InvioPreWeb, con i nuovi campi `DECLARATION_ID`, `ACCOUNT_KEY` e `PRODUCT_ID` (Product ID di N articoli in una sola stringa, separati dal carattere barra verticale). In adeguamento secondo il nuovo ICD del cliente. |
-| Flusso dati 29 | `ce-dichiarato-adapter` pubblica su `preadvising.pre-enrichment` il tracciato unico con `zonos_account_key` e `zonos_declaration_id` sul collo e `zonos_product_id` sugli articoli; la ripartizione della stringa `PRODUCT_ID` sugli articoli è DA DEFINIRE (oggi il mapper PDW crea un solo articolo). In adeguamento. |
+| Flusso dati 28 | `ce-dichiarato-adapter` consuma dal topic `PACCHI.PDW.TT.PREWEB` il tracciato InvioPreWeb, con i nuovi campi `DECLARATION_ID`, `ACCOUNT_KEY` e `PRODUCT_ID` (Product ID di N articoli in una sola stringa, separati dal carattere barra verticale). Sviluppato secondo il nuovo ICD del cliente. |
+| Flusso dati 29 | `ce-dichiarato-adapter` pubblica su `preadvising.pre-enrichment` il tracciato unico con `zonos_account_key` e `zonos_declaration_id` sul collo e `zonos_product_id` sugli articoli; la stringa `PRODUCT_ID` si divide sul carattere barra verticale e ogni Product ID va su un articolo, nello stesso ordine. Sviluppato. |
 | Flusso dati 30 | `consumer-sew_sped_poste` consuma il tracciato da `preadvising.completed.poste` (topic da confermare sulle properties d'ambiente). |
 | Flusso dati 31 | `consumer-sew_sped_poste` scrive Account Key e Product ID nelle colonne `zonos_accountkey` e `zonos_productid` della tabella Informix `sew_spedizioni_poste_extender`, solo quando valorizzati (regola di valorizzazione del Product ID da confermare); il Declaration ID non si scrive. |
 
@@ -90,31 +90,31 @@ Tutti i componenti sono esistenti. I microservizi `ce-` seguono lo stack standar
 
 | Pacchetto Applicativo | Software | Versione | Layer Applicativo | Applicativo nuovo o esistente |
 |---|---|---|---|---|
-| `ce-dichiarato-validatore` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente |
-| `ce-dichiarato-orchestratore` | Microservizio Java 17 / Spring Boot 3.5.14 | DA DEFINIRE | Application | Esistente |
-| `ce-dichiarato-ldv` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente |
-| `ce-dichiarato-smistatore` | Microservizio Java 17 / Spring Boot 3.5.14 | DA DEFINIRE | Application | Esistente |
-| `ce-dichiarato-bff` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente |
-| `ce-dichiarato-ldv-pdb` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente |
-| `ce-dichiarato-ldv-pdb-sync` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente |
-| `ce-dichiarato-adapter` | Microservizio Java 17 / Spring Boot 3 | DA DEFINIRE | Application | Esistente |
-| PDW, InvioPreWeb | Sistema esterno | Tracciato InvioPreWeb Entry Type 13 | Application | Esistente |
-| `PACCHI.BEP.ALL.ANAG_LDV`, `PACCHI.PDW.TT.PREWEB` | Topic Kafka | Non applicabile | Integration | Esistente |
-| BEP, creazione LDV (canale file e web service) | Sistema esterno | ICD 2.6 e 2.2 | Application | Esistente |
-| `PACCHI.MEDIATION.BEP.*REQUEST`, `PACCHI.BEP.MEDIATION.*RESPONSE` | Topic Kafka | Non applicabile | Integration | Esistente |
-| `sda-ldv-preadv-consumer` – `consumer-sew_sped` | Applicazione Java 8, client Kafka 2.2, JDBC Informix | DA DEFINIRE | Application | Esistente |
-| `poste-ldv-preadv-consumer` – `consumer-sew_sped_poste` | Applicazione Java, client Kafka, JDBC Informix | DA DEFINIRE | Application | Esistente |
-| `sda-ldv-preadv-consumer` – `producer-sew-sped` | Batch Java 8, client Kafka, JDBC Informix | DA DEFINIRE | Application | Esistente |
-| `preadvising.pre-enrichment` | Topic Kafka | Non applicabile | Integration | Esistente |
-| `preadvising.enrichment` | Topic Kafka | Non applicabile | Integration | Esistente |
-| `preadvising.enrichment.ldv` | Topic Kafka | Non applicabile | Integration | Esistente |
-| `preadvising.enrichment.pdb`, `preadvising.enrichment.bepsync` | Topic Kafka | Non applicabile | Integration | Esistente |
-| `preadvising.evensource` | Topic Kafka | Non applicabile | Integration | Esistente |
-| `preadvising.completed` | Topic Kafka | Non applicabile | Integration | Esistente |
-| `preadvising.completed.sda`, `preadvising.completed.poste` | Topic Kafka | Non applicabile | Integration | Esistente |
-| MongoDB preadvising (collection `dichiarato_events`, `enrichment_events`) | MongoDB | Non applicabile | Data | Esistente |
-| `sew_spedizioni_work`, `cli_dati_stampa_tf` | Tabelle Informix SDA | Non applicabile | Data | Esistente |
-| `sew_spedizioni_poste_extender` | Tabella Informix Poste | Non applicabile | Data | Esistente |
+| `ce-dichiarato-validatore` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
+| `ce-dichiarato-orchestratore` | Microservizio Java 17 / Spring Boot 3.5.14 | N/A | Application | Esistente |
+| `ce-dichiarato-ldv` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
+| `ce-dichiarato-smistatore` | Microservizio Java 17 / Spring Boot 3.5.14 | N/A | Application | Esistente |
+| `ce-dichiarato-bff` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
+| `ce-dichiarato-ldv-pdb` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
+| `ce-dichiarato-ldv-pdb-sync` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
+| `ce-dichiarato-adapter` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
+| PDW, InvioPreWeb | Sistema esterno | N/A | Application | Esistente |
+| `PACCHI.BEP.ALL.ANAG_LDV`, `PACCHI.PDW.TT.PREWEB` | Topic Kafka | N/A | Integration | Esistente |
+| BEP, creazione LDV (canale file e web service) | Sistema esterno | N/A | Application | Esistente |
+| `PACCHI.MEDIATION.BEP.*REQUEST`, `PACCHI.BEP.MEDIATION.*RESPONSE` | Topic Kafka | N/A | Integration | Esistente |
+| `sda-ldv-preadv-consumer` – `consumer-sew_sped` | Applicazione Java 8, client Kafka 2.2, JDBC Informix | N/A | Application | Esistente |
+| `poste-ldv-preadv-consumer` – `consumer-sew_sped_poste` | Applicazione Java, client Kafka, JDBC Informix | N/A | Application | Esistente |
+| `sda-ldv-preadv-consumer` – `producer-sew-sped` | Batch Java 8, client Kafka, JDBC Informix | N/A | Application | Esistente |
+| `preadvising.pre-enrichment` | Topic Kafka | N/A | Integration | Esistente |
+| `preadvising.enrichment` | Topic Kafka | N/A | Integration | Esistente |
+| `preadvising.enrichment.ldv` | Topic Kafka | N/A | Integration | Esistente |
+| `preadvising.enrichment.pdb`, `preadvising.enrichment.bepsync` | Topic Kafka | N/A | Integration | Esistente |
+| `preadvising.evensource` | Topic Kafka | N/A | Integration | Esistente |
+| `preadvising.completed` | Topic Kafka | N/A | Integration | Esistente |
+| `preadvising.completed.sda`, `preadvising.completed.poste` | Topic Kafka | N/A | Integration | Esistente |
+| MongoDB preadvising (collection `dichiarato_events`, `enrichment_events`) | MongoDB | N/A | Data | Esistente |
+| `sew_spedizioni_work`, `cli_dati_stampa_tf` | Tabelle Informix SDA | N/A | Data | Esistente |
+| `sew_spedizioni_poste_extender` | Tabella Informix Poste | N/A | Data | Esistente |
 
 Tabella 3: Preadvising Compliance USA – dettaglio applicativi
 
@@ -122,37 +122,37 @@ Tabella 3: Preadvising Compliance USA – dettaglio applicativi
 
 | Flusso dati | Protocollo | Origine | Destinazione | Tipologia | Frequenza | Frequenza di picco | Dimensione media dei messaggi | Dimensione massima dei messaggi | Flusso nuovo o esist. |
 |---|---|---|---|---|---|---|---|---|---|
-| Flusso 1 | Kafka | `ce-dichiarato-builder` | Topic `preadvising.pre-enrichment` | Asincrona | A evento, un tracciato per spedizione; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB (tracciato unico) | DA DEFINIRE | Esistente |
-| Flusso 2 | JDBC | `producer-sew-sped` | Informix, tabella `sew_spedizioni_work` (colonne `zonos_accountkey`, `zonos_productid`) | Sincrona | A ogni esecuzione del batch; schedulazione esistente, DA DEFINIRE | DA DEFINIRE | stima: inferiore a 1 KB per riga | DA DEFINIRE | Esistente |
-| Flusso 3 | Kafka | `producer-sew-sped` | Topic d'ingresso della catena (atteso `preadvising.pre-enrichment`, DA DEFINIRE) | Asincrona | A ogni esecuzione del batch, un messaggio per preavviso | DA DEFINIRE | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 4 | Kafka | Topic `preadvising.pre-enrichment` | `ce-dichiarato-validatore` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 5 | MongoDB | `ce-dichiarato-validatore` | Collection `dichiarato_events` | Sincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 6 | Kafka | `ce-dichiarato-validatore` | Topic `preadvising.enrichment` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 7 | Kafka | Topic `preadvising.enrichment` | `ce-dichiarato-orchestratore` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 8 | MongoDB | `ce-dichiarato-orchestratore` | Collection `dichiarato_events`, `enrichment_events` | Sincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 9 | Kafka | `ce-dichiarato-orchestratore` | `ce-dichiarato-ldv`, tramite il topic `preadvising.enrichment.ldv` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 10 | Kafka | `ce-dichiarato-ldv` | Topic `preadvising.enrichment` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 11 | Kafka | `ce-dichiarato-orchestratore` | `ce-dichiarato-ldv-pdb`, `ce-dichiarato-ldv-pdb-sync`, tramite i topic `preadvising.enrichment.pdb` e `preadvising.enrichment.bepsync` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 12 | Kafka | `ce-dichiarato-orchestratore` | Topic `preadvising.evensource` | Asincrona | A evento, uno per scarto; invariata | DA DEFINIRE (volumi) | stima: circa 1 KB | stima: circa 1 KB | Esistente |
-| Flusso 13 | Kafka | `ce-dichiarato-orchestratore` | Topic `preadvising.completed` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 14 | Kafka | Topic `preadvising.completed` | `ce-dichiarato-smistatore` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 15 | Kafka | `ce-dichiarato-smistatore` | Topic `preadvising.completed.sda`, `preadvising.completed.poste` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 16 | Kafka | Topic `preadvising.completed.sda` | `consumer-sew_sped` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 17 | JDBC | `consumer-sew_sped` | Informix, tabelle `sew_spedizioni_work`, `cli_dati_stampa_tf` | Sincrona | A evento, una scrittura per LDV; invariata | DA DEFINIRE (volumi) | stima: inferiore a 1 KB per riga (fino a 52 caratteri di Account Key e 255 di Product ID in più) | DA DEFINIRE | Esistente |
-| Flusso 18 | MongoDB | `ce-dichiarato-bff` | Collection `dichiarato_events` | Sincrona | Su richiesta dell'operatore; invariata | DA DEFINIRE | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 19 | Kafka | `ce-dichiarato-validatore` | Topic `preadvising.evensource` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 20 | Kafka | `ce-dichiarato-ldv-pdb` | Topic `PACCHI.MEDIATION.BEP.<canale>REQUEST` | Asincrona | A evento, una richiesta per spedizione (andata e ritorno in una richiesta); invariata | DA DEFINIRE (volumi) | stima: 2-3 KB (52 caratteri in più per richiesta, fino a 255 per articolo) | DA DEFINIRE | Esistente |
-| Flusso 21 | Kafka | BEP, topic `PACCHI.BEP.MEDIATION.<canale>RESPONSE` | `ce-dichiarato-ldv-pdb` | Asincrona | A evento, una risposta per richiesta; invariata | DA DEFINIRE (volumi) | stima: circa 1 KB | DA DEFINIRE | Esistente |
-| Flusso 22 | MongoDB | `ce-dichiarato-ldv-pdb` | Collection `dichiarato_events` | Sincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 23 | Kafka | `ce-dichiarato-ldv-pdb` | Topic `preadvising.enrichment` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 24 | https (REST/JSON) | `ce-dichiarato-ldv-pdb-sync` | BEP, servizio `createWaybill` | Sincrona | A evento, una chiamata per spedizione; invariata | DA DEFINIRE (volumi) | stima: 2-3 KB | DA DEFINIRE | Esistente |
-| Flusso 25 | Kafka | `ce-dichiarato-ldv-pdb-sync` | Topic `preadvising.enrichment` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 26 | Kafka | Topic `PACCHI.BEP.ALL.ANAG_LDV` | `ce-dichiarato-adapter` | Asincrona | A evento, un messaggio per collo; invariata | DA DEFINIRE (volumi) | stima: 2-3 KB | DA DEFINIRE | Esistente |
-| Flusso 27 | Kafka | `ce-dichiarato-adapter` | Topic `preadvising.pre-enrichment` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 28 | Kafka | Topic `PACCHI.PDW.TT.PREWEB` | `ce-dichiarato-adapter` | Asincrona | A evento, una traccia per spedizione; invariata | DA DEFINIRE (volumi) | stima: 2-3 KB (fino a 13 + 52 + 255 caratteri in più) | DA DEFINIRE | Esistente |
-| Flusso 29 | Kafka | `ce-dichiarato-adapter` | Topic `preadvising.pre-enrichment` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 30 | Kafka | Topic `preadvising.completed.poste` | `consumer-sew_sped_poste` | Asincrona | A evento; invariata | DA DEFINIRE (volumi) | stima: 3-4 KB | DA DEFINIRE | Esistente |
-| Flusso 31 | JDBC | `consumer-sew_sped_poste` | Informix, tabella `sew_spedizioni_poste_extender` | Sincrona | A evento, una scrittura per LDV; invariata | DA DEFINIRE (volumi) | stima: inferiore a 1 KB per riga (fino a 52 caratteri di Account Key e 255 di Product ID in più) | DA DEFINIRE | Esistente |
+| Flusso 1 | Kafka | `ce-dichiarato-builder` | Topic `preadvising.pre-enrichment` | Asincrona | |  | |  | Esistente |
+| Flusso 2 | JDBC | `producer-sew-sped` | Informix, tabella `sew_spedizioni_work` (colonne `zonos_accountkey`, `zonos_productid`) | Sincrona | |  | |  | Esistente |
+| Flusso 3 | Kafka | `producer-sew-sped` | Topic d'ingresso della catena (atteso `preadvising.pre-enrichment`, DA DEFINIRE) | Asincrona | |  | |  | Esistente |
+| Flusso 4 | Kafka | Topic `preadvising.pre-enrichment` | `ce-dichiarato-validatore` | Asincrona | |  | |  | Esistente |
+| Flusso 5 | MongoDB | `ce-dichiarato-validatore` | Collection `dichiarato_events` | Sincrona | |  | |  | Esistente |
+| Flusso 6 | Kafka | `ce-dichiarato-validatore` | Topic `preadvising.enrichment` | Asincrona | |  | |  | Esistente |
+| Flusso 7 | Kafka | Topic `preadvising.enrichment` | `ce-dichiarato-orchestratore` | Asincrona | |  | |  | Esistente |
+| Flusso 8 | MongoDB | `ce-dichiarato-orchestratore` | Collection `dichiarato_events`, `enrichment_events` | Sincrona | |  | |  | Esistente |
+| Flusso 9 | Kafka | `ce-dichiarato-orchestratore` | `ce-dichiarato-ldv`, tramite il topic `preadvising.enrichment.ldv` | Asincrona | |  | |  | Esistente |
+| Flusso 10 | Kafka | `ce-dichiarato-ldv` | Topic `preadvising.enrichment` | Asincrona | |  | |  | Esistente |
+| Flusso 11 | Kafka | `ce-dichiarato-orchestratore` | `ce-dichiarato-ldv-pdb`, `ce-dichiarato-ldv-pdb-sync`, tramite i topic `preadvising.enrichment.pdb` e `preadvising.enrichment.bepsync` | Asincrona | |  | |  | Esistente |
+| Flusso 12 | Kafka | `ce-dichiarato-orchestratore` | Topic `preadvising.evensource` | Asincrona | |  | |  | Esistente |
+| Flusso 13 | Kafka | `ce-dichiarato-orchestratore` | Topic `preadvising.completed` | Asincrona | |  | |  | Esistente |
+| Flusso 14 | Kafka | Topic `preadvising.completed` | `ce-dichiarato-smistatore` | Asincrona | |  | |  | Esistente |
+| Flusso 15 | Kafka | `ce-dichiarato-smistatore` | Topic `preadvising.completed.sda`, `preadvising.completed.poste` | Asincrona | |  | |  | Esistente |
+| Flusso 16 | Kafka | Topic `preadvising.completed.sda` | `consumer-sew_sped` | Asincrona | |  | |  | Esistente |
+| Flusso 17 | JDBC | `consumer-sew_sped` | Informix, tabelle `sew_spedizioni_work`, `cli_dati_stampa_tf` | Sincrona | |  | |  | Esistente |
+| Flusso 18 | MongoDB | `ce-dichiarato-bff` | Collection `dichiarato_events` | Sincrona | |  | |  | Esistente |
+| Flusso 19 | Kafka | `ce-dichiarato-validatore` | Topic `preadvising.evensource` | Asincrona | |  | |  | Esistente |
+| Flusso 20 | Kafka | `ce-dichiarato-ldv-pdb` | Topic `PACCHI.MEDIATION.BEP.<canale>REQUEST` | Asincrona | |  | |  | Esistente |
+| Flusso 21 | Kafka | BEP, topic `PACCHI.BEP.MEDIATION.<canale>RESPONSE` | `ce-dichiarato-ldv-pdb` | Asincrona | |  | |  | Esistente |
+| Flusso 22 | MongoDB | `ce-dichiarato-ldv-pdb` | Collection `dichiarato_events` | Sincrona | |  | |  | Esistente |
+| Flusso 23 | Kafka | `ce-dichiarato-ldv-pdb` | Topic `preadvising.enrichment` | Asincrona | |  | |  | Esistente |
+| Flusso 24 | https (REST/JSON) | `ce-dichiarato-ldv-pdb-sync` | BEP, servizio `createWaybill` | Sincrona | |  | |  | Esistente |
+| Flusso 25 | Kafka | `ce-dichiarato-ldv-pdb-sync` | Topic `preadvising.enrichment` | Asincrona | |  | |  | Esistente |
+| Flusso 26 | Kafka | Topic `PACCHI.BEP.ALL.ANAG_LDV` | `ce-dichiarato-adapter` | Asincrona | |  | |  | Esistente |
+| Flusso 27 | Kafka | `ce-dichiarato-adapter` | Topic `preadvising.pre-enrichment` | Asincrona | |  | |  | Esistente |
+| Flusso 28 | Kafka | Topic `PACCHI.PDW.TT.PREWEB` | `ce-dichiarato-adapter` | Asincrona | |  | |  | Esistente |
+| Flusso 29 | Kafka | `ce-dichiarato-adapter` | Topic `preadvising.pre-enrichment` | Asincrona | |  | |  | Esistente |
+| Flusso 30 | Kafka | Topic `preadvising.completed.poste` | `consumer-sew_sped_poste` | Asincrona | |  | |  | Esistente |
+| Flusso 31 | JDBC | `consumer-sew_sped_poste` | Informix, tabella `sew_spedizioni_poste_extender` | Sincrona | |  | |  | Esistente |
 
 Tabella 4: Preadvising Compliance USA – dettaglio flussi
 
