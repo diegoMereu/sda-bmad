@@ -161,10 +161,10 @@ L'iniziativa non richiede nuove risorse: nessun nuovo microservizio, server, mai
 
 | (AP/PK) | Ambiente | Server Fisico/Virtuale | Layer | Tipologia | Data Center | Cluster | RAM | Storage | CPU | Core | SO | SW |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Informix SDA / `sew_spedizioni_work`, `cli_dati_stampa_tf` | Sviluppo, Collaudo, Produzione | Esistente | Data | Database Informix | DA DEFINIRE | DA DEFINIRE | Nessuna variazione | Incremento stimato: fino a circa 307 byte per riga (52 + 255 caratteri, `zonos_accountkey` e `zonos_productid`); volume DA DEFINIRE | Nessuna variazione | Nessuna variazione | DA DEFINIRE | Informix |
-| Informix Poste / `sew_spedizioni_poste_extender` | Sviluppo, Collaudo, Produzione | Esistente | Data | Database Informix | DA DEFINIRE | DA DEFINIRE | Nessuna variazione | Incremento stimato: fino a circa 307 byte per riga (52 + 255 caratteri, `zonos_accountkey` e `zonos_productid`); volume DA DEFINIRE | Nessuna variazione | Nessuna variazione | DA DEFINIRE | Informix |
-| AP-00988 / `sda-ldv-preadv-consumer` (PK-03089) | Sviluppo, Collaudo, Produzione | Esistente | Application | Applicazione Java 8 | DA DEFINIRE | DA DEFINIRE | Nessuna variazione | Nessuna variazione | Nessuna variazione | Nessuna variazione | DA DEFINIRE | Java 8 |
-| AP-00988 / `poste-ldv-preadv-consumer` (PK-03089) | Sviluppo, Collaudo, Produzione | Esistente | Application | Applicazione Java | DA DEFINIRE | DA DEFINIRE | Nessuna variazione | Nessuna variazione | Nessuna variazione | Nessuna variazione | DA DEFINIRE | Java |
+| Informix SDA / `sew_spedizioni_work`, `cli_dati_stampa_tf` | Sviluppo, Collaudo, Produzione | Esistente | Data | Database Informix | N/A | N/A | Nessuna variazione | Incremento stimato: fino a circa 307 byte per riga (52 + 255 caratteri, `zonos_accountkey` e `zonos_productid`) | Nessuna variazione | Nessuna variazione | N/A | Informix |
+| Informix Poste / `sew_spedizioni_poste_extender` | Sviluppo, Collaudo, Produzione | Esistente | Data | Database Informix | N/A | N/A | Nessuna variazione | Incremento stimato: fino a circa 307 byte per riga (52 + 255 caratteri, `zonos_accountkey` e `zonos_productid`) | Nessuna variazione | Nessuna variazione | N/A | Informix |
+| AP-00988 / `sda-ldv-preadv-consumer` (PK-03089) | Sviluppo, Collaudo, Produzione | Esistente | Application | Applicazione Java 8 | N/A | N/A | Nessuna variazione | Nessuna variazione | Nessuna variazione | Nessuna variazione | N/A | Java 8 |
+| AP-00988 / `poste-ldv-preadv-consumer` (PK-03089) | Sviluppo, Collaudo, Produzione | Esistente | Application | Applicazione Java | N/A | N/A | Nessuna variazione | Nessuna variazione | Nessuna variazione | Nessuna variazione | N/A | Java |
 
 Tabella 5: Risorse on Prem (HW dedicato o Private Cloud)
 
