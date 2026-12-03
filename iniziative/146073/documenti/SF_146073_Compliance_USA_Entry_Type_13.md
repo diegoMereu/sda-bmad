@@ -14,7 +14,7 @@ revisioni:
   - {data: "25/11/2026", versione: "0.2", stato: "Bozza", descrizione: "Figura 1, allegati allineati al DP (HLD, descrizione, ICD, DDL, schemi drawio)", autore: "ACN"}
   - {data: "26/11/2026", versione: "0.3", stato: "Bozza", descrizione: "Tolti la sezione Riferimenti e vincoli, assunzioni ed esclusioni: resta il solo Open Point sui flussi PDB (informazioni non ancora ricevute); builder non più indicato fuori perimetro", autore: "ACN"}
   - {data: "01/12/2026", versione: "0.4", stato: "Bozza", descrizione: "Nuova sezione Invio verso BEP (ICD BEP canale file v2.6 e web service v2.2, errori 100/101); verifica sui flussi PDB a carico di BEP, Open Point 1 riformulato; Account Key e Declaration ID sul collo; ce-dichiarato-ldv-pdb e ce-dichiarato-ldv-pdb-sync fra i sistemi impattati; ICD BEP negli allegati", autore: "ACN"}
-  - {data: "03/12/2026", versione: "0.5", stato: "Bozza", descrizione: "Livelli dei campi (Account Key e Declaration ID sul collo, Product ID sull'articolo); acquisizione PDB da ANAG_LDV sviluppata, PDW secondo il nuovo tracciato InvioPreWeb, ILP aperto (Open Point 1); nuove colonne zonos_accountkey e zonos_productid su sew_spedizioni_work, cli_dati_stampa_tf e sew_spedizioni_poste_extender (Open Point 3); occorrenze degli errori 1320-1323; percorso productId verso BEP; ICD preadvising v13 e tracciato InvioPreWeb negli allegati", autore: "ACN"}
+  - {data: "03/12/2026", versione: "0.5", stato: "Bozza", descrizione: "Livelli dei campi (Account Key e Declaration ID sul collo, Product ID sull'articolo); acquisizione PDB da ANAG_LDV sviluppata, PDW secondo il nuovo tracciato InvioPreWeb, ILP aperto (Open Point 1); nuove colonne zonos_accountkey e zonos_productid su sew_spedizioni_work, cli_dati_stampa_tf e sew_spedizioni_poste_extender (Open Point 3); occorrenze degli errori 1320-1323; percorso productId verso BEP; nuovo HLD fase 1, ICD preadvising v13 e tracciato InvioPreWeb negli allegati", autore: "ACN"}
 ---
 
 # Introduzione
@@ -344,7 +344,7 @@ Tabella 11: Sistemi impattati
 
 | ID Documento | Tipo Documento | Titolo e Contenuto | Allegato |
 |---|---|---|---|
-| 1 | HLD | HLD v.1 del 09/11/2026 "Dazi dati preadvising", fase 1 | HLD_146073_dati_preadvising_fase_1.xlsx |
+| 1 | HLD | HLD "Compliance USA Entry Type 13", fase 1 (interventi 01-17; nel nome del file 146023 va letto 146073) | HLD_146023_Compliance_USA_Entry_Type_13_FASE_1.xlsx |
 | 2 | Descrizione | Descrizione generale dell'iniziativa Compliance USA Entry Type 13 | 20261116_descrizione_compliance_usa_entry_type_13 |
 | 3 | ICD | ICD del tracciato unico di preadvising, versione 13, con `zonos_account_key` e `zonos_product_id`; `zonos_declaration_id` non è incluso (fase 2) | ICD_PREADVISING_LDV_v13.xlsx |
 | 4 | DDL | Script DDL proposto in analisi (versione 0.3), superato: le colonne sono state decise dal cliente con il DBA e sono già create (Tabella 10) | non allegato |
