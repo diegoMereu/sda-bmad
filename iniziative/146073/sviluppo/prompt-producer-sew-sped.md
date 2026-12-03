@@ -6,7 +6,7 @@
 >
 > Aggiornato il 2026-12-03: campi sul collo (Diego, 26-11); lettura delle colonne del DBA
 > `zonos_accountkey` e `zonos_productid` dietro `compliance-usa.lettura-zonos.abilitata` (spenta);
-> nessun Declaration ID; update di `flag_trasmesso_sew` invariato; branch `develop`;
+> nessun Declaration ID; `flag_trasmesso_sew` su `cli_dati_stampa_tf`; branch `develop`;
 > intervento 17 del nuovo HLD fase 1.
 
 ---
@@ -27,8 +27,8 @@ inviare anche i 3 nuovi campi". Il batch è `producer-sew-sped` (PA-06).
 `sew_spedizioni_work` e `cli_dati_stampa_tf`; nessuna per il Declaration ID. Il producer legge
 `zonos_accountkey` → collo e `zonos_productid` → `articolo[0]`, solo con la property
 `compliance-usa.lettura-zonos.abilitata` (default spenta); toglie gli spazi di riempimento a destra; un
-valore vuoto o di soli spazi vale come campo assente (Diego, 24-11). Il producer recupera solo i due campi:
-`updateRecordsSent` e la scelta della tabella restano invariati (Diego, 03-12).
+valore vuoto o di soli spazi vale come campo assente (Diego, 24-11). Il producer usa `cli_dati_stampa_tf` invece di `_2`,
+anche per `flag_trasmesso_sew` (`506a2b3`/`0f5c08f`, Diego 03-12).
 
 **Branch**: `develop` del repo `esiti/sda-ldv-preadv-consumer`. Mai sviluppo su `master` né su branch di
 altre iniziative.
@@ -39,7 +39,7 @@ altre iniziative.
 - `contesto/microservizi-preadvising.md`, `contesto/linee-guida-sviluppo.md`.
 - Codice in sola lettura: `gitposte/SDA/ESITI/sda-ldv-preadv-consumer/producer-sew-sped` su `develop`:
   `App`, `dao/QueriesManagerDao` (`mapRowToTopic`, `mapCollo`, `impostaZonos`, `valoreZonos`,
-  `updateRecordsSent`), DTO, test `LetturaZonosTest`; commit `63ccb3d`, `36ce71c`.
+  `updateRecordsSent`), DTO, test `LetturaZonosTest`, `TabellaCliTest`; commit `63ccb3d`, `36ce71c`, `506a2b3`, `0f5c08f`.
 - [consumer-sew-sped.md](consumer-sew-sped.md) e [ddl-sew-146073.md](ddl-sew-146073.md).
 
 # Cosa ti chiedo

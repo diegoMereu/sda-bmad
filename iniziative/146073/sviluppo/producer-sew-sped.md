@@ -5,8 +5,8 @@
 **Autrice**: Mary (analyst) · **Destinatario**: sviluppatore del batch
 **Repository**: `gitlab.alm.poste.it/esiti/sda-ldv-preadv-consumer`, modulo `producer-sew-sped` (stesso repo di `consumer-sew_sped`, locale `gitposte/SDA/ESITI/sda-ldv-preadv-consumer`)
 **Branch**: `develop`, creato a `e60494e` (base `dev202508_preadvising` più la 146073). Commit della
-146073: `63ccb3d` (campi sul collo, 26-11), `36ce71c` (colonne del DBA, 03-12). Il producer **recupera solo i due campi**: la logica di
-`updateRecordsSent` e della scelta della tabella resta quella di oggi (`506a2b3` annullato da `1331e57`, Diego 03-12).
+146073: `63ccb3d` (campi sul collo, 26-11), `36ce71c` (colonne del DBA, 03-12). Il producer usa **`cli_dati_stampa_tf`** e non più `_2`:
+`updateRecordsSent` aggiorna `flag_trasmesso_sew` su `cli_dati_stampa_tf`, anche nel fallback (`506a2b3`, ripristinato con `0f5c08f`, Diego 03-12).
 Mai sviluppo su `master` né su branch di altre iniziative.
 **Stato**: su `develop`, lettura spenta, **non in collaudo** (`documenti/146073_interventi_ACN_fase1.xlsx`).
 **Stack**: Java 8, `KafkaProducer<String, JsonNode>`, Jackson (`Include.NON_NULL`), JDBC Informix,
@@ -18,7 +18,7 @@ colonne create dal DBA; codice di `develop` al 03-12. **DDL**: [ddl-sew-146073.m
 **Modifiche della 0.4**: campi sul collo (Diego 26-11); lettura delle colonne del DBA
 `zonos_accountkey` → `collo.zonos_account_key` e `zonos_productid` → `collo.articolo[0].zonos_product_id`,
 dietro la property `compliance-usa.lettura-zonos.abilitata` (spenta); nessun Declaration ID;
-update di `flag_trasmesso_sew` invariato; branch `develop`; esempi, AC e TC riscritti.
+`flag_trasmesso_sew` su `cli_dati_stampa_tf`; branch `develop`; esempi, AC e TC riscritti.
 
 Etichette: **[FATTO]**, **[DECISO]**, **[ASSUNTO]** (ID e default, sezione 10).
 
