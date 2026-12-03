@@ -1,14 +1,15 @@
 """Genera le figure della SF e del DP della 146073 (sorgenti drawio ed export PNG).
 
 Uso (dalla radice del repo):
-    python iniziative/146073/documenti/fig-genera.py
+    python iniziative/146073/documenti/fig-genera.py [fig-1-architettura] [fig-2-flussi-dati]
 
-Scrive fig-1-architettura.drawio e fig-2-flussi-dati.drawio accanto a questo script e, se trova
+Senza argomenti genera tutte e due le figure, altrimenti solo quelle indicate. Scrive fig-1-architettura.drawio e fig-2-flussi-dati.drawio accanto a questo script e, se trova
 draw.io desktop, esporta i PNG con la sua riga di comando (draw.io.exe -x -f png). Le figure si
 possono poi ritoccare in draw.io: in quel caso rigenerare solo il PNG, non rilanciare lo script.
 """
 import os
 import subprocess
+import sys
 from xml.sax.saxutils import escape
 
 QUI = os.path.dirname(os.path.abspath(__file__))
@@ -87,14 +88,14 @@ USCITA_SX = "edgeStyle=orthogonalEdgeStyle;rounded=0;exitX=0;exitY=0.5;exitDx=0;
 TRATTEGGIO = "dashed=1;strokeColor=#6c8ebf;"
 
 
-def figura(titolo, archi, nodi_extra=None, nascondi=()):
+def figura(titolo, archi, nodi_extra=None, nascondi=(), legenda=LEGENDA):
     nodi = dict(NODI)
     nodi.update(nodi_extra or {})
     celle = [cella("titolo", titolo, TITOLO, 20, 10, 1400, 30)]
     for cid, (v, s, x, y, w, h) in nodi.items():
         if cid not in nascondi:
             celle.append(cella(cid, v, s, x, y, w, h))
-    celle.append(cella("legenda", LEGENDA, TESTO, 20, 680, 1800, 30))
+    celle.append(cella("legenda", legenda, TESTO, 20, 680, 1800, 30))
     celle.extend(archi)
     return ('<mxfile host="drawio"><diagram id="fig" name="Figura"><mxGraphModel dx="1860" dy="740" grid="1" '
             'gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" '
@@ -136,38 +137,82 @@ def fig1():
     return figura("146073 - Compliance USA Entry Type 13, fase 1: catena di preadvising e punti di intervento", a, extra)
 
 
+def attacchi(ex=None, ey=None, nx=None, ny=None):
+    """Punti di uscita (ex, ey) e di ingresso (nx, ny) di una freccia, relativi ai nodi (0-1)."""
+    s = ""
+    if ex is not None:
+        s += f"exitX={ex};exitY={ey};exitDx=0;exitDy=0;"
+    if nx is not None:
+        s += f"entryX={nx};entryY={ny};entryDx=0;entryDy=0;"
+    return s
+
+
+ORTO = "edgeStyle=orthogonalEdgeStyle;rounded=0;"
+
+# Figura 2: solo i sistemi della Tabella 2 del DP (frecce numerate 1-31). Nodi sovrascritti o aggiunti
+# rispetto a NODI, che resta quello della Figura 1.
+NODI_FIG2 = {
+    "ns": ("OpenShift - namespace corriere-espresso-preadvising", NS, 210, 50, 1200, 420),
+    "producer": ("<b>producer-sew-sped</b><br>batch portali e web service<br>legge zonos_accountkey,<br>zonos_productid", MOD, 20, 190, 170, 80),
+    "adapter": ("<b>ce-dichiarato-adapter</b><br>canale PDB sviluppato<br>canale PDW in adeguamento", MOD, 20, 320, 170, 80),
+    "t_anag": ("topic (PDB)<br><b>PACCHI.BEP.ALL.ANAG_LDV</b>", TOPIC, 15, 450, 180, 50),
+    "t_preweb": ("topic (PDW)<br><b>PACCHI.PDW.TT.PREWEB</b>", TOPIC, 215, 510, 185, 50),
+    "t_evs": ("topic<br><b>preadvising.evensource</b>", TOPIC, 610, 370, 170, 55),
+    "ldvpdb": ("<b>ce-dichiarato-ldv-pdb</b><br>invia accountKey e<br>productId a BEP", MOD, 1040, 230, 160, 70),
+    "ldvpdbsync": ("<b>ce-dichiarato-ldv-pdb-sync</b><br>invia accountKey e<br>productId a BEP (REST)", MOD, 1230, 230, 165, 70),
+    "bep": ("<b>BEP</b> - creazione LDV (canale file e web service)<br>verifica accountKey e productId, errori 100/101", INV, 1040, 510, 355, 60),
+    "sew": ("Informix SDA<br><b>sew_spedizioni_work</b>,<br><b>cli_dati_stampa_tf</b><br>colonne zonos_accountkey, zonos_productid", DB_MOD, 1640, 270, 210, 100),
+    "consumer_poste": ("<b>consumer-sew_sped_poste</b><br>scrive i campi solo<br>se valorizzati", MOD, 1660, 400, 170, 65),
+    "sew_poste": ("Informix Poste<br><b>sew_spedizioni_poste_extender</b><br>colonne zonos_accountkey, zonos_productid", DB_MOD, 1640, 490, 210, 90),
+}
+
+LEGENDA_FIG2 = (
+    "Legenda: azzurro = componente modificato; arancione = verifica Compliance USA; "
+    "grigio = invariato, esterno o fuori perimetro. I numeri sono quelli dei flussi dati della Tabella 2 del DP."
+)
+
+
 def fig2():
     a = [
         arco("f1", "builder", "t_pre", "1", NUM),
         arco("f2", "sew", "producer", "2", NUM, punti=PERCORSO_PRODUCER, extra=USCITA_SX),
         arco("f3", "producer", "t_pre", "3", NUM),
-        arco("f3b", "adapter", "t_pre", "", FRECCIA, extra=TRATTEGGIO),
         arco("f4", "t_pre", "validatore", "4", NUM),
         arco("f5", "validatore", "mongo", "5", NUM),
         arco("f6", "validatore", "t_enr", "6", NUM),
         arco("f7", "t_enr", "orchestratore", "7", NUM),
-        arco("f8", "orchestratore", "mongo", "8", NUM, extra="exitX=0.1;exitY=1;exitDx=0;exitDy=0;"),
-        arco("f9", "orchestratore", "ldv", "9", NUM, extra="exitX=0.7;exitY=1;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;"),
-        arco("f10", "ldv", "cerules", "10", NUM),
-        arco("f11", "ldv", "t_enr", "11", NUM, extra="exitX=0;exitY=0.4;exitDx=0;exitDy=0;"),
-        arco("f12", "orchestratore", "ldvpdb", "12", NUM),
-        arco("f13", "orchestratore", "t_evs", "13", NUM, extra="exitX=0;exitY=0.9;exitDx=0;exitDy=0;"),
-        arco("f14a", "t_evs", "eventstore", "14", NUM),
-        arco("f14b", "t_evs", "monitoring", "14", NUM),
-        arco("f15", "orchestratore", "t_comp", "15", NUM),
-        arco("f16", "t_comp", "smistatore", "16", NUM),
-        arco("f17a", "smistatore", "t_sda", "17", NUM),
-        arco("f17b", "smistatore", "t_poste", "17", NUM),
-        arco("f18", "t_sda", "consumer", "18", NUM),
-        arco("f19", "consumer", "sew", "19", NUM),
-        arco("f20", "bff", "mongo", "20", NUM),
-        arco("f21", "validatore", "t_evs", "21", NUM, extra="exitX=1;exitY=1;exitDx=0;exitDy=0;"),
-        arco("f22", "monitoring", "t_cons", "22", NUM),
-        arco("f23", "t_poste", "consumer_poste", "", FRECCIA, extra=TRATTEGGIO),
-        arco("f24", "consumer_poste", "sew_poste", "", FRECCIA, extra=TRATTEGGIO),
+        arco("f8", "orchestratore", "mongo", "8", NUM, extra=attacchi(0.1, 1)),
+        arco("f9", "orchestratore", "ldv", "9", NUM, extra=attacchi(0.7, 1, 0.7, 0)),
+        arco("f10", "ldv", "t_enr", "10", NUM, extra=attacchi(0, 0.4)),
+        arco("f11a", "orchestratore", "ldvpdb", "11", NUM, extra=attacchi(1, 0.9, 0.5, 0)),
+        arco("f11b", "orchestratore", "ldvpdbsync", "11", NUM, extra=attacchi(1, 0.75, 0.3, 0)),
+        arco("f12", "orchestratore", "t_evs", "12", NUM, extra=attacchi(0, 0.9)),
+        arco("f13", "orchestratore", "t_comp", "13", NUM),
+        arco("f14", "t_comp", "smistatore", "14", NUM),
+        arco("f15a", "smistatore", "t_sda", "15", NUM),
+        arco("f15b", "smistatore", "t_poste", "15", NUM),
+        arco("f16", "t_sda", "consumer", "16", NUM),
+        arco("f17", "consumer", "sew", "17", NUM),
+        arco("f18", "mongo", "bff", "18", NUM),
+        arco("f19", "validatore", "t_evs", "19", NUM, extra=attacchi(1, 1)),
+        arco("f20", "ldvpdb", "bep", "20", NUM, extra=attacchi(0.3, 1, 0.135, 0)),
+        arco("f21", "bep", "ldvpdb", "21", NUM, extra=attacchi(0.36, 0, 0.8, 1)),
+        arco("f22", "mongo", "ldvpdb", "22", NUM, punti=[(805, 291), (805, 345), (1064, 345)],
+             extra=ORTO + attacchi(1, 0.75, 0.15, 1)),
+        arco("f23", "ldvpdb", "t_enr", "23", NUM, punti=[(1120, 200), (680, 200)],
+             extra=ORTO + attacchi(0.5, 0, 0.375, 1), pos=(-0.9, 0, 0)),
+        arco("f24", "ldvpdbsync", "bep", "24", NUM, extra="startArrow=block;" + attacchi(0.5, 1, 0.82, 0)),
+        arco("f25", "ldvpdbsync", "t_enr", "25", NUM, punti=[(1312, 180), (740, 180)],
+             extra=ORTO + attacchi(0.5, 0, 0.75, 1), pos=(-0.9, 0, 0)),
+        arco("f26", "t_anag", "adapter", "26", NUM, extra=attacchi(0.45, 0, 0.45, 1)),
+        arco("f27", "adapter", "t_pre", "27", NUM, extra=attacchi(1, 0.3, 0.3, 1)),
+        arco("f28", "t_preweb", "adapter", "28", NUM, extra=attacchi(0.35, 0, 0.85, 1)),
+        arco("f29", "adapter", "t_pre", "29", NUM, extra=attacchi(1, 0.75, 0.6, 1)),
+        arco("f30", "t_poste", "consumer_poste", "30", NUM, pos=(0.5, 0, 0)),
+        arco("f31", "consumer_poste", "sew_poste", "31", NUM),
     ]
-    extra = {"cerules": ("<b>ce-rules</b><br>codice prodotto (invariato)", INV, 850, 350, 160, 50)}
-    return figura("146073 - Compliance USA Entry Type 13, fase 1: flussi dati (numerazione del DP)", a, extra)
+    return figura("146073 - Compliance USA Entry Type 13, fase 1: flussi dati (numerazione del DP)", a, NODI_FIG2,
+                  nascondi=("eventstore", "monitoring", "t_cons"), legenda=LEGENDA_FIG2)
 
 
 def esporta(nome):
@@ -181,7 +226,10 @@ def esporta(nome):
 
 
 if __name__ == "__main__":
+    scelte = sys.argv[1:]
     for nome, contenuto in (("fig-1-architettura", fig1()), ("fig-2-flussi-dati", fig2())):
+        if scelte and nome not in scelte:
+            continue
         with open(os.path.join(QUI, nome + ".drawio"), "w", encoding="utf-8") as f:
             f.write(contenuto)
         esporta(nome)
