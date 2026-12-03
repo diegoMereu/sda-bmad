@@ -7,13 +7,14 @@ ticket: null
 compilato_da: "GDL ACN"
 verificato_da: ""
 approvato_da: ""
-versione: "0.4"
+versione: "0.5"
 distribuito_a: "DTO/IT/BASSPDCB/IT AS COR ESPR"
 revisioni:
   - {data: "25/11/2026", versione: "0.1", stato: "Bozza", descrizione: "Prima emissione, fase 1", autore: "ACN"}
   - {data: "25/11/2026", versione: "0.2", stato: "Bozza", descrizione: "Figura 1, allegati allineati al DP (HLD, descrizione, ICD, DDL, schemi drawio)", autore: "ACN"}
   - {data: "26/11/2026", versione: "0.3", stato: "Bozza", descrizione: "Tolti la sezione Riferimenti e vincoli, assunzioni ed esclusioni: resta il solo Open Point sui flussi PDB (informazioni non ancora ricevute); builder non più indicato fuori perimetro", autore: "ACN"}
   - {data: "01/12/2026", versione: "0.4", stato: "Bozza", descrizione: "Nuova sezione Invio verso BEP (ICD BEP canale file v2.6 e web service v2.2, errori 100/101); verifica sui flussi PDB a carico di BEP, Open Point 1 riformulato; Account Key e Declaration ID sul collo; ce-dichiarato-ldv-pdb e ce-dichiarato-ldv-pdb-sync fra i sistemi impattati; ICD BEP negli allegati", autore: "ACN"}
+  - {data: "03/12/2026", versione: "0.5", stato: "Bozza", descrizione: "Livelli dei campi (Account Key e Declaration ID sul collo, Product ID sull'articolo); acquisizione PDB da ANAG_LDV sviluppata, PDW secondo il nuovo tracciato InvioPreWeb, ILP aperto (Open Point 1); nuove colonne zonos_accountkey e zonos_productid su sew_spedizioni_work, cli_dati_stampa_tf e sew_spedizioni_poste_extender (Open Point 3); occorrenze degli errori 1320-1323; percorso productId verso BEP; ICD preadvising v13 e tracciato InvioPreWeb negli allegati", autore: "ACN"}
 ---
 
 # Introduzione
@@ -43,19 +44,20 @@ Il presente documento contiene l'analisi degli impatti funzionali relativi all'I
 
 | Id | Tipo | Descrizione | Riferimento |
 |---|---|---|---|
-| 1 | Open Point | Flussi PDW e ILP e tabelle SEW Poste: non sono ancora state ricevute le informazioni necessarie (nomi e livello di Account Key e Product ID nei messaggi sorgente PDW e ILP, se ancora pertinenti; dettagli del consumer `sew_spedizioni_poste`). Per l'acquisizione da BEP (canale PDB su ANAG_LDV) i nomi sono già noti, `contract_accountKey` e `customsDeclaration_items[].productId`. L'adeguamento di `ce-dichiarato-adapter` e del consumer `sew_spedizioni_poste` è rimandato a una seconda tranche della fase 1. | Acquisizione; Storicizzazione nelle SEW; Poste |
+| 1 | Open Point | Acquisizione da PDW e ILP. Per PDW il nuovo tracciato InvioPreWeb (allegato 9) definisce `DECLARATION_ID`, `ACCOUNT_KEY` e `PRODUCT_ID`, ma restano da definire l'obbligatorietà dei tre campi e il meccanismo di aggregazione e ordinamento degli articoli nel valore di `PRODUCT_ID` (più Product ID separati dal carattere barra verticale), da cui dipende l'associazione di ogni Product ID al proprio articolo. Per ILP non sono ancora stati ricevuti nomi e livello di Account Key e Product ID nel messaggio sorgente. L'acquisizione da BEP (canale PDB su `PACCHI.BEP.ALL.ANAG_LDV`) è già sviluppata. | Acquisizione; Poste (PDW, ILP) |
 | 2 | Vincolo | La verifica Compliance USA sui canali PDB (`PDB_*`, `EUD_*`) è a carico di BEP, con gli errori 100 e 101 degli ICD BEP aggiornati. La catena di preadvising non applica regole di compliance a questi canali: propaga i campi e li invia a BEP. | Verifica Compliance USA; Invio verso BEP |
+| 3 | Open Point | Regola di valorizzazione della colonna `zonos_productid` nelle tabelle SEW: il Product ID è un dato per articolo, mentre `sew_spedizioni_work`, `cli_dati_stampa_tf` e `sew_spedizioni_poste_extender` non hanno una riga per articolo. La regola con cui i Product ID degli articoli vengono riportati nella colonna, e letti dal processo periodico dei portali, è in definizione. | Storicizzazione nelle SEW; Acquisizione; Poste (DBA) |
 
 # Obiettivo dell'iniziativa
 
-La normativa doganale USA Entry Type 13 richiede che le spedizioni verso gli Stati Uniti contenenti merce siano accompagnate da dati identificativi che consentono il calcolo e il pagamento anticipato di dazi e oneri attraverso la piattaforma Zonos. Per rispettarla, i preavvisi dei clienti devono portare un identificativo di account per la spedizione e un identificativo di prodotto per ciascun articolo, e la catena di preadvising deve verificarne la presenza e conservarli fino ai sistemi di destinazione.
+La normativa doganale USA Entry Type 13 richiede che le spedizioni verso gli Stati Uniti contenenti merce siano accompagnate da dati identificativi che consentono il calcolo e il pagamento anticipato di dazi e oneri attraverso la piattaforma Zonos. Per rispettarla, i preavvisi dei clienti devono portare un identificativo di account per la lettera di vettura e un identificativo di prodotto per ciascun articolo, e la catena di preadvising deve verificarne la presenza e conservarli fino ai sistemi di destinazione.
 
 L'iniziativa si articola in due fasi. Nella fase 1 (dati di accettazione), oggetto del presente documento, il preavviso porta i nuovi dati, che vengono verificati e propagati lungo la catena fino alle tabelle SEW. Nella fase 2 (lavorazione Zonos) la catena invocherà il microservizio comune verso Zonos per ottenere Declaration ID, dazi e fee.
 
 Gli obiettivi della fase 1 sono:
 
-- acquisire nel tracciato unico l'Account Key (uno per spedizione) e il Product ID (uno per articolo), e predisporre il Declaration ID;
-- verificare presenza e lunghezza dei due campi sulle spedizioni soggette, scartando il preavviso con un errore che indica il campo e, per il Product ID, l'articolo;
+- acquisire nel tracciato unico l'Account Key sul collo (una per LDV) e il Product ID sull'articolo (uno per articolo), e predisporre il Declaration ID sul collo;
+- verificare presenza e lunghezza dei due campi sulle spedizioni soggette, scartando il preavviso con un errore che indica il campo, il collo e, per il Product ID, l'articolo;
 - propagare i campi senza alterazioni attraverso validazione, orchestrazione e smistamento, mantenendo la loro cardinalità;
 - renderli disponibili nella persistenza, negli eventi di stato e nelle API di consultazione;
 - storicizzarli nelle tabelle SEW;
@@ -91,9 +93,11 @@ I nuovi campi vengono aggiunti al tracciato unico con i nomi seguenti. Sono opzi
 |---|---|---|---|---|
 | `zonos_account_key` | collo (`spedizione[].collo[]`) | una per LDV, ripetuta sui colli della spedizione | 52 caratteri | 1 |
 | `zonos_product_id` | articolo (`spedizione[].collo[].articolo[]`) | uno per articolo | da 1 a 255 caratteri | 1 |
-| `zonos_declaration_id` | collo (`spedizione[].collo[]`) | una per LDV | 13 caratteri | predisposto in fase 1, valorizzato in fase 2 |
+| `zonos_declaration_id` | collo (`spedizione[].collo[]`) | una per LDV | 13 caratteri | 2 (predisposto in fase 1, non presente nell'ICD versione 13) |
 
 Tabella 1: Nuovi campi del tracciato unico
+
+`zonos_account_key` e `zonos_product_id` sono descritti nell'ICD del tracciato unico versione 13 (allegato 3); `zonos_declaration_id` non è presente nella versione 13 e verrà aggiunto con la fase 2.
 
 Esempio, con valori fittizi:
 
@@ -121,15 +125,28 @@ I canali a file (InvioFile, InvioSystem, InvioEasy) sono acquisiti da `ce-dichia
 
 ### Portali e web service
 
-I preavvisi dei portali (MYSDA, INVIO_WEB) e del web service (SDA_WS) vengono scritti dai portali nelle tabelle SEW SDA e da lì inviati alla catena da un processo periodico (`producer-sew-sped`). Il processo viene adeguato per leggere `zonos_account_key` e `zonos_declaration_id` dalla tabella `sew_spedizioni_work` e inviarli nel tracciato unico solo se valorizzati, senza gli spazi di riempimento delle colonne Informix; un valore vuoto o di soli spazi equivale a campo assente.
+I preavvisi dei portali (MYSDA, INVIO_WEB) e del web service (SDA_WS) vengono scritti dai portali nelle tabelle SEW SDA e da lì inviati alla catena da un processo periodico (`producer-sew-sped`). Il processo viene adeguato per leggere l'Account Key dalla colonna `zonos_accountkey` della tabella `sew_spedizioni_work` (Tabella 10) e inviarla nel tracciato unico, sul collo, solo se valorizzata, senza gli spazi di riempimento delle colonne Informix; un valore vuoto o di soli spazi equivale a campo assente. Il Declaration ID non viene letto, perché le tabelle SEW non hanno una colonna dedicata.
 
-N.B. L'Account Key arriva alla catena solo se i portali la scrivono nella tabella. Il Product ID non viene inviato, perché le tabelle sorgente hanno una riga per LDV e non contengono gli articoli.
+N.B. L'Account Key arriva alla catena solo se i portali la scrivono nella tabella. Le tabelle sorgente hanno una riga per LDV e non contengono gli articoli: la lettura della colonna `zonos_productid` e la sua ripartizione sugli articoli dipendono dalla regola di valorizzazione in definizione (Open Point 3).
 
 ### Canali PDB, PDW e ILP
 
-L'adeguamento di `ce-dichiarato-adapter`, che acquisisce i preavvisi di PDB, PDW e ILP, è rimandato a una seconda tranche della fase 1, in attesa dei nomi dei campi nei messaggi sorgente (Open Point 1). Si prevede che l'adapter riporti l'Account Key sulla spedizione e ogni Product ID sul proprio articolo, senza trasformazioni.
+`ce-dichiarato-adapter` acquisisce i preavvisi di PDB, PDW e ILP e li pubblica nel tracciato unico. L'adapter riporta l'Account Key e il Declaration ID sul collo e ogni Product ID sul proprio articolo, senza trasformazioni; un valore vuoto o di soli spazi equivale a campo assente.
 
-Ulteriori dettagli: il processo periodico è il modulo `producer-sew-sped` del repository `sda-ldv-preadv-consumer`; legge la tabella `sew_spedizioni_work` di Informix SDA e pubblica il tracciato unico sul topic di ingresso della catena.
+| Canale | Messaggio sorgente | Campo sorgente | Campo del tracciato unico | Stato |
+|---|---|---|---|---|
+| PDB/EUD (da BEP) | `PACCHI.BEP.ALL.ANAG_LDV` | `contract_accountKey` (parametro di classe `ACCOUNT_KEY`) | `zonos_account_key` | Sviluppato |
+| PDB/EUD (da BEP) | `PACCHI.BEP.ALL.ANAG_LDV` | `customsDeclaration_items[].productId` (`CUSTOMS_PRODUCT_ID`) | `zonos_product_id` | Sviluppato |
+| PDW | InvioPreWeb | `DECLARATION_ID` (13 caratteri, dato della spedizione) | `zonos_declaration_id` | In adeguamento |
+| PDW | InvioPreWeb | `ACCOUNT_KEY` (52 caratteri, dato della spedizione) | `zonos_account_key` | In adeguamento |
+| PDW | InvioPreWeb | `PRODUCT_ID` (fino a 255 caratteri, dato della merce; più articoli in un unico valore delimitato) | `zonos_product_id` | In adeguamento |
+| ILP | messaggio ILP | DA DEFINIRE | `zonos_account_key`, `zonos_product_id` | Aperto (Open Point 1) |
+
+Tabella 2: Acquisizione dei nuovi campi da PDB, PDW e ILP
+
+Il canale PDB (e i canali EUD acquisiti da BEP) è già adeguato. Il canale PDW viene adeguato secondo il nuovo tracciato InvioPreWeb del cliente (allegato 9), che aggiunge i tre campi in coda al record della spedizione. Il record PDW è unico per spedizione e il campo `PRODUCT_ID` riunisce i Product ID di più articoli: l'associazione di ciascun Product ID al proprio articolo dipende dal meccanismo di aggregazione e ordinamento, ancora da definire (Open Point 1). Per ILP i campi del messaggio sorgente non sono ancora noti (Open Point 1).
+
+Ulteriori dettagli: il processo periodico è il modulo `producer-sew-sped` del repository `sda-ldv-preadv-consumer`; legge la tabella `sew_spedizioni_work` di Informix SDA e pubblica il tracciato unico sul topic di ingresso della catena. Il ms `ce-dichiarato-adapter`, namespace OpenShift `corriere-espresso-preadvising`, legge `PACCHI.BEP.ALL.ANAG_LDV`, `PACCHI.PDW.TT.PREWEB` e `PACCHI.ILP.ANAGLDV` e scrive `preadvising.pre-enrichment`.
 
 ## Validazione e propagazione
 
@@ -166,7 +183,7 @@ La verifica considera ogni spedizione del preavviso. Una spedizione è soggetta 
 | Destinatario USA | `codice_nazione_iso_2` del destinatario uguale a `US`, oppure `codice_nazione` uguale a `US` o `USA` |
 | Prodotto interessato | `codice_prodotto` oppure `id_servizio` fra i prodotti 456, 457 (EXPORT BOX), 458, 459 (EXPORT BOX PCIM), 515, 516 (CRONO INTERNAZIONALE) |
 
-Tabella 2: Condizioni di assoggettamento
+Tabella 3: Condizioni di assoggettamento
 
 I confronti non distinguono maiuscole e minuscole e ignorano gli spazi iniziali e finali dei campi di riconoscimento. L'elenco dei prodotti è configurabile senza modifiche al software ed è da confermare. La verifica è attivabile da configurazione e resta disattivata finché i sistemi di acquisizione non pubblicano i nuovi campi: da disattivata, nessuna spedizione è soggetta e i campi vengono comunque propagati.
 
@@ -176,14 +193,14 @@ Sulle spedizioni soggette vengono controllate solo presenza e lunghezza dei due 
 
 | Codice | Controllo | Descrizione dell'errore |
 |---|---|---|
-| 1320 | `zonos_account_key` mancante | `zonos_account_key: Campo obbligatorio mancante` |
-| 1321 | `zonos_account_key` di lunghezza diversa da 52 caratteri | `zonos_account_key: lunghezza non valida (attesi 52 caratteri)` |
+| 1320 | `zonos_account_key` mancante su un collo | `zonos_account_key: Campo obbligatorio mancante` |
+| 1321 | `zonos_account_key` di lunghezza diversa da 52 caratteri su un collo | `zonos_account_key: lunghezza non valida (attesi 52 caratteri)` |
 | 1322 | `zonos_product_id` mancante su un articolo | `zonos_product_id: Campo obbligatorio mancante (collo <n> articolo <posizione>)` |
 | 1323 | `zonos_product_id` più lungo di 255 caratteri | `zonos_product_id: lunghezza non valida, attesi 1-255 caratteri (collo <n> articolo <posizione>)` |
 
-Tabella 3: Errori della verifica Compliance USA
+Tabella 4: Errori della verifica Compliance USA
 
-Il nome del campo precede sempre i due punti, perché la console di monitoraggio legge così il campo in errore. Per il Product ID la descrizione indica il collo (numero d'ordine, da 1) e la posizione dell'articolo (se assente, il numero d'ordine dell'articolo preceduto da `#`); più articoli con lo stesso errore vengono elencati nella stessa descrizione, separati da punto e virgola, per esempio `(collo 1 articolo 2; collo 2 articolo #1)`. Le descrizioni non riportano mai i valori dei campi.
+Il nome del campo precede sempre i due punti, perché la console di monitoraggio legge così il campo in errore. La descrizione riporta sempre fra parentesi le occorrenze dell'errore. Per l'Account Key indica il collo (numero d'ordine, da 1), per esempio `1320-zonos_account_key: Campo obbligatorio mancante (collo 1)`. Per il Product ID indica il collo e la posizione dell'articolo (se assente, il numero d'ordine dell'articolo preceduto da `#`), per esempio `1322-zonos_product_id: Campo obbligatorio mancante (collo 1 articolo 2)`. Se il preavviso contiene più spedizioni, l'occorrenza indica anche la spedizione, per esempio `1320-zonos_account_key: Campo obbligatorio mancante (spedizione 2 collo 1)`. Più occorrenze dello stesso errore vengono elencate nella stessa descrizione, separate da punto e virgola, per esempio `(collo 1 articolo 2; collo 2 articolo #1)`. Il preavviso viene scartato con un solo errore, il primo in ordine di codice, come per gli altri controlli di `ce-dichiarato-ldv`. Le descrizioni non riportano mai i valori dei campi.
 
 ### Esiti
 
@@ -191,10 +208,10 @@ Il nome del campo precede sempre i due punti, perché la console di monitoraggio
 |---|---|
 | Spedizione non soggetta | Nessun controllo; il preavviso prosegue e i campi presenti vengono propagati |
 | Spedizione soggetta, campi corretti | Il preavviso prosegue con gli altri controlli di `ce-dichiarato-ldv` |
-| Spedizione soggetta, campi errati | Il preavviso viene scartato con l'errore della Tabella 3; i controlli successivi non vengono eseguiti. L'orchestratore registra l'errore e pubblica lo stato `PREADVISING_PARZIALE_E_BLOCCATO` con codice e descrizione dell'errore, come per gli altri scarti delle lavorazioni |
+| Spedizione soggetta, campi errati | Il preavviso viene scartato con l'errore della Tabella 4; i controlli successivi non vengono eseguiti. L'orchestratore registra l'errore e pubblica lo stato `PREADVISING_PARZIALE_E_BLOCCATO` con codice e descrizione dell'errore, come per gli altri scarti delle lavorazioni |
 | Verifica disattivata | Nessun controllo, campi propagati |
 
-Tabella 4: Esiti della verifica
+Tabella 5: Esiti della verifica
 
 Ulteriori dettagli: il ms `ce-dichiarato-ldv`, namespace OpenShift `corriere-espresso-preadvising`, legge `preadvising.enrichment.ldv` e scrive l'esito della lavorazione, con i nuovi campi, su `preadvising.enrichment`.
 
@@ -209,7 +226,7 @@ Per i flussi PDB la LDV viene creata da BEP. Due lavorazioni dell'orchestratore 
 | `ce-dichiarato-ldv-pdb` | `PDB_*` (InvioFile, InvioSystem, InvioEasy, Stampa Massiva), `EUD_INVIOSYSTEM` | richiesta su topic Kafka `PACCHI.MEDIATION.BEP.<canale>REQUEST`, esito su `PACCHI.BEP.MEDIATION.<canale>RESPONSE` | Canale file Kafka, versione 2.6 |
 | `ce-dichiarato-ldv-pdb-sync` | `EUD_INVIOFILE` (EURODIS) | servizio REST sincrono di creazione della lettera di vettura (`createWaybill`) | Canale web service REST/JSON, versione 2.2 |
 
-Tabella 5: Lavorazioni verso BEP
+Tabella 6: Lavorazioni verso BEP
 
 Con l'iniziativa le due lavorazioni riconoscono i nuovi campi, li inviano a BEP e li conservano nel tracciato che restituiscono all'orchestratore su `preadvising.enrichment`.
 
@@ -218,10 +235,10 @@ Con l'iniziativa le due lavorazioni riconoscono i nuovi campi, li inviano a BEP 
 | Campo del tracciato unico | Campo della richiesta BEP | Regola |
 |---|---|---|
 | `spedizione[].collo[].zonos_account_key` | `accountKey`, in testata | Il primo valore presente fra i colli della richiesta (anche nel caso andata e ritorno, inviato in un'unica richiesta); BEP lo riporta su tutte le LdV della richiesta |
-| `spedizione[].collo[].articolo[].zonos_product_id` | `waybills[].data.declared[].items[].productId` | Sull'articolo della richiesta che corrisponde all'articolo del tracciato, senza trasformazioni |
+| `spedizione[].collo[].articolo[].zonos_product_id` | `waybills[].data.declared.items[].productId` | Sull'articolo della richiesta che corrisponde all'articolo del tracciato, senza trasformazioni |
 | `spedizione[].collo[].zonos_declaration_id` | non inviato | Riservato alla fase 2 |
 
-Tabella 6: Campi inviati a BEP
+Tabella 7: Campi inviati a BEP
 
 Un valore vuoto o di soli spazi vale come non valorizzato e non viene inviato. Una richiesta per una spedizione senza i nuovi campi resta identica a quella di oggi. Se i colli della stessa richiesta portano Account Key diverse, viene inviata la prima e la differenza viene segnalata nei log applicativi, senza riportare i valori. I valori dei nuovi campi non compaiono mai nei log.
 
@@ -238,7 +255,7 @@ BEP segnala i nuovi campi mancanti o non conformi con gli errori 100 e 101:
 | 101 | `Dati non conformi: accountKey (formato atteso credential_live_XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX)` |
 | 101 | `Dati non conformi: productId articolo <n> (lunghezza massima 255 caratteri)` |
 
-Tabella 7: Errori BEP sui nuovi campi
+Tabella 8: Errori BEP sui nuovi campi
 
 L'errore torna nel tracciato come esito `KO` della lavorazione e il preavviso viene scartato come per gli altri errori di BEP: l'orchestratore registra l'errore e pubblica lo stato `PREADVISING_PARZIALE_E_BLOCCATO`.
 
@@ -247,7 +264,7 @@ L'errore torna nel tracciato come esito `KO` della lavorazione e il preavviso vi
 | `ce-dichiarato-ldv-pdb` | `BEP:<codice>-<campo>: <testo BEP>`, con il campo ricondotto al nome del tracciato, per esempio `BEP:100-zonos_account_key: Dati obbligatori mancanti: accountKey (obbligatorio per spedizioni merce verso USA)` o `BEP:101-zonos_product_id: Dati non conformi: productId articolo 2 (lunghezza massima 255 caratteri)` | `zonos_account_key` o `zonos_product_id` |
 | `ce-dichiarato-ldv-pdb-sync` | `PDB:<codice>-<testo BEP>`, come oggi per tutti gli errori di BEP, per esempio `PDB:100-Dati obbligatori mancanti: accountKey (obbligatorio per spedizioni merce verso USA)` | il testo prima dei due punti (`Dati obbligatori mancanti` o `Dati non conformi`); il nome del campo e l'articolo sono nella descrizione |
 
-Tabella 8: Errori BEP nel tracciato
+Tabella 9: Errori BEP nel tracciato
 
 I nomi dei campi `costCenterCode` e `fileRecordOrder`, corretti nelle nuove versioni degli ICD, coincidono con quelli già inviati: non richiedono interventi.
 
@@ -279,20 +296,24 @@ Ulteriori dettagli: i ms `ce-event-handler-event-store`, `ce-event-handler-monit
 
 ### Tabelle SDA
 
-Il consumer `sew_spedizioni` legge i preavvisi SDA completati e li scrive nelle tabelle SEW su Informix SDA. Con l'iniziativa scrive `zonos_account_key` e `zonos_declaration_id` nella sola tabella `sew_spedizioni_work`. Le colonne vengono incluse nell'inserimento solo quando il campo arriva valorizzato; altrimenti l'istruzione resta quella di oggi e la colonna mantiene il valore di default (stringa vuota).
-
-| Colonna | Tipo | Tabella |
-|---|---|---|
-| `zonos_account_key` | `char(52)`, default `''` | `sew_spedizioni_work` |
-| `zonos_declaration_id` | `char(13)`, default `''` | `sew_spedizioni_work` |
-
-Tabella 9: Nuove colonne lato SDA
-
-Le colonne vengono aggiunte con istruzioni DDL eseguite dal DBA prima che i campi arrivino valorizzati; lo script è nell'allegato 4. Il Product ID non viene storicizzato lato SDA, perché il consumer non scrive una tabella articoli.
+Il consumer `sew_spedizioni` legge i preavvisi SDA completati e li scrive nelle tabelle SEW su Informix SDA. Con l'iniziativa scrive l'Account Key e il Product ID nelle nuove colonne `zonos_accountkey` e `zonos_productid` delle tabelle `sew_spedizioni_work` e `cli_dati_stampa_tf`. Le colonne vengono valorizzate solo quando il campo arriva valorizzato; altrimenti la scrittura resta quella di oggi.
 
 ### Tabelle Poste
 
-L'adeguamento del consumer `sew_spedizioni_poste` è rimandato alla seconda tranche della fase 1 (Open Point 1). Si prevede di scrivere Account Key e Declaration ID in `sew_spedizioni_poste` e il Product ID nella tabella degli articoli internazionali che il consumer già alimenta (`sew_spedizioni_poste_inter`), con le stesse colonne e la stessa regola di scrittura.
+Il consumer `sew_spedizioni_poste` legge i preavvisi Poste completati e scrive l'Account Key e il Product ID nelle nuove colonne `zonos_accountkey` e `zonos_productid` della tabella `sew_spedizioni_poste_extender`, con la stessa regola di scrittura.
+
+### Nuove colonne
+
+Le colonne sono state decise dal cliente con il DBA e sono già create; hanno lo stesso nome nelle tre tabelle. Per il Declaration ID non è prevista alcuna colonna.
+
+| Colonna | Campo del tracciato unico | Tabelle |
+|---|---|---|
+| `zonos_accountkey` | `spedizione[].collo[].zonos_account_key` | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` |
+| `zonos_productid` | `spedizione[].collo[].articolo[].zonos_product_id` | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` |
+
+Tabella 10: Nuove colonne nelle tabelle SEW
+
+N.B. Il Product ID è un dato per articolo, mentre le tre tabelle non hanno una riga per articolo: la regola di valorizzazione di `zonos_productid` (quale Product ID, o quale composizione dei Product ID degli articoli, viene scritta nella riga) è in definizione (Open Point 3).
 
 Ulteriori dettagli: il consumer `consumer-sew_sped` del repository `sda-ldv-preadv-consumer` legge `preadvising.completed.sda` e scrive `sew_spedizioni_work`; il consumer `consumer-sew_sped_poste` del repository `poste-ldv-preadv-consumer` legge `preadvising.completed.poste` e scrive le tabelle SEW Poste.
 
@@ -310,14 +331,14 @@ Ulteriori dettagli: il consumer `consumer-sew_sped` del repository `sda-ldv-prea
 | Catena preadvising | `ce-dichiarato-ldv-pdb` | Propagazione dei nuovi campi e invio a BEP (`accountKey`, `productId`) sul canale file Kafka; errori BEP 100/101 ricondotti ai nuovi campi | Esistente |
 | Catena preadvising | `ce-dichiarato-ldv-pdb-sync` | Propagazione dei nuovi campi e invio a BEP (`accountKey`, `productId`) sul servizio REST di creazione LDV | Esistente |
 | BEP | Creazione LDV (canale file e web service) | Verifica dei nuovi campi ed errori 100/101 (adeguamento a cura di BEP, ICD versioni 2.6 e 2.2) | Esistente |
-| Catena preadvising | `ce-dichiarato-adapter` | Acquisizione dei campi da PDB, PDW e ILP (seconda tranche) | Esistente |
-| SDA | `consumer-sew_sped` | Scrittura dei nuovi campi in `sew_spedizioni_work` | Esistente |
+| Catena preadvising | `ce-dichiarato-adapter` | Acquisizione dei campi da PDB (sviluppata), PDW (in adeguamento al nuovo tracciato InvioPreWeb) e ILP (Open Point 1) | Esistente |
+| SDA | `consumer-sew_sped` | Scrittura dei nuovi campi in `sew_spedizioni_work` e `cli_dati_stampa_tf` | Esistente |
 | SDA | `producer-sew-sped` | Invio dei nuovi campi da portali e web service | Esistente |
-| Poste | `consumer-sew_sped_poste` | Scrittura dei nuovi campi nelle SEW Poste (seconda tranche) | Esistente |
-| Informix SDA | `sew_spedizioni_work` | Nuove colonne (DDL) | Esistente |
-| Informix Poste | `sew_spedizioni_poste`, `sew_spedizioni_poste_inter` | Nuove colonne (DDL, seconda tranche) | Esistente |
+| Poste | `consumer-sew_sped_poste` | Scrittura dei nuovi campi in `sew_spedizioni_poste_extender` | Esistente |
+| PDW | InvioPreWeb | Nuovi campi `DECLARATION_ID`, `ACCOUNT_KEY`, `PRODUCT_ID` nel tracciato (adeguamento a cura di PDW) | Esistente |
+| Tabelle SEW | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` | Nuove colonne `zonos_accountkey` e `zonos_productid` (già create dal DBA) | Esistente |
 
-Tabella 10: Sistemi impattati
+Tabella 11: Sistemi impattati
 
 # Allegati
 
@@ -325,9 +346,10 @@ Tabella 10: Sistemi impattati
 |---|---|---|---|
 | 1 | HLD | HLD v.1 del 09/11/2026 "Dazi dati preadvising", fase 1 | HLD_146073_dati_preadvising_fase_1.xlsx |
 | 2 | Descrizione | Descrizione generale dell'iniziativa Compliance USA Entry Type 13 | 20261116_descrizione_compliance_usa_entry_type_13 |
-| 3 | ICD | ICD del tracciato unico di preadvising, da aggiornare con i campi `zonos_*`; versione DA DEFINIRE | ICD_PREADVISING_LDV_EVENT_SOURCE |
-| 4 | DDL | Script DDL Informix delle colonne `zonos_*` su `sew_spedizioni_work`, con verifica e rollback, versione 0.3 | ddl-sew-146073.md |
+| 3 | ICD | ICD del tracciato unico di preadvising, versione 13, con `zonos_account_key` e `zonos_product_id`; `zonos_declaration_id` non è incluso (fase 2) | ICD_PREADVISING_LDV_v13.xlsx |
+| 4 | DDL | Script DDL proposto in analisi (versione 0.3), superato: le colonne sono state decise dal cliente con il DBA e sono già create (Tabella 10) | non allegato |
 | 5 | Figura | Schema drawio della soluzione: catena di preadvising e punti di intervento (Figura 1) | fig-1-architettura.drawio |
 | 6 | Figura | Schema drawio dei flussi dati, con la numerazione del Documento di Progettazione | fig-2-flussi-dati.drawio |
 | 7 | ICD | ICD BEP Mediation, canale file su Kafka, versione 2.6 (`accountKey`, `productId`, errori 100 e 101) | ICD_BEP_MEDIATION_CanaleFile_KAFKA_v2.6 |
 | 8 | ICD | ICD BEP canale web service REST/JSON, versione 2.2 (`accountKey`, `productId`, errori 100 e 101) | ICD_BEP_ALL_CanaleWEBSERVICE_RESTJSON_v2.2 |
+| 9 | ICD | Tracciato InvioPreWeb di PDW per Entry Type 13, con i nuovi campi `DECLARATION_ID`, `ACCOUNT_KEY` e `PRODUCT_ID` (nel nome del file il codice 146023 va letto 146073) | tracciato-InvioPreWeb-146023-ENTRYTYPE_13_USA.xlsx |
