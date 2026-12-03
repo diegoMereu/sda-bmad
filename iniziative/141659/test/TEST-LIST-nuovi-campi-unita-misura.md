@@ -132,6 +132,9 @@ Run `RUN-UM-COLL-20261201`, ambiente **collaudo**, 01/12/2026, lettura alle 12:0
 
 EUD_INVIOSYSTEM escluso su indicazione di Diego.
 
+Esiti aggiornati con la seconda lettura del traffico (run `RUN-UM-COLL2-20261201`, messaggi fino alle 14:49): vedi
+"Seconda lettura (01/12/2026 ore 14:52)" in fondo a questa sezione.
+
 ### Metodo
 
 - Nessuna produzione, nessuna iniezione, nessuna scrittura su DB. Consumer Kafka senza group id (`assign` + `seek` da
@@ -454,6 +457,169 @@ Osservazioni, non legate ai nuovi campi unità di misura:
  "versione_tracciato": 1
 }
 ```
+
+### Seconda lettura (01/12/2026 ore 14:52)
+
+Run `RUN-UM-COLL2-20261201`, ambiente **collaudo**, lettura alle 14:52 del 01/12/2026, messaggi dalle 11:43 alle
+14:49:23. Stesso perimetro e stesse regole del primo run; EUD_INVIOSYSTEM escluso (nessun evento comunque).
+
+#### Metodo
+
+- Sola lettura come nel primo run: consumer senza group id (`assign` + `seek` da `max(beginning, end - 2500)` per
+  partizione), `enable_auto_commit=False`, nessuna produzione, nessuna scrittura su DB.
+- Stessi topic: `preadvising.pre-enrichment`, `preadvising.enrichment`, `preadvising.completed`,
+  `preadvising.completed.poste`, `preadvising.completed.sda`.
+- Due correzioni allo script di verifica, emerse dai canali nuovi:
+  1. uscita del validatore presa dall'header `source` = `/ce-dichiarato-validatore`: sui canali PDB_INVIO* e
+     EUD_INVIOFILE su `enrichment` scrivono anche `ce-dichiarato-adapter`, `ce-dichiarato-ldv-pdb` e
+     `ce-dichiarato-ldv-pdb-sync` (senza nuovi campi, peso già in kg per l'adapter), e il criterio del primo run
+     ("senza header `__TypeId__`") prendeva l'ultimo di questi;
+  2. `completed.poste` di EUD_INVIOFILE arriva **un messaggio per collo** (10 preadvising da 3 colli -> 3 messaggi
+     da un collo): i colli dei messaggi dello stesso id vengono riuniti prima del confronto.
+- Canali in grammi: su `completed` e `completed.poste` il `peso` originale è in kg (`500` -> `"0.500"`), come prima
+  del rilascio (vedi non regressione). Il controllo "originale invariato" su quei topic usa quindi peso / 1000; il nuovo
+  campo `peso_grammi` è confrontato con il valore in grammi del `pre-enrichment`.
+- Non regressione: per ogni canale, fino a 300 `completed` / `completed.poste` prima delle 11:43 contro quelli dopo,
+  stesso confronto di percorsi e firma tipo/formato del primo run.
+- JSON completi solo nella cartella temporanea della sessione (`evidenze-unita-misura-collaudo-2/`), non versionati.
+
+#### Traffico dopo il rilascio
+
+| Canale | `pre-enrichment` dalle 11:43 | Ultimo evento | Colli |
+|---|---|---|---|
+| PDB | 270 | 14:49 | 1 per preadvising |
+| EUD_INVIOFILE | 42 | 13:40 | 32 da 1 collo, 10 da 3 colli (62 colli) |
+| PDW | 3 | 12:52 | 1 |
+| PDB_INVIOEASY | 3 | 14:27 | 1 |
+| PDB_INVIOFILE | 1 | 14:21 | 1 |
+
+Nessun evento dopo il rilascio per OMP, TUP, ILP, RTZ, IF, IS, IE, BNC, PDB_INVIOSYSTEM, PDB_STAMPAMASSIVA,
+EUD_INVIOSYSTEM. `completed.sda` fermo al 25/11 (nessun messaggio nuovo).
+
+#### Casi ed esito
+
+Esiti complessivi dopo le due letture.
+
+| Caso | Canale | Cosa verifica | Esito in collaudo |
+|---|---|---|---|
+| TC-UM-001 | PDB | nuovi campi valorizzati dal validatore a `completed.poste`, compreso il contrassegno | **OK** su 270/270: `peso_grammi` 270, `importo_contrassegno_centesimi` 8, `importo_assicurata_centesimi` 11, `valore_spedizione_centesimi` 40. Contrassegno ora coperto: `25.5` -> `2550`, `50.0` -> `5000`, `100.0` -> `10000`, `2999.0` -> `299900` |
+| TC-UM-002 | PDW | `peso_grammi` da kg, importi vuoti senza nuovo campo | **OK** su 3/3: `3.0` -> `3000`, `4.0` -> `4000`; contrassegno e assicurata vuoti, nuovo campo `null` sul validatore e assente su `completed`/`completed.poste` |
+| TC-UM-003 | OMP | nuovi campi secondo la configurazione (OMP in kg) | **Non eseguito**: nessun OMP dopo il rilascio (ultimo `pre-enrichment` il 30/11 10:43) |
+| TC-UM-004 | TUP | nessun peso e nessun importo, nessun nuovo campo | **Non eseguito** su TUP (nessun evento dopo il rilascio). La parte "importo vuoto, nuovo campo assente" è **OK** su PDB e PDW: 262 assicurate e 230 valori spedizione vuoti, 3 contrassegni vuoti, nuovo campo `null` sul validatore e assente su `completed`/`completed.poste` |
+| TC-UM-005 | EUD_INVIOSYSTEM | `peso_grammi` uguale al peso in grammi | **Escluso** su indicazione di Diego |
+| TC-UM-006 | PDB, PDW, EUD_INVIOFILE, PDB_INVIOFILE | non regressione del `completed` | **OK**: stessi percorsi e formati dei campi originali; nuovi solo i nuovi campi più campi di normalizzazione indirizzo. PDB_INVIOEASY senza `completed` prima del rilascio nel periodo letto (confronto non possibile) |
+| TC-UM-007 | PDB | nuovi campi sul `completed` dopo il rilascio | **OK** dalle 11:43:51, nessun nuovo campo prima |
+| TC-UM-C-001 | PDB, PDW, EUD_INVIOFILE, PDB_INVIOEASY, PDB_INVIOFILE | stessi valori tra validatore, `completed`, `completed.poste` | **OK** su 319/319 preadvising, collo per collo (EUD_INVIOFILE con `completed.poste` spezzato per collo) |
+| TC-UM-C-002 | PDB | arrotondamento `peso_grammi` con pesi piccoli e decimali | **OK**: `0.001` -> `1`, `0.01` -> `10`, `0.017` -> `17`, `0.15` -> `150`, `0.847` -> `847`, `2.597` -> `2597`, `4.74` -> `4740`. Nessun caso con mezzo grammo né importo con mezzo centesimo (HALF_UP non esercitato al limite) |
+| TC-UM-C-003 | IF, IS, IE | nuovi campi su `completed.sda` (canali SDA in kg) | **Non eseguito**: nessun evento dopo il rilascio, `completed.sda` fermo al 25/11 |
+| TC-UM-C-004 | PDB_INVIOEASY, PDB_INVIOFILE, EUD_INVIOFILE | `peso_grammi` = peso arrotondato, senza conversione | **OK** su 46/46 (EUD_INVIOFILE 42, PDB_INVIOEASY 3, PDB_INVIOFILE 1): `500` -> `500`, `750` -> `750`, `2000` -> `2000`, `20520` -> `20520`; importi `0` -> `0`, contrassegni `123.45` -> `12345`, `543` -> `54300`, `1000` -> `100000`, `9876` -> `987600`, `12345.67` -> `1234567`. PDB_INVIOSYSTEM e PDB_STAMPAMASSIVA non coperti (nessun evento) |
+| TC-UM-C-005 | ILP | `peso_grammi` da kg, `valore_spedizione_centesimi` | **Non eseguito**: nessun ILP dopo il rilascio (ultimo alle 11:36) |
+| TC-UM-C-006 | RTZ, TUP | canali fuori dalle liste: nessun `peso_grammi` | **Non eseguito**: nessun evento dopo il rilascio |
+| TC-UM-C-007 | tutti | errore su un campo non blocca gli altri | **Non eseguito**: nessun valore non numerico dopo il rilascio |
+
+#### Evidenze
+
+Formato: `[originale, nuovo campo]`; `ASSENTE` = chiave non presente nel messaggio.
+
+PDB con contrassegno decimale. `pre-enrichment` p2/297826, validato p0/408337, `completed` p2/92997, `completed.poste`
+p0/87024:
+
+```json
+{"pre-enrichment":  {"importo_contrassegno": [25.5, "ASSENTE"], "importo_assicurata": [null, "ASSENTE"], "collo": [[1.5, "ASSENTE"]]},
+ "validato":        {"importo_contrassegno": [25.5, 2550],      "importo_assicurata": [null, null],      "collo": [[1.5, 1500]]},
+ "completed":       {"importo_contrassegno": [25.5, 2550],      "importo_assicurata": [null, "ASSENTE"], "collo": [["1.500", 1500]]},
+ "completed.poste": {"importo_contrassegno": [25.5, 2550],      "importo_assicurata": [null, "ASSENTE"], "collo": [["1.500", 1500]]}}
+```
+
+PDB con contrassegno intero. `pre-enrichment` p2/297891, validato p2/397878, `completed` p0/94569, `completed.poste`
+p1/87075: `importo_contrassegno` `2999.0` -> `299900` su validato, `completed` (`2999`, `299900`) e `completed.poste`
+(`2999`, `299900`); collo `1.0` -> `1000`.
+
+PDB con valore spedizione decimale. `pre-enrichment` p2/297804, validato p2/397693, `completed` p1/94103,
+`completed.poste` p1/87001: `valore_spedizione` `150.5` -> `15050` su tutti i topic (`completed.poste` con originale
+stringa `"150.5"`); collo `5.0` -> `5000`.
+
+PDW. `pre-enrichment` p2/297846, validato p0/408372, `completed` p1/94130, `completed.poste` p1/87036:
+
+```json
+{"pre-enrichment":  {"importo_contrassegno": [null, "ASSENTE"], "importo_assicurata": [null, "ASSENTE"], "collo": [[3.0, "ASSENTE"]]},
+ "validato":        {"importo_contrassegno": [null, null],      "importo_assicurata": [null, null],      "collo": [[3.0, 3000]]},
+ "completed":       {"importo_contrassegno": [null, "ASSENTE"], "importo_assicurata": [null, "ASSENTE"], "collo": [["3.000", 3000]]},
+ "completed.poste": {"importo_contrassegno": [null, "ASSENTE"], "importo_assicurata": [null, "ASSENTE"], "collo": [["3.000", 3000]]}}
+```
+
+EUD_INVIOFILE con contrassegno decimale. `pre-enrichment` p2/297853, validato p2/397787, `completed` p1/94137,
+`completed.poste` p1/87041:
+
+```json
+{"pre-enrichment":  {"importo_contrassegno": [12345.67, "ASSENTE"], "importo_assicurata": [0, "ASSENTE"], "valore_spedizione": [0, "ASSENTE"], "collo": [[500, "ASSENTE"]]},
+ "validato":        {"importo_contrassegno": [12345.67, 1234567],   "importo_assicurata": [0, 0],         "valore_spedizione": [0, 0],         "collo": [[500, 500]]},
+ "completed":       {"importo_contrassegno": [12345.67, 1234567],   "importo_assicurata": [0, 0],         "valore_spedizione": [0, 0],         "collo": [["0.500", 500]]},
+ "completed.poste": {"importo_contrassegno": [12345.67, 1234567],   "importo_assicurata": [0, 0],         "valore_spedizione": ["0", 0],       "collo": [["0.500", 500]]}}
+```
+
+EUD_INVIOFILE da 3 colli. `pre-enrichment` p1/460652, validato p0/408402, `completed` p0/94552, `completed.poste`
+p0/87060, p0/87061, p0/87062 (un collo per messaggio): peso `20520` per collo -> `peso_grammi` `20520` su validato,
+`completed` (3 colli, `"20.520"`) e sui 3 `completed.poste`; importi `0` -> `0`.
+
+PDB_INVIOEASY con contrassegno. `pre-enrichment` p2/297906, validato p0/408496, `completed` p1/94205 (pubblicato da
+`ce-dichiarato-ldv-pdb`), `completed.poste` p0/87115: `importo_contrassegno` `1000` -> `100000`, collo `2000` ->
+`2000` (`completed` `"2.000"`).
+
+PDB_INVIOFILE. `pre-enrichment` p1/460698, validato p2/397888, `completed` p2/93065, `completed.poste` p2/86696: collo
+`2000` -> `2000` (`completed` `"2.000"`), importi `0` -> `0`.
+
+Non regressione (300 prima al massimo, tutti quelli dopo):
+
+| Canale | Topic | Prima / dopo | Campo originale | Firma prima | Firma dopo |
+|---|---|---|---|---|---|
+| PDB | `completed` | 300 / 270 | `collo/peso` | stringa a 3 decimali | stringa a 3 decimali |
+| PDB | `completed` | 300 / 270 | `assicurata/importo_assicurata` | intero | intero |
+| PDB | `completed` | 300 / 270 | `internazionale/valore_spedizione` | intero, decimale | intero, decimale |
+| PDB | `completed.poste` | 300 / 270 | `internazionale/valore_spedizione` | `null`, stringa intera, stringa a 1 decimale | stessi formati |
+| PDW | `completed`, `completed.poste` | 24 / 3 | `collo/peso` | stringa a 3 decimali (19), a 1 decimale (5, solo 23/11) | stringa a 3 decimali |
+| EUD_INVIOFILE | `completed` | 105 / 42 | `collo/peso` | stringa a 3 decimali (77), a 1 decimale (28, solo 23-24/11) | stringa a 3 decimali |
+| EUD_INVIOFILE | `completed` | 105 / 42 | `assicurata`, `valore_spedizione` | intero | intero |
+| EUD_INVIOFILE | `completed.poste` | 136 / 62 | `valore_spedizione` | stringa intera | stringa intera |
+| PDB_INVIOFILE | `completed`, `completed.poste` | 1 / 1 | `collo/peso`, importi | stringa a 3 decimali, intero | stessi formati |
+
+Il peso a 1 decimale compare solo nei messaggi del 23-24/11, poi sempre 3 decimali già prima del rilascio: non è
+un effetto del rilascio. Su tutti i canali i percorsi nuovi sono i nuovi campi unità di misura e, fuori perimetro,
+`indirizzo_completo_normalizzato` / `nome_via_normalizzato` (già osservati nel primo run). I percorsi "spariti" e le
+altre firme diverse (`articolo/*`, `codice_taric`, `servizi_spedizione`, `internazionale/descrizione`, campi di
+normalizzazione) dipendono dal contenuto dei messaggi, non dai nuovi campi.
+
+#### OMP
+
+Nessun OMP dopo il rilascio: il controllo dei decimali (kg ed euro con decimali, decisione di Diego) resta da fare.
+Ultimo OMP in `pre-enrichment` il 30/11 10:43, nella forma intera (`peso` `"250"`, importi `"25000"`) descritta sopra.
+
+#### Anomalie
+
+Nessuna sui nuovi campi unità di misura: 319/319 preadvising (PDB 270, EUD_INVIOFILE 42, PDW 3, PDB_INVIOEASY 3,
+PDB_INVIOFILE 1) con nuovo campo corretto, presente dove atteso, assente dove l'originale è vuoto, uguale fra
+validatore, `completed` e `completed.poste`.
+
+Osservazioni, non legate ai nuovi campi unità di misura:
+
+1. **Peso dei canali in grammi in kg sul `completed`.** Su EUD_INVIOFILE e PDB_INVIO* il `peso` arriva in grammi
+   (`500`) e il `completed` lo riporta in kg (`"0.500"`), come prima del rilascio; `peso_grammi` riporta il valore in
+   grammi (`500`). Coerente con la regola.
+2. **`completed.poste` spezzato per collo su EUD_INVIOFILE.** Un messaggio per collo (stesso id), già così prima del
+   rilascio; i nuovi campi sono corretti su ogni messaggio.
+3. **Importi a zero su EUD_INVIOFILE e PDB_INVIO*.** Assicurata e valore spedizione arrivano `0`, non vuoti: il nuovo
+   campo vale `0` ed è presente. Conforme alla regola (zero non è vuoto).
+4. **Contrassegni EUD_INVIOFILE e PDB_INVIOEASY interi grandi** (`9876`, `1000`, `543`): convertiti ×100 come da
+   regola (`987600`, `100000`, `54300`). Da confermare con la sorgente che siano euro e non centesimi.
+
+#### Punti aperti
+
+1. **Canali non coperti in collaudo**: OMP, TUP, ILP, RTZ, IF/IS/IE (con `completed.sda`), BNC,
+   PDB_INVIOSYSTEM, PDB_STAMPAMASSIVA; HALF_UP al limite (mezzo grammo, mezzo centesimo) e valori non numerici
+   (TC-UM-C-007). Da ripetere la lettura quando c'è traffico, con gli stessi script.
+2. **OMP con i decimali**: alla prima lettura OMP dopo il rilascio verificare che pesi e importi arrivino con i
+   decimali; se arrivano interi è un'anomalia della sorgente OMP.
+3. **Valori sospetti IS/IE** (pre-rilascio, vedi primo run): nessun nuovo evento, il punto resta aperto.
 
 ## Run in sviluppo, altri canali
 
