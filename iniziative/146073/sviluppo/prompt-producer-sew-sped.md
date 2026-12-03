@@ -1,80 +1,62 @@
 # Prompt — documento funzionale del producer dell'int. 09 (146073)
 
-> Prompt per Mary (analyst): individua il batch producer dell'int. 09 e scrivine il documento
-> funzionale per la fase 1 dell'iniziativa 146073.
-> Output: `iniziative/146073/sviluppo/producer-sew-sped.md` (nome del componente individuato).
+> Prompt per Mary (analyst): documento funzionale di `producer-sew-sped` per la fase 1 dell'iniziativa 146073.
+> Output: `iniziative/146073/sviluppo/producer-sew-sped.md`.
 > Regola di progetto: un documento funzionale per microservizio.
 >
-> Aggiornato il 2026-11-24: nomi dei campi `zonos_account_key`, `zonos_product_id`,
-> `zonos_declaration_id` e colonne SEW `zonos_*` (decisioni di Diego del 23 e 24-11), branch del 24-11.
+> Aggiornato il 2026-12-03: campi sul collo (Diego, 26-11); lettura delle colonne del DBA
+> `zonos_accountkey` e `zonos_productid` dietro `compliance-usa.lettura-zonos.abilitata` (spenta);
+> nessun Declaration ID; `flag_trasmesso_sew` su `cli_dati_stampa_tf` (in corso); branch `develop`;
+> intervento 17 del nuovo HLD fase 1.
 
 ---
 
 # Contesto
 
-Sei l'Analyst del progetto. Iniziativa 146073 "Compliance USA Entry Type 13", **solo la fase 1**. I campi
-nuovi sono:
-- `zonos_account_key`: testata della spedizione, 52 caratteri;
-- `zonos_product_id`: per articolo, da 1 a 255 caratteri;
-- `zonos_declaration_id`: solo predisposto.
+Sei l'Analyst del progetto. Iniziativa 146073 "Compliance USA Entry Type 13", **solo la fase 1**. Campi
+del tracciato unico: `spedizione[].collo[].zonos_account_key` (52, una per LDV),
+`spedizione[].collo[].articolo[].zonos_product_id` (1-255), `spedizione[].collo[].zonos_declaration_id`
+(13, fase 2, fuori dall'ICD v13). Il contratto della fase 1 di `iniziative/146073/analisi.md` è
+**vincolante**; SF e DP in `documenti/` fanno da riferimento.
 
-Sono i "3 nuovi campi" dell'HLD. Il contratto della fase 1 di `iniziative/146073/analisi.md`
-(AS-01…AS-06) è **vincolante**.
+HLD del 09-11, int. 09 (int. 17 nel nuovo HLD fase 1, file con il refuso 146023; non rinumerare):
+"deve essere modificato il batch che prende i dati di preavviso dei portali e dei webservice per
+inviare anche i 3 nuovi campi". Il batch è `producer-sew-sped` (PA-06).
 
-HLD, int. 09 "Adeguamento producer dati da portali e webservice": "deve essere modificato il batch che
-prende i dati di preavviso dei portali e dei webservice per inviare anche i 3 nuovi campi: modifica
-producer kafka". Il repo non è indicato (PA-06).
+**Colonne SEW** create dal DBA con i nomi del cliente: `zonos_accountkey`, `zonos_productid` su
+`sew_spedizioni_work` e `cli_dati_stampa_tf`; nessuna per il Declaration ID. Il producer legge
+`zonos_accountkey` → collo e `zonos_productid` → `articolo[0]`, solo con la property
+`compliance-usa.lettura-zonos.abilitata` (default spenta); toglie gli spazi di riempimento a destra; un
+valore vuoto o di soli spazi vale come campo assente (Diego, 24-11). L'update di `flag_trasmesso_sew`
+passa su `cli_dati_stampa_tf` invece di `_2`: è in corso.
 
-**Branch (regola di Diego)**: questo repo (`sda-ldv-preadv-consumer`) è l'unico della 146073 che resta
-sul branch dedicato `146073_compliance_usa_fase1`, da `origin/dev202508_preadvising` (il repo non ha
-`develop`). Decisione del 2026-11-24: gli altri repo si sviluppano su `develop`. Mai sviluppo su
-`dev202508_preadvising` o `master`, né su branch di altre iniziative.
-
-**Colonne SEW (decisione di Diego del 2026-11-23)**: `zonos_account_key char(52) default ''`,
-`zonos_declaration_id char(13) default ''` sulla tabella della spedizione, `zonos_product_id char(255) default ''`
-sulla tabella articoli. Il default è la stringa vuota: un valore vuoto o di soli spazi (`char`) vale
-come campo assente e non si invia; degli altri si tolgono solo gli spazi di riempimento a destra
-(confermato da Diego il 2026-11-24). Lato SDA le colonne stanno **solo su `sew_spedizioni_work`**, non
-su `sew_spedizioni_work_2` (Diego, 2026-11-24).
-
-# Prima: individua il producer
-
-- Candidato principale: `sda-ldv-preadv-consumer/producer-sew-sped`, che legge le SEW e pubblica su
-  Kafka. Verifica se è davvero il batch "portali e webservice" oppure uno strumento di replay o di
-  migrazione: guarda canali, watermark, flag di trasmissione, `id_file`, schedulazione.
-- Cerca altri candidati in `gitposte/SDA` (ESITI, CORRIERE-ESPRESSO, Altro, Internazionale,
-  preadvising): producer Kafka che leggono preavvisi da tabelle di portali e web service (SEW_*,
-  PRE_WEB, Informix) e producono su topic preadvising.
-- Scrivi il funzionale sul candidato più probabile e dichiara il grado di certezza, con gli indizi e
-  l'elenco di quello che hai escluso. Se non lo trovi, scrivi solo cosa hai escluso e metti la domanda.
+**Branch**: `develop` del repo `esiti/sda-ldv-preadv-consumer`. Mai sviluppo su `master` né su branch di
+altre iniziative.
 
 # Fonti
 
-- `iniziative/146073/analisi.md`; HLD fase 1 (`python -I` e openpyxl).
+- `iniziative/146073/analisi.md`; SF e DP; HLD (`python -I` e openpyxl).
 - `contesto/microservizi-preadvising.md`, `contesto/linee-guida-sviluppo.md`.
-- Codice in sola lettura (non modificare, non fare checkout, non committare). Copia più aggiornata:
-  `gitposte/SDA/ESITI/sda-ldv-preadv-consumer`. Leggi `producer-sew-sped/App`,
-  `dao/QueriesManagerDao` (`getRecordsToSend`, `mapRowToTopic`, `mapSpedizione`, `mapCollo`,
-  `mapArticolo`, `setTextIfColumnPresent`) e i DTO.
-- [consumer-sew-sped.md](consumer-sew-sped.md) e [ddl-sew-146073.md](ddl-sew-146073.md): le colonne
-  nuove di `sew_spedizioni_work`.
-- Modello di forma: `iniziative/144216/sviluppo/shipment-info.md`.
+- Codice in sola lettura: `gitposte/SDA/ESITI/sda-ldv-preadv-consumer/producer-sew-sped` su `develop`:
+  `App`, `dao/QueriesManagerDao` (`mapRowToTopic`, `mapCollo`, `impostaZonos`, `valoreZonos`,
+  `updateRecordsSent`), DTO, test `LetturaZonosTest`, `TabellaCliTest`; commit `63ccb3d`, `36ce71c`, `506a2b3`.
+- [consumer-sew-sped.md](consumer-sew-sped.md) e [ddl-sew-146073.md](ddl-sew-146073.md).
 
 # Cosa ti chiedo
 
-Struttura: intestazione (branch e base verificata), individuazione con certezza ed esclusi, interventi
-HLD coperti, come lavora oggi, dove si interviene, mapping colonna sorgente → campo JSON, esempio,
-configurazione e prerequisiti, criteri di accettazione numerati, casi di test, assunzioni e domande
-(prefisso PRD-).
+Struttura: intestazione (versione, data, "Modifiche della x.y", branch e commit, stato rilascio),
+individuazione, interventi HLD coperti, come lavora, dove si interviene, mapping colonna → campo JSON,
+esempio, configurazione e prerequisiti, criteri di accettazione numerati, casi di test, assunzioni e
+domande (prefisso PRD-).
 
 Approfondisci:
-1. da quali colonne si leggono i campi e cosa succede se mancano (`null`, `""`, `NON_NULL`);
-2. il Product ID: esiste una sorgente per articolo?;
-3. chi valorizza i campi nelle tabelle sorgente (portali e web service, fuori perimetro);
-4. le SELECT nelle properties esterne e l'ordine rispetto alla DDL.
+1. colonne lette, property di abilitazione, valori `NULL`/vuoti/spazi e `NON_NULL`;
+2. il Product ID su una riga per LDV e la dipendenza dalla regola di scrittura del consumer;
+3. chi valorizza le colonne (portali e web service, fuori perimetro);
+4. `flag_trasmesso_sew` su `cli_dati_stampa_tf`.
 
 # Regole
 
 - **[FATTO]**, **[DECISO]**, **[ASSUNTO]** (ID e default), prefisso `PRD-`.
-- Niente dati di produzione né secret; esempi inventati; non riportare stringhe di test con nomi di persona.
+- Niente dati di produzione né secret; esempi inventati.
 - Lingua italiana, conciso.

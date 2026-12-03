@@ -1,75 +1,62 @@
 # Prompt — documento funzionale `consumer-sew_sped_poste` (146073, int. 08)
 
-> Prompt per Mary (analyst), con Winston per le DDL: genera il documento funzionale del consumer
-> `consumer-sew_sped_poste` per la fase 1 dell'iniziativa 146073.
+> Prompt per Mary (analyst), con Winston per le colonne SEW: genera il documento funzionale del
+> consumer `consumer-sew_sped_poste` per la fase 1 dell'iniziativa 146073.
 > Output: `iniziative/146073/sviluppo/consumer-sew-sped-poste.md`, da passare allo sviluppatore.
 > Regola di progetto: un documento funzionale per microservizio.
 >
-> Aggiornato il 2026-11-24: nomi dei campi `zonos_account_key`, `zonos_product_id`,
-> `zonos_declaration_id` e colonne SEW `zonos_*` (decisioni di Diego del 23 e 24-11), branch del 24-11.
+> Aggiornato il 2026-12-03: non più rimandato, sviluppato (`056f328` su `develop`); colonne del DBA
+> `ZONOS_ACCOUNTKEY` e `ZONOS_PRODUCTID` su `SEW_SPEDIZIONI_POSTE_EXTENDER`; campi sul collo; nessun
+> Declaration ID; intervento 16 del nuovo HLD fase 1.
 
 ---
 
 # Contesto
 
 Sei l'Analyst del progetto. Iniziativa 146073 "Compliance USA Entry Type 13" (Poste Italiane / SDA,
-filone PCL-127), **solo la fase 1**. I campi nuovi sono:
-- `zonos_account_key`: testata della spedizione, 52 caratteri;
-- `zonos_product_id`: ogni articolo di `collo[].articolo[]`, da 1 a 255 caratteri;
-- `zonos_declaration_id`: testata, solo predisposto (sempre `null` in fase 1).
+filone PCL-127), **solo la fase 1**. Campi del tracciato unico: `spedizione[].collo[].zonos_account_key`
+(52, una per LDV), `spedizione[].collo[].articolo[].zonos_product_id` (1-255),
+`spedizione[].collo[].zonos_declaration_id` (13, fase 2, fuori dall'ICD v13).
 
-Sono i "3 nuovi campi" dell'HLD.
+HLD del 09-11, int. 08 (int. 16 nel nuovo HLD fase 1, file con il refuso 146023; non rinumerare):
+"I 3 nuovi campi … devono essere storicizzati dentro la tabella `sew_spedizioni_poste`".
 
-HLD, int. 08 "Adeguamento consumer sew_spedizioni_poste": "I 3 nuovi campi … devono essere storicizzati
-dentro la tabella `sew_spedizioni_poste`: modifica del consumer kafka". È l'unico intervento della
-fase 1 con impatto Database (M50).
+Il contratto della fase 1 di `iniziative/146073/analisi.md` è **vincolante**; SF e DP in `documenti/`
+fanno da riferimento.
 
-Il "Contratto della fase 1" di `iniziative/146073/analisi.md` (AS-01…AS-06) è **vincolante**: le
-incoerenze vanno fra le domande aperte, senza cambiarlo.
+**Colonne SEW**: create dal DBA con i nomi del cliente, `ZONOS_ACCOUNTKEY` e `ZONOS_PRODUCTID` su
+`SEW_SPEDIZIONI_POSTE_EXTENDER` (non main, non inter). Nessuna colonna per il Declaration ID. Il consumer
+le aggiunge al MERGE dell'extender in `QueriesManagerDao` e `QueriesManagerDao2`, solo se valorizzate;
+non sullo scarto. Product ID: per ora il primo valorizzato del collo (assunzione; alternativa non decisa:
+tutti separati da `|`).
 
-**Branch (regola di Diego)**: `develop` (decisione del 2026-11-24, sostituisce il branch dedicato
-`146073_compliance_usa_fase1`). Mai sviluppo su `master` né su branch di altre iniziative.
-
-**Rimandato al punto 2 della fase 1** (decisione di Diego del 2026-11-24): mancano i dettagli lato
-Poste. Il funzionale va tenuto allineato ai nomi `zonos_*` e alle colonne `zonos_*`, e le colonne entrano
-nella MERGE e nella insert solo se il campo arriva valorizzato.
+**Branch**: `develop`. Mai sviluppo su `master` né su branch di altre iniziative.
 
 # Fonti
 
-- `iniziative/146073/analisi.md`; `cliente/HLD_146073_dati_preadvising_fase_1.xlsx` (con `python -I` e openpyxl).
+- `iniziative/146073/analisi.md`; SF e DP; HLD (`python -I` e openpyxl).
 - `contesto/microservizi-preadvising.md`, `contesto/ambienti.md`, `contesto/linee-guida-sviluppo.md`.
-- Codice in sola lettura (non modificare, non fare checkout, non committare):
-  `gitposte/SDA/ESITI/poste-ldv-preadv-consumer/consumer-sew_sped_poste`:
-  - `App` (scelta del DAO per canale, properties `kafka.tabella.*`);
-  - `constants/AppConstants` (MERGE e insert con `${TABLE}`);
-  - `dao/QueriesManagerDao` e `dao/QueriesManagerDao2`: `prepareInsertIntoSewSpedizioniPoste`,
-    `prepareInsertIntoSewInter`, `prepareInsertIntoPrtnArticolo`, `cleanString`,
-    `cleanDoubleQuotesForInsert`, ramo scarto;
-  - `dto/SpedizioneDTO`, `dto/ArticoloColloDTO`;
-  - `campi_tabelle_PDB.md` nella radice del repo.
-- Modello di forma: `iniziative/144216/sviluppo/shipment-info.md`.
+- Codice in sola lettura: `gitposte/SDA/ESITI/poste-ldv-preadv-consumer/consumer-sew_sped_poste` su
+  `develop`, commit `056f328`: `App`, `dao/ColonneZonos`, `dao/QueriesManagerDao`,
+  `dao/QueriesManagerDao2` (metodo dell'extender e ramo scarto), `cleanString`, `dto/ColloDTO`,
+  `dto/ArticoloColloDTO`, test `ColonneZonosTest`.
 
 # Cosa ti chiedo
 
-Struttura: intestazione (con branch e base verificata), contesto (tabelle e properties), interventi HLD
-coperti, come lavora oggi il consumer, dove si interviene nel codice, mapping campo JSON →
-tabella.colonna, esempi, configurazione e prerequisiti, criteri di accettazione numerati, casi di test,
+Struttura: intestazione (versione, data, "Modifiche della x.y", branch e commit, stato rilascio),
+contesto, interventi HLD coperti, come lavora il consumer, dove si interviene nel codice, mapping campo
+JSON → colonna, esempi, configurazione e prerequisiti, criteri di accettazione numerati, casi di test,
 assunzioni e domande aperte (prefisso SWP-).
 
 Approfondisci:
-
-1. quale tabella articoli: `SEW_SPEDIZIONI_POSTE_INTER` o `PRTN_ARTICOLO` (`kafka.tabella.articolo`),
-   e con quale legame all'articolo (posizione);
-2. in quali rami si scrivono gli articoli (PRTN, prefissi LDV, DHL, EURODIS, PDW) e cosa resta scoperto;
-3. il SQL dinamico con letterali concatenati: escape, `cleanString` sui caratteri non ASCII, R-04;
-4. MERGE e ripetizioni: un valore già salvato non si cancella;
-5. i metodi condivisi con lo scarto, che rendono necessaria la colonna anche lì;
-6. nomi reali delle tabelle nelle properties esterne.
+1. MERGE dell'extender in entrambi i DAO e salto dello scarto;
+2. regola del Product ID su una riga per LDV;
+3. SQL dinamico: escape del doppio apice, `cleanString` sui non ASCII;
+4. MERGE e ripetizioni: un valore già salvato non si cancella.
 
 # Regole
 
 - Distingui **[FATTO]** (con la fonte), **[DECISO]**, **[ASSUNTO]** (ID e default).
-- Assunzioni nuove con prefisso `SWP-`, numerate.
 - Niente dati di produzione né secret: esempi inventati. `App.java` contiene una stringa di test con
   nomi di persona e indirizzi: non riportarla.
 - Lingua italiana, conciso. Nomi file e ID ASCII.

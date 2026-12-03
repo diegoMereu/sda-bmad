@@ -108,16 +108,18 @@ iniziative:
   - id: "146073"
     titolo: "Compliance USA Entry Type 13 — nuovi campi e controlli sul preadvising"
     prj: null  # non ancora assegnato
-    stato: in_analisi
+    stato: in_corso
     owner_cliente: null  # da definire
     perimetro: >-
-      Spedizioni business verso gli USA con merce (dazi, Entry Type 13).
-      Fase 1: Account Key (per spedizione, 52 car.) e Product ID (per
-      articolo, 1-255) validati nel ce-dichiarato-validatore e propagati su
-      orchestratore, smistatore, monitoring/event store/bff, adapter (PDB,
-      PDW, ILP), consumer sew_spedizioni_work e sew_spedizioni_poste,
-      producer da portali e web service. Fase 2: lavorazione Zonos
-      (Declaration ID, dazi, fee) tramite microservizio comune, invio dei due
-      campi a BEP. Perimetro Accenture = HLD in iniziative/146073/cliente/;
-      builder e microservizio Zonos esclusi. Analisi in
-      iniziative/146073/analisi.md.
+      Spedizioni verso gli USA con merce (dazi, Entry Type 13). Fase 1:
+      zonos_account_key (collo, 52 car.) e zonos_product_id (articolo,
+      1-255), zonos_declaration_id predisposto; verifica in ce-dichiarato-ldv
+      (flussi SDA), su PDB la fa BEP; campi propagati nella catena, letti
+      dall'adapter (PDB, PDW; ILP aperto), inviati a BEP da ldv-pdb e
+      ldv-pdb-sync, scritti nelle SEW (zonos_accountkey, zonos_productid su
+      sew_spedizioni_work, cli_dati_stampa_tf, sew_spedizioni_poste_extender)
+      e riletti dal producer dei portali. Tutto su develop; in collaudo
+      validatore, orchestratore e smistatore. Fase 2: lavorazione Zonos
+      tramite microservizio comune. Perimetro Accenture = HLD (nuovo HLD
+      fase 1 in iniziative/146073/documenti/); builder e microservizio Zonos
+      esclusi. Analisi in iniziative/146073/analisi.md, stato in PUNTO.md.

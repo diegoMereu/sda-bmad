@@ -1,5 +1,12 @@
 # 146073 — Compliance USA Entry Type 13: nuovi campi e controlli sul preadvising — analisi
 
+Versione 0.8 del 2026-12-03. **Modifiche della 0.8**: Account Key e Declaration ID sul **collo**
+(Diego, 26-11); colonne SEW create dal DBA con i nomi del cliente (`zonos_accountkey`, `zonos_productid`
+su `sew_spedizioni_work`, `cli_dati_stampa_tf` e `sew_spedizioni_poste_extender`, nessuna per il
+Declaration ID); adapter PDB e PDW sviluppati, ILP aperto; consumer SDA e Poste e producer su `develop`;
+`ldv-pdb` e `ldv-pdb-sync` su `develop`; stato dei rilasci in collaudo; nuovo HLD fase 1 (interventi
+01-17) con rimando alla numerazione; punti aperti aggiornati.
+
 Versione 0.7 del 2026-12-01 (dal 01-12 **invio di Account Key e Product ID a BEP nello sviluppo**,
 intervento 06 della fase 2 anticipato, con gli ICD BEP canale file v2.6 e web service v2.2; **verifica
 sui flussi PDB a carico di BEP**, errori 100/101. Versioni precedenti: decisioni di Diego del 23 e 24-11 su nomi, regola, colonne SEW, branch e
@@ -14,6 +21,11 @@ validatore porta solo i campi).
 |---|---|
 | `cliente/HLD_146073_dati_preadvising_fase_1.xlsx` e `_fase_2.xlsx` (HLD v.1 del 09/11/2026, "Dazi dati preadvising") | **Perimetro e impatti di Accenture**: si stima e si sviluppa solo quello che c'è qui |
 | `cliente/20261116_descrizione_compliance_usa_entry_type_13.md` | Contesto generale dell'iniziativa: dati, regole, flusso Zonos, casi di test. Ha come titolo "146023", probabilmente un refuso |
+| `documenti/HLD_146023_Compliance_USA_Entry_Type_13_FASE_1.xlsx` (nuovo, 146023 è un refuso) | HLD fase 1 con tutte le factory, interventi 01-20; quelli di Accenture sono 10-17. Per la numerazione non c'è ancora una decisione: questo documento usa quella dell'HLD del 09-11, con il rimando (tabella "Fase 1 — interventi") |
+| `documenti/146073_interventi_ACN_fase1.xlsx` | Stato di sviluppo e di rilascio in collaudo degli interventi di Accenture |
+| `documenti/ICD_PREADVISING_LDV_v13.xlsx` | ICD del tracciato unico v13, con `zonos_account_key` e `zonos_product_id` (senza `zonos_declaration_id`) |
+| `documenti/tracciato-InvioPreWeb-146023-ENTRYTYPE_13_USA.xlsx` | Tracciato PDW del cliente con `DECLARATION_ID`, `ACCOUNT_KEY`, `PRODUCT_ID` |
+| SF 0.5 e DP 0.4 in `documenti/` | Documenti per il cliente, già aggiornati: riferimento per questo documento |
 
 Sistema impattato: **AP-00988 Corriere Espresso / PK-03089 ce-dichiarato**.
 
@@ -24,7 +36,7 @@ normativa USA **Entry Type 13**.
 
 - **Fase 1, dati di accettazione**: il preavviso porta due nuovi campi, che vanno validati
   e propagati lungo tutta la catena preadvising fino alle tabelle SEW:
-  - **Account Key**: uno per spedizione;
+  - **Account Key**: uno per LDV (sul collo, Diego 26-11);
   - **Product ID**: uno per articolo.
 - **Fase 2, lavorazione Zonos**: per queste spedizioni la catena chiama **Zonos**
   attraverso un nuovo microservizio comune, realizzato dal team applicativo. Zonos
@@ -41,9 +53,9 @@ Fuori dal nostro perimetro, secondo la descrizione:
 
 | Campo | Fase | Cardinalità | Regola | Posizione proposta nel tracciato unico |
 |---|---|---|---|---|
-| Account Key | 1 | una per spedizione | obbligatoria per le spedizioni soggette (vedi R-01); lunghezza **52** | testata `spedizione[]`, `zonos_account_key` [DECISO, Diego 23-11] |
+| Account Key | 1 | una per **LDV** | obbligatoria per le spedizioni soggette (vedi R-01); lunghezza **52** | collo `spedizione[].collo[]`, `zonos_account_key` [DECISO, Diego 23-11 il nome, 26-11 il livello collo] |
 | Product ID | 1 | uno per **articolo** | obbligatorio per **ogni** articolo delle spedizioni soggette; lunghezza **1–255** | `spedizione[].collo[].articolo[]` (array che esiste già, con `posizione`, `codice_taric`, `valore`, `quantita`…), `zonos_product_id` [DECISO, Diego 23-11] |
-| Declaration ID | 2 (predisposto in 1) | uno per spedizione | restituito da Zonos; lunghezza 13 | testata `spedizione[]`, `zonos_declaration_id` [DECISO, Diego 23-11] |
+| Declaration ID | 2 (predisposto in 1) | uno per LDV | restituito da Zonos; lunghezza 13; fuori dall'ICD v13 | collo `spedizione[].collo[]`, `zonos_declaration_id` [DECISO, Diego 23-11 e 26-11] |
 | Dazi, fee | 2 | da contratto Zonos | restituiti da Zonos | da contratto (oggi in `spedizione.importi` ci sono `importo_diritti_doganali`, `importo_oneri`…) |
 
 **I 3 campi dell'HLD.** Gli interventi 07, 08 e 09 della fase 1 parlano di "3 nuovi campi"
@@ -102,9 +114,9 @@ con il prefisso `zonos_`. I nomi provvisori `account_key`, `product_id`, `declar
 ```json
 {
   "spedizione": [{
-    "zonos_account_key": "<52 caratteri>",
-    "zonos_declaration_id": null,
     "collo": [{
+      "zonos_account_key": "<52 caratteri>",
+      "zonos_declaration_id": null,
       "articolo": [
         { "posizione": "1", "codice_taric": "...", "zonos_product_id": "<1-255 caratteri>" }
       ]
@@ -113,10 +125,13 @@ con il prefisso `zonos_`. I nomi provvisori `account_key`, `product_id`, `declar
 }
 ```
 
-- `zonos_account_key` e `zonos_declaration_id` stanno sulla testata di ogni elemento di `spedizione[]`.
+- `zonos_account_key` e `zonos_declaration_id` stanno su ogni elemento di `spedizione[].collo[]` (una
+  per LDV: la LDV sta sul collo) [DECISO, Diego 26-11; superata la testata della spedizione].
 - `zonos_product_id` sta su ogni elemento di `spedizione[].collo[].articolo[]`.
-- `zonos_declaration_id` è solo **predisposto**: in fase 1 è sempre assente o `null`, e si
-  propaga e si salva come gli altri due (è il 3° campo dell'HLD, PA-01).
+- `zonos_account_key` e `zonos_product_id` sono nell'ICD del tracciato unico v13; `zonos_declaration_id`
+  no (fase 2).
+- `zonos_declaration_id` è solo **predisposto**: si propaga nella catena, lo valorizza solo l'adapter dal
+  canale PDW (`DECLARATION_ID`), non ha colonna nelle SEW e non va a BEP.
 - Tutti e tre sono **opzionali** nei DTO, `String`, senza default e senza trasformazioni
   (niente trim, niente conversioni; R-04, R-05).
 - Su **MongoDB** (validatore e orchestratore: `dichiarato_events`, `enrichment_events`) si salvano
@@ -169,31 +184,36 @@ Il nome del campo sta sempre prima dei due punti, perché il monitoring legge co
 | `1322` | Product ID assente | `zonos_product_id: Campo obbligatorio mancante (collo <n> articolo <posizione>; ...)` |
 | `1323` | Product ID più lungo di 255 | `zonos_product_id: lunghezza non valida, attesi 1-255 caratteri (collo <n> articolo <posizione>; ...)` |
 
-**AS-04, SEW** [DECISO, Diego 23 e 24-11]. Colonne Informix con gli stessi nomi dei campi:
+**AS-04, SEW** [FATTO, colonne create dal DBA con i nomi decisi dal cliente; superano la DDL 0.3 con
+le colonne `zonos_*` decise il 23 e 24-11]:
 
-| Colonna | Tipo | Tabella |
+| Colonna | Campo | Tabelle |
 |---|---|---|
-| `zonos_account_key` | `char(52) default ''` | tabella della spedizione: lato SDA **solo `sew_spedizioni_work`** (non `sew_spedizioni_work_2` né `sew_spedizioni`, Diego 24-11); lato Poste `sew_spedizioni_poste` |
-| `zonos_declaration_id` | `char(13) default ''` | tabella della spedizione |
-| `zonos_product_id` | `char(255) default ''` | **tabella articoli** che il consumer scrive già |
+| `zonos_accountkey` | `collo[].zonos_account_key` | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` |
+| `zonos_productid` | `collo[].articolo[].zonos_product_id` | le stesse tre |
 
-I consumer che scrivono le SEW mettono le colonne nuove nella INSERT (e nell'eventuale
-UPDATE/MERGE) **solo se il campo arriva valorizzato**. Senza i campi lo statement resta
-identico a quello di oggi: così il consumer funziona anche prima delle DDL. Le DDL le esegue il
-DBA ([sviluppo/ddl-sew-146073.md](sviluppo/ddl-sew-146073.md)). Chi rilegge le colonne (il producer)
-toglie gli spazi di riempimento a destra dei campi `char`: un valore vuoto o di soli spazi vale come
-campo assente [DECISO, Diego 24-11].
+- **Nessuna colonna per il Declaration ID.** Tipi e default non noti (presunto `DEFAULT ''`).
+- Scrivono: `consumer-sew_sped` su `sew_spedizioni_work` e `cli_dati_stampa_tf`;
+  `consumer-sew_sped_poste` su `SEW_SPEDIZIONI_POSTE_EXTENDER` (MERGE di `QueriesManagerDao` e
+  `QueriesManagerDao2`, non sullo scarto). Legge: `producer-sew-sped`.
+- Le colonne entrano nello statement **solo se il campo arriva valorizzato**; senza i campi lo
+  statement resta identico a quello di oggi.
+- I valori vengono dal collo della riga (`collo[0]`). **Product ID** [ASSUNTO]: le tre tabelle hanno una
+  riga per LDV, quindi per ora si scrive il primo `zonos_product_id` valorizzato del collo.
+  Alternativa proposta a Diego, non decisa: tutti i valori separati da `|` (SF, Open Point 3; PA-15).
+- Il producer toglie gli spazi di riempimento a destra; un valore vuoto o di soli spazi vale come campo
+  assente [DECISO, Diego 24-11]. Dettagli in [sviluppo/ddl-sew-146073.md](sviluppo/ddl-sew-146073.md).
 
-**AS-05, ingresso.** Il builder, fuori perimetro, e i canali PDB, PDW e ILP (attraverso
-l'adapter) pubblicano i campi con i nomi di AS-01. Finché il builder non è pronto, i test si
-fanno con messaggi costruiti a mano su `preadvising.pre-enrichment`.
+**AS-05, ingresso.** Il builder (fuori perimetro), il producer SEW per portali e web service e l'adapter
+pubblicano i campi con i nomi di AS-01. L'adapter li legge da PDB (`contract_accountKey`,
+`customsDeclaration_items[].productId`) e da PDW (`DECLARATION_ID`, `ACCOUNT_KEY`, `PRODUCT_ID` diviso
+sul `|`); ILP è aperto. Finché il builder non è pronto, i test si fanno con messaggi costruiti a mano su
+`preadvising.pre-enrichment`.
 
-**Branch (decisione di Diego del 2026-11-24, sostituisce quella del 16-11).** Nei repository
-dei servizi preadvising (validatore, orchestratore, smistatore, bff, adapter,
-`poste-ldv-preadv-consumer`) lo sviluppo va su **`develop`**. Solo `ESITI/sda-ldv-preadv-consumer`
-(moduli `consumer-sew_sped` e `producer-sew-sped`) resta sul branch dedicato
-`146073_compliance_usa_fase1`, creato da `origin/dev202508_preadvising` (il repo non ha `develop`).
-Non si sviluppa mai su `master` né su branch di altre iniziative.
+**Branch.** Tutti i repository della 146073 sono su **`develop`** (decisione di Diego del 24-11 per i
+servizi preadvising). `ESITI/sda-ldv-preadv-consumer`, che non aveva `develop`, ora lo ha: creato il
+03-12 a `e60494e` da `dev202508_preadvising` più il branch `146073_compliance_usa_fase1`. Non si sviluppa
+mai su `master` né su branch di altre iniziative.
 
 **AS-07, campi assenti.** Un campo assente e un campo `null` si trattano allo stesso modo
 in tutta la catena. Ogni servizio serializza i campi nuovi secondo la propria convenzione:
@@ -210,6 +230,10 @@ colonna resta al default `''` (AS-04).
 
 ## Fase 1 — interventi (HLD)
 
+Numerazione dell'HLD del 09-11. Nel nuovo HLD fase 1 (`documenti/HLD_146023_…_FASE_1.xlsx`) gli stessi
+interventi sono: 01 → 10, 02 → 11, 03 → 12, 04 → 13, 05 → 14, 07 → 15, 08 → 16, 09 → 17 (gli 01-09 e
+18-20 del nuovo HLD sono di Consoft). Finché non c'è una decisione sulla numerazione, non si rinumera.
+
 | Int. | Microservizio | Cosa fa | Indicazioni dalla descrizione | Stima TOW 1.2 | Repo |
 |---|---|---|---|---|---|
 | 01 | `ce-dichiarato-validatore` | Modifica il DTO, riconosce le spedizioni soggette e aggiunge la validazione dedicata | Account Key in testata, Product ID nella lista degli articoli; regole R-01, R-02, R-03 | 0,80 | `ce-dichiarato-validatore` per il DTO; riconoscimento e validazione **spostati in `ce-dichiarato-ldv`** (Diego 25-11), che non è nell'HLD (PA-10) |
@@ -217,21 +241,46 @@ colonna resta al default `''` (AS-04).
 | 03 | `ce-dichiarato-smistatore` | Riceve e propaga i nuovi campi | Inoltro solo ai destinatari previsti dai contratti; compatibilità con i destinatari non adeguati | 0,40 | `ce-dichiarato-smistatore` |
 | 04 | monitoring, event store, bff | Riceve e propaga i nuovi campi | Event store: cardinalità per articolo nella serializzazione, replay e ricostruzione dello stato, eventi storici senza i campi | 0,40 | `ce-event-handler-monitoring`, `ce-event-handler-event-store`, `ce-dichiarato-bff` |
 | 05 | `ce-dichiarato-adapter` | Riceve e propaga i nuovi campi nei 3 consumer (PDB, PDW, ILP) | Account Key sulla spedizione, ogni Product ID sul suo articolo; campi assenti senza effetti sugli scenari non applicabili | 0,40 | `ce-dichiarato-adapter` (`KafkaConsumerPDB`, `KafkaConsumerPDW`, consumer ILP) |
-| 07 | Consumer `sew_spedizioni` | Salva i 3 campi in `sew_spedizioni_work` | — | 0,32 | `gitposte/SDA/preadvising/sda-ldv-preadv-consumer/consumer-sew_sped` (ha già `ArticoloColloDTO`) |
-| 08 | Consumer `sew_spedizioni_poste` | Salva i 3 campi in `sew_spedizioni_poste`; impatto Database M50 | — | 0,32 | `gitposte/SDA/ESITI/poste-ldv-preadv-consumer/consumer-sew_sped_poste` (scrive già una tabella articoli, `kafka.tabella.articolo`) |
-| 09 | Producer dei dati da portali e web service | Il batch invia anche i 3 campi | — | 0,45 | `sda-ldv-preadv-consumer/producer-sew-sped` (certezza alta) |
+| 07 | Consumer `sew_spedizioni` | Salva i 3 campi in `sew_spedizioni_work` | — | 0,32 | `ESITI/sda-ldv-preadv-consumer/consumer-sew_sped` |
+| 08 | Consumer `sew_spedizioni_poste` | Salva i 3 campi in `sew_spedizioni_poste`; impatto Database M50 | — | 0,32 | `ESITI/poste-ldv-preadv-consumer/consumer-sew_sped_poste` |
+| 09 | Producer dei dati da portali e web service | Il batch invia anche i 3 campi | — | 0,45 | `ESITI/sda-ldv-preadv-consumer/producer-sew-sped` |
 
-Per le SEW il Product ID, che è per articolo, va nella **tabella articoli**. Account Key e
-Declaration ID vanno nella tabella della spedizione (PA-05).
+Nelle SEW le colonne sono quelle create dal DBA (AS-04): Account Key e Product ID su
+`sew_spedizioni_work`, `cli_dati_stampa_tf` e `sew_spedizioni_poste_extender`, una riga per LDV; il
+Declaration ID non si scrive.
 
-## Esito dei funzionali della fase 1 (2026-11-16, aggiornato il 2026-11-24)
+## Stato dello sviluppo e dei rilasci (2026-12-03)
+
+Fonte: `documenti/146073_interventi_ACN_fase1.xlsx` e git dei repository. Tutto su `develop`.
+
+| Int. (09-11 / nuovo HLD) | Servizio | Commit 146073 | In collaudo |
+|---|---|---|---|
+| 01 / 10 | `ce-dichiarato-validatore` | campi sul collo e sull'articolo | **sì**, tag `26.11.17` |
+| 01 / 10 (spostato) | `ce-dichiarato-ldv` | `1bd3517`, `b3a7319`, `51e0fd4` (verifica spenta) | no |
+| 02 / 11 | `ce-dichiarato-orchestratore` | campi protetti nel merge | **sì**, tag `26.11.25` |
+| 03 / 12 | `ce-dichiarato-smistatore` | campi su `.completed.poste` e `.completed.sda` | **sì**, tag `26.11.19` |
+| 04 / 13 | `ce-dichiarato-bff` | campi nelle API | no |
+| 04 / 13 | event store, monitoring | nessuna modifica | — |
+| 05 / 14 | `ce-dichiarato-adapter` | PDB `7c85f38`, `09bb240`; PDW e `ZonosLogMasker` `6f026ee`; ILP aperto | no |
+| 07 / 15 | `consumer-sew_sped` | `63ccb3d`, `6d5da95`, `e60494e` | no |
+| 08 / 16 | `consumer-sew_sped_poste` | `056f328` | no |
+| 09 / 17 | `producer-sew-sped` | `63ccb3d`, `36ce71c`; `flag_trasmesso_sew` su `cli_dati_stampa_tf` in corso (`506a2b3`) | no |
+| fase 2, 06 (anticipato) | `ce-dichiarato-ldv-pdb`, `-ldv-pdb-sync` | `2a2de06`, `24cfa58` | no |
+
+`sda-ldv-preadv-consumer`: `develop` creato a `e60494e` (base `dev202508_preadvising` + 146073, modulo
+`consumer-sew-sped-pre-adv-on-out-tot` allineato a `dev202508_preadvising2`, insert su
+`cli_dati_stampa_tf` invece di `_2`). Mai compilato con le librerie reali: serve un build in Eclipse
+prima del rilascio. Repository e sistema: AP-00988 / PK-03089.
+
+## Esito dei funzionali della fase 1 (2026-11-16, aggiornato il 2026-11-24; superato dove indicato)
 
 I funzionali sono in `sviluppo/`, uno per microservizio, ciascuno con il suo prompt. Il codice è
 stato letto sui ref `origin/develop` presenti in locale: il `git fetch` del 16-11 è fallito
 per un problema di rete, quindi va ripetuto prima di creare i branch. Il 24-11 tutti i funzionali
 sono passati alla versione 0.2 (nomi `zonos_*`, regola, colonne SEW, branch).
 
-**Primo passo e punto 2 della fase 1 (decisione di Diego del 2026-11-24).** Nel primo passo si
+**Primo passo e punto 2 della fase 1 (decisione di Diego del 2026-11-24, superata il 03-12: adapter e
+consumer Poste sono sviluppati, vedi "Stato dello sviluppo e dei rilasci").** Nel primo passo si
 sviluppano validatore, orchestratore, smistatore e bff (su `develop`) e `sda-ldv-preadv-consumer`
 (`consumer-sew_sped` e `producer-sew-sped`, branch dedicato). Stato al 24-11: validatore su
 `develop` (`090d037`, verifica spenta di default); `sda-ldv-preadv-consumer` su
@@ -259,11 +308,11 @@ rimosse). Orchestratore `9a96564`, smistatore `9289aeb`, bff `d2f5027` su `devel
 | 04 | `ce-event-handler-event-store` | no | `eventData` è un `Object` generico: i campi arrivano su Mongo così come sono. Solo test di non regressione |
 | 04 | `ce-event-handler-monitoring` | no (variante A) | Usa solo identificativi, stato ed errori. Gli errori nuovi arrivano già alla console. Variante B (campi nel `Record`) solo se Poste la chiede |
 | 04 | `ce-dichiarato-bff` | **sì**, piccola | Le API di dettaglio e di ricerca leggono `dichiarato_events` con DTO tipizzati: si aggiungono i tre campi. Nessuna modifica al front-end |
-| 05 | `ce-dichiarato-adapter` | **sì**, **rimandato al punto 2** | Mapping nei 3 consumer, con nomi sorgente provvisori (ADA-01). Su PDB si aggiunge `productId` a `hasValidProperties()` e la testata al merge degli esiti BEP. PDW ha un solo articolo per spedizione |
-| 07 | `consumer-sew_sped` | **sì** | `zonos_account_key` e `zonos_declaration_id` **solo su `sew_spedizioni_work`** (non su `_2` né su `sew_spedizioni`, Diego 24-11), nell'insert solo se valorizzati. Il consumer **non scrive una tabella articoli**: `zonos_product_id` non ha dove andare (SEW-02) |
-| 08 | `consumer-sew_sped_poste` | **sì**, **rimandato al punto 2** | Account Key e Declaration ID nella MERGE di `SEW_SPEDIZIONI_POSTE`. `ZONOS_PRODUCT_ID` su `SEW_SPEDIZIONI_POSTE_INTER` (e sullo scarto inter), solo nei rami internazionali PRTN |
-| 09 | `producer-sew-sped` | **sì** | Batch che rilegge le SEW dei portali (MYSDA, INVIO_WEB) e del web service (SDA_WS). Invia `zonos_account_key` solo se i portali la scrivono in `sew_spedizioni_work`, senza gli spazi di riempimento; `zonos_product_id` non è disponibile per articolo |
-| — | DDL (`ddl-sew-146073.md`) | Informix | `ALTER TABLE … ADD`, con query di verifica e rollback. Esegue il DBA, prima del rilascio del codice |
+| 05 | `ce-dichiarato-adapter` | **sì**, sviluppato (PDB, PDW), ILP aperto | PDB: `contract_accountKey` → collo, `customsDeclaration_items[].productId` → articolo (`productId` in `hasValidProperties()`). PDW: `DECLARATION_ID`, `ACCOUNT_KEY` → collo, `PRODUCT_ID` diviso sul `\|` → un articolo per ID, valore dichiarato solo sul primo (da confermare). Valori mascherati nei log (`ZonosLogMasker`) |
+| 07 | `consumer-sew_sped` | **sì**, sviluppato | `zonos_accountkey` e `zonos_productid` su `sew_spedizioni_work` e `cli_dati_stampa_tf` (insert ora su `cli_dati_stampa_tf`, non `_2`), solo se valorizzati; Product ID = primo del collo (assunzione) |
+| 08 | `consumer-sew_sped_poste` | **sì**, sviluppato | `ZONOS_ACCOUNTKEY` e `ZONOS_PRODUCTID` nel MERGE di `SEW_SPEDIZIONI_POSTE_EXTENDER` (entrambi i DAO), non sullo scarto; main e inter invariati |
+| 09 | `producer-sew-sped` | **sì**, sviluppato | Legge `zonos_accountkey` → collo e `zonos_productid` → `articolo[0]`, dietro `compliance-usa.lettura-zonos.abilitata` (spenta); `flag_trasmesso_sew` su `cli_dati_stampa_tf` in corso |
+| — | Colonne SEW (`ddl-sew-146073.md`) | Informix | Create dal DBA con i nomi del cliente; la DDL 0.3 è superata. Restano da conoscere i tipi |
 
 **Rischi emersi oltre l'HLD**
 
@@ -277,25 +326,30 @@ rimosse). Orchestratore `9a96564`, smistatore `9289aeb`, bff `d2f5027` su `devel
   per gli altri errori successivi; non si può anticipare, perché il prodotto è noto solo dopo
   (LDV-AS-03).
 - **Le lavorazioni PDB non conoscevano i campi.** Dal 2026-12-01 `-ldv-pdb` (`2a2de06`) e
-  `-ldv-pdb-sync` (`24cfa58`), branch `146073_bep_zonos`, li dichiarano nei DTO, li ripubblicano e li
-  inviano a BEP (sezione "Invio a BEP").
+  `-ldv-pdb-sync` (`24cfa58`), su `develop`, li dichiarano nei DTO, li ripubblicano e li inviano a BEP
+  (sezione "Invio a BEP").
 - **Due retry li perdono.** `retry-eurodis` e `retry-pread-completo` usano un proprio DTO
   tipizzato (ORC-08).
 - **Il merge per indice.** Colli e articoli si fondono per indice nella lista, non per
   `posizione`: oggi non succede, ma se una lavorazione li riordina i Product ID si mescolano
   (ORC-05).
-- **Il Product ID lato SDA non ha una tabella.** Né il consumer né il producer hanno una
-  sorgente o una destinazione per articolo (SEW-02, PRD-04).
+- **Il Product ID nelle SEW è uno per riga.** Le tre tabelle hanno una riga per LDV: per ora si
+  scrive il primo Product ID valorizzato del collo e il producer lo rimette su `articolo[0]`; gli altri
+  si perdono finché la regola non è decisa (PA-15).
+- **Articoli multipli del PDW.** Il PRE_WEB ha un solo record per LDV: gli articoli nascono dalla
+  divisione di `PRODUCT_ID`, il valore dichiarato resta sul primo; ordine e obbligatorietà da definire
+  con Poste (PA-16).
 - **L'Account Key dei portali.** Arriva al producer solo se i portali e il web service, fuori
-  perimetro, la scrivono nelle SEW (PRD-05).
-- **Account Key nei log.** Event store e monitoring loggano il messaggio intero (validatore e ldv escludono i campi `zonos_*` dal `toString`).
-  Se l'Account Key è un dato riservato va mascherata (VAL-AS-11, EVS-03).
+  perimetro, la scrivono nelle SEW (PRD-05); la lettura resta spenta fino ad allora.
+- **Account Key nei log.** Event store e monitoring loggano il messaggio intero (validatore e ldv
+  escludono i campi `zonos_*` dal `toString`; adapter, `ldv-pdb` e `ldv-pdb-sync` mascherano i valori).
+  Se l'Account Key è un dato riservato va mascherata anche lì (VAL-AS-11, EVS-03).
 - **Il carattere non ASCII.** Il consumer Poste toglie i caratteri non ASCII da tutta
   l'istruzione SQL, Product ID compreso (SWP-08).
-- **Base dei branch.** `sda-ldv-preadv-consumer` non ha `develop`: il branch dedicato parte da
-  `origin/dev202508_preadvising` (SEW-07, deciso il 24-11). Sul `develop` locale dell'adapter ci
-  sono due commit di Diego non pubblicati (`c4a26d1`, `1a6202d`) sugli stessi file: da
-  riconsiderare quando parte il punto 2.
+- **Commit locali dell'adapter.** Sul `develop` locale dell'adapter ci sono due commit di Diego non
+  pubblicati (`d6b92c9`, `db6230c`); `d6b92c9` tocca `PdwMapper` come `6f026ee`: possibile conflitto.
+- **Build di `sda-ldv-preadv-consumer`.** Mai compilato con le librerie reali (`sdaKafkaLibrary`,
+  driver Informix): un errore si vedrebbe solo in Eclipse.
 
 ## Fase 2 — interventi (HLD)
 
@@ -338,7 +392,7 @@ della fase 2. Fonti: `documenti/ICD_BEP_MEDIATION_CanaleFile_KAFKA_v2.6.md` (Kaf
 
 Funzionali: [ce-dichiarato-ldv-pdb.md](sviluppo/ce-dichiarato-ldv-pdb.md),
 [ce-dichiarato-ldv-pdb-sync.md](sviluppo/ce-dichiarato-ldv-pdb-sync.md). Commit `2a2de06` e
-`24cfa58` sul branch `146073_bep_zonos`, non pubblicati (li controlla Diego).
+`24cfa58` su `develop`, non in collaudo.
 
 ### Differenze fra la descrizione e l'HLD
 
@@ -367,7 +421,7 @@ Ci sono anche due punti da chiarire nel contenuto:
 | PA-02 | **Chiuso il 23-11 (Diego).** Regola R-01: niente condizione "business"; USA da `codice_nazione_iso_2` / `codice_nazione`; documenti da `tipo_merce` = `D`; prodotti `456,457,458,459,515,516` su `codice_prodotto` o `id_servizio` (resta PA-12) | `ce-dichiarato-ldv` (configurazione) |
 | PA-03 | **Chiuso il 23-11 (Diego)** per i nomi: `zonos_account_key`, `zonos_product_id`, `zonos_declaration_id`. Resta l'aggiornamento dell'ICD con il team del builder | Tutti |
 | PA-04 | **Chiuso il 23-11 (Diego).** Codici `1320`…`1323` con le descrizioni di AS-03, esito scarto | `ce-dichiarato-ldv`, scarti |
-| PA-05 | DDL: **colonne, tipi e nomi decisi il 23 e 24-11** (AS-04). **Tabelle SDA chiuse il 24-11 (Diego)**: solo `sew_spedizioni_work` (SEW-01). Restano aperti: chi le esegue su Informix SDA e dove va il Product ID lato SDA, che non ha una tabella articoli (SEW-02) | Int. 07, 08 |
+| PA-05 | **Superato il 03-12**: le colonne le ha create il DBA con i nomi del cliente (`zonos_accountkey`, `zonos_productid` su `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender`; nessuna per il Declaration ID). Restano i tipi (PA-18) e la regola del Product ID (PA-15) | Int. 07, 08, 09 |
 | PA-06 | Repo del batch producer dei preavvisi da portali e web service | Int. 09 |
 | PA-07 | **Chiuso il 2026-12-01.** I due campi verso BEP sono `accountKey` e `productId` (ICD canale file v2.6, web service v2.2), inviati da `ldv-pdb` e `ldv-pdb-sync` | Int. 06 |
 | PA-08 | Fase 2: contratto del microservizio comune Zonos (sincrono o su topic, chiave di idempotenza, formato di dazi e fee, codici di errore) e punto del processo in cui si avvia la lavorazione | Orchestratore fase 2 |
@@ -375,8 +429,14 @@ Ci sono anche due punti da chiarire nel contenuto:
 | PA-10 | `ce-dichiarato-ldv` e `ce-dichiarato-state-machine-handler` compaiono nella descrizione ma non nell'HLD: chi li fa? **Per il ldv deciso internamente il 25-11 (Diego)**: in fase 1 lo adegua Accenture (campi e verifica di R-01, `1bd3517`). Resta da allineare con Poste la stima, che nell'HLD è sull'intervento 01, e `-ldv-pdb`, `-ldv-pdb-sync` e la state machine | Perimetro, stima |
 | PA-11 | Palmari (`sew_sped_pre_adv_online_out_tot`), T&T-Repo e OneTracking: sono fuori perimetro? | Perimetro |
 | PA-12 | **Nuovo (23-11).** Diego ha elencato CRONO INTERNAZIONALE quattro volte, ma in `ce_prodotto` di ce-rules risultano solo `515` e `516` (516 = assicurato): l'elenco dei prodotti va confermato. Si cambia in configurazione | `ce-dichiarato-ldv` (configurazione) |
-| PA-13 | **Nuovo (24-11).** Punto 2 della fase 1: nomi e livello dei campi nei messaggi sorgente PDB, PDW e ILP (adapter, int. 05) e dettagli lato Poste (`consumer-sew_sped_poste`, int. 08) | Int. 05, 08 |
-| PA-14 | **Chiuso il 2026-12-01 (Diego): la verifica sui flussi PDB la fa BEP** con gli errori 100/101; la catena propaga e invia i campi. Restano aperti, nel punto 2, solo PDW e ILP (se pertinenti) e il consumer `sew_spedizioni_poste`. Testo originale: regola di compliance per i flussi PDB (PDB, PDW, ILP, EUD): la verifica è nel processo normale di `ce-dichiarato-ldv` (flussi SDA) e sui flussi PDB non si fa; il validatore propaga i campi senza controlli. Servono da Poste le informazioni sui flussi PDB (quali spedizioni sono soggette, su quale campo prodotto, es. `id_servizio`) e il punto della catena dove verificarli (`ce-dichiarato-ldv-pdb`?). Va nel punto 2 della fase 1 | Punto 2 |
+| PA-13 | **In parte chiuso il 03-12**: PDB (ICD BEP) e PDW (tracciato InvioPreWeb) sviluppati nell'adapter, consumer Poste sviluppato sull'extender. Resta aperto **ILP**: nomi e livello dei campi non ricevuti (SF, Open Point 1) | Int. 05 |
+| PA-14 | **Chiuso il 2026-12-01 (Diego): la verifica sui flussi PDB la fa BEP** con gli errori 100/101; la catena propaga e invia i campi. Testo originale: regola di compliance per i flussi PDB (PDB, PDW, ILP, EUD): la verifica è nel processo normale di `ce-dichiarato-ldv` (flussi SDA) e sui flussi PDB non si fa; il validatore propaga i campi senza controlli. Servono da Poste le informazioni sui flussi PDB (quali spedizioni sono soggette, su quale campo prodotto, es. `id_servizio`) e il punto della catena dove verificarli (`ce-dichiarato-ldv-pdb`?). Va nel punto 2 della fase 1 | Punto 2 |
+
+| PA-15 | **Nuovo (03-12).** Regola del Product ID nelle tabelle SEW (una riga per LDV): oggi il primo `zonos_product_id` valorizzato del collo (assunzione); alternativa proposta a Diego, tutti i valori separati da `\|` (servirebbe una colonna più lunga) | Consumer SDA e Poste, producer (SF, Open Point 3) |
+| PA-16 | **Nuovo (03-12).** PDW: obbligatorietà dei tre campi e ordine degli articoli in `PRODUCT_ID`; valore dichiarato solo sul primo articolo (da confermare con Diego) | Adapter (SF, Open Point 1) |
+| PA-17 | **Nuovo (03-12).** Testo di `1321`: contiene già `(attesi 52 caratteri)` e le occorrenze aggiungono una seconda parentesi; possibile correzione `lunghezza non valida, attesi 52 caratteri`, come `1323` (LDV-AS-07) | `ce-dichiarato-ldv` |
+| PA-18 | **Nuovo (03-12).** Tipi, lunghezze e default delle colonne create dal DBA (presunto `DEFAULT ''`) | Consumer SDA e Poste, producer |
+| PA-19 | **Nuovo (03-12).** Codici prodotto della regola: numerici (`456`…`516`) o di tre lettere? Va chiarito prima di accendere `COMPLIANCE_USA_ABILITATA` nel ldv (vedi anche PA-12) | `ce-dichiarato-ldv` (configurazione) |
 
 ## Casi di test minimi (fase 1, dalla descrizione)
 
@@ -411,3 +471,5 @@ intervento: sembrano un residuo del template.
   - in fase 1 l'intervento 04 compare solo come "monitoring";
   - in fase 2 gli interventi sono numerati 01, 02 e 03, mentre nel foglio HLD sono 02, 05 e 06.
 - In fase 1 non esiste un intervento 06.
+- Il nuovo HLD fase 1 (03-12) ha nel nome il codice 146023 (refuso) e rinumera gli interventi di
+  Accenture da 10 a 17 (vedi "Fase 1 — interventi"); la numerazione da usare non è ancora decisa.
