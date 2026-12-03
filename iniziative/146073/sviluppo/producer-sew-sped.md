@@ -5,8 +5,8 @@
 **Autrice**: Mary (analyst) · **Destinatario**: sviluppatore del batch
 **Repository**: `gitlab.alm.poste.it/esiti/sda-ldv-preadv-consumer`, modulo `producer-sew-sped` (stesso repo di `consumer-sew_sped`, locale `gitposte/SDA/ESITI/sda-ldv-preadv-consumer`)
 **Branch**: `develop`, creato a `e60494e` (base `dev202508_preadvising` più la 146073). Commit della
-146073: `63ccb3d` (campi sul collo, 26-11), `36ce71c` (colonne del DBA, 03-12). **In corso**:
-l'update di `flag_trasmesso_sew` passa su `cli_dati_stampa_tf` invece di `_2` (primo commit `506a2b3`).
+146073: `63ccb3d` (campi sul collo, 26-11), `36ce71c` (colonne del DBA, 03-12). Il producer **recupera solo i due campi**: la logica di
+`updateRecordsSent` e della scelta della tabella resta quella di oggi (`506a2b3` annullato da `1331e57`, Diego 03-12).
 Mai sviluppo su `master` né su branch di altre iniziative.
 **Stato**: su `develop`, lettura spenta, **non in collaudo** (`documenti/146073_interventi_ACN_fase1.xlsx`).
 **Stack**: Java 8, `KafkaProducer<String, JsonNode>`, Jackson (`Include.NON_NULL`), JDBC Informix,
@@ -18,7 +18,7 @@ colonne create dal DBA; codice di `develop` al 03-12. **DDL**: [ddl-sew-146073.m
 **Modifiche della 0.4**: campi sul collo (Diego 26-11); lettura delle colonne del DBA
 `zonos_accountkey` → `collo.zonos_account_key` e `zonos_productid` → `collo.articolo[0].zonos_product_id`,
 dietro la property `compliance-usa.lettura-zonos.abilitata` (spenta); nessun Declaration ID;
-`flag_trasmesso_sew` su `cli_dati_stampa_tf` (in corso); branch `develop`; esempi, AC e TC riscritti.
+update di `flag_trasmesso_sew` invariato; branch `develop`; esempi, AC e TC riscritti.
 
 Etichette: **[FATTO]**, **[DECISO]**, **[ASSUNTO]** (ID e default, sezione 10).
 
@@ -60,7 +60,6 @@ Esclusi nella ricerca del 16-11: servizi `ce-*`, `consumer-sew-sped-pre-adv-on-o
 | `dao/QueriesManagerDao.impostaZonos` | solo con `compliance-usa.lettura-zonos.abilitata=true`: `zonos_accountkey` → `collo.zonos_account_key`, `zonos_productid` → `collo.articolo[0].zonos_product_id` (l'unico articolo della riga) |
 | `dao/QueriesManagerDao.valoreZonos` | colonna assente dal ResultSet, `NULL`, vuota o di soli spazi → `null` (campo fuori dal JSON); altrimenti si tolgono solo gli spazi di riempimento a destra del `char` |
 | properties | `compliance-usa.lettura-zonos.abilitata` (default `false`); le `select.query.*` vanno estese alle due colonne se elencano le colonne (con `SELECT *` non serve) |
-| `dao/QueriesManagerDao.updateRecordsSent` | **in corso** (`506a2b3`): il caso della tabella CLI aggiorna `flag_trasmesso_sew` su `cli_dati_stampa_tf` invece di `cli_dati_stampa_tf_2`, anche nel fallback; riconoscimento della tabella CLI uniforme (maiuscole e spazi ignorati). Allinea il producer al consumer, che ora inserisce su `cli_dati_stampa_tf` |
 | `mapCollo` / `mapArticolo` | invariati, salvo l'aggancio di `impostaZonos` |
 
 ## 5. Mapping colonna → campo JSON
@@ -110,7 +109,6 @@ Con la lettura spenta, o con le colonne vuote: JSON identico a oggi.
 | AC-04 | Solo Account Key valorizzata → solo il campo del collo; solo Product ID → solo quello dell'articolo |
 | AC-05 | SELECT senza le colonne → messaggio identico a oggi |
 | AC-06 | Le colonne con i nomi vecchi (`zonos_account_key`, `zonos_declaration_id`) vengono ignorate |
-| AC-07 | Dopo l'invio di righe di `cli_dati_stampa_tf`, `flag_trasmesso_sew` si aggiorna su `cli_dati_stampa_tf` e non su `_2` (in corso) |
 | AC-08 | Canali, watermark e header invariati |
 | AC-09 | Nessun log applicativo riporta i valori |
 

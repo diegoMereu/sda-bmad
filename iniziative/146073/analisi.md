@@ -261,10 +261,10 @@ Fonte: `documenti/146073_interventi_ACN_fase1.xlsx` e git dei repository. Tutto 
 | 03 / 12 | `ce-dichiarato-smistatore` | campi su `.completed.poste` e `.completed.sda` | **sì**, tag `26.11.19` |
 | 04 / 13 | `ce-dichiarato-bff` | campi nelle API | no |
 | 04 / 13 | event store, monitoring | nessuna modifica | — |
-| 05 / 14 | `ce-dichiarato-adapter` | PDB `7c85f38`, `09bb240`; PDW e `ZonosLogMasker` `6f026ee`; ILP aperto | no |
+| 05 / 14 | `ce-dichiarato-adapter` | PDB `7c85f38`, `09bb240`; PDW e `ZonosLogMasker` `6f026ee`; ILP aperto | PDB sì (tag `26.12.01`); PDW no |
 | 07 / 15 | `consumer-sew_sped` | `63ccb3d`, `6d5da95`, `e60494e` | no |
 | 08 / 16 | `consumer-sew_sped_poste` | `056f328` | no |
-| 09 / 17 | `producer-sew-sped` | `63ccb3d`, `36ce71c`; `flag_trasmesso_sew` su `cli_dati_stampa_tf` in corso (`506a2b3`) | no |
+| 09 / 17 | `producer-sew-sped` | `63ccb3d`, `36ce71c` | no |
 | fase 2, 06 (anticipato) | `ce-dichiarato-ldv-pdb`, `-ldv-pdb-sync` | `2a2de06`, `24cfa58` | no |
 
 `sda-ldv-preadv-consumer`: `develop` creato a `e60494e` (base `dev202508_preadvising` + 146073, modulo
@@ -311,7 +311,7 @@ rimosse). Orchestratore `9a96564`, smistatore `9289aeb`, bff `d2f5027` su `devel
 | 05 | `ce-dichiarato-adapter` | **sì**, sviluppato (PDB, PDW), ILP aperto | PDB: `contract_accountKey` → collo, `customsDeclaration_items[].productId` → articolo (`productId` in `hasValidProperties()`). PDW: `DECLARATION_ID`, `ACCOUNT_KEY` → collo, `PRODUCT_ID` diviso sul `\|` → un articolo per ID, valore dichiarato solo sul primo (da confermare). Valori mascherati nei log (`ZonosLogMasker`) |
 | 07 | `consumer-sew_sped` | **sì**, sviluppato | `zonos_accountkey` e `zonos_productid` su `sew_spedizioni_work` e `cli_dati_stampa_tf` (insert ora su `cli_dati_stampa_tf`, non `_2`), solo se valorizzati; Product ID = primo del collo (assunzione) |
 | 08 | `consumer-sew_sped_poste` | **sì**, sviluppato | `ZONOS_ACCOUNTKEY` e `ZONOS_PRODUCTID` nel MERGE di `SEW_SPEDIZIONI_POSTE_EXTENDER` (entrambi i DAO), non sullo scarto; main e inter invariati |
-| 09 | `producer-sew-sped` | **sì**, sviluppato | Legge `zonos_accountkey` → collo e `zonos_productid` → `articolo[0]`, dietro `compliance-usa.lettura-zonos.abilitata` (spenta); `flag_trasmesso_sew` su `cli_dati_stampa_tf` in corso |
+| 09 | `producer-sew-sped` | **sì**, sviluppato | Legge `zonos_accountkey` → collo e `zonos_productid` → `articolo[0]`, dietro `compliance-usa.lettura-zonos.abilitata` (spenta); nessun'altra modifica |
 | — | Colonne SEW (`ddl-sew-146073.md`) | Informix | Create dal DBA con i nomi del cliente; la DDL 0.3 è superata. Restano da conoscere i tipi |
 
 **Rischi emersi oltre l'HLD**

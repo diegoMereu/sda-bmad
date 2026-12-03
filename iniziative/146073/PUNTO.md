@@ -6,7 +6,7 @@
 ## In una riga
 Fase 1 sviluppata su `develop` in tutti i servizi Accenture (ILP dell'adapter escluso): in collaudo
 validatore (`26.11.17`), orchestratore (`26.11.25`) e smistatore (`26.11.19`); restano da portare in
-collaudo ldv, bff, adapter, `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, consumer Poste.
+collaudo ldv, bff, adapter PDW (il PDB è in collaudo con il tag `26.12.01`), `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, consumer Poste.
 
 ## Fatto dall'ultimo punto
 - 2026-11-26 — Account Key e Declaration ID passano sul **collo** (una per LDV), su `develop` in tutti i servizi (Diego).
@@ -18,8 +18,7 @@ collaudo ldv, bff, adapter, `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, 
 - 2026-12-03 — Nuovo HLD fase 1 (interventi 01-17 per Accenture 10-17; nel nome 146023 è un refuso). SF 0.5 e DP 0.4 aggiornati; funzionali di consumer, producer, adapter e DDL riallineati, analisi 0.8.
 
 ## Prossimi passi
-- Rilascio in collaudo di ldv, bff, adapter, `ldv-pdb`, `ldv-pdb-sync`, `sda-ldv-preadv-consumer` (dopo build in Eclipse), `poste-ldv-preadv-consumer` — Diego — da pianificare
-- Chiudere il fix di `flag_trasmesso_sew` su `cli_dati_stampa_tf` nel producer — Diego / Amelia — prima del rilascio
+- Rilascio in collaudo di ldv, bff, adapter (PDW), `ldv-pdb`, `ldv-pdb-sync`, `sda-ldv-preadv-consumer` (dopo build in Eclipse), `poste-ldv-preadv-consumer` — Diego — da pianificare
 - Riconciliare i due commit locali dell'adapter (`d6b92c9`, `db6230c`) con `origin/develop` (conflitto possibile su `PdwMapper`) — Diego — prima del push
 - Decidere la regola del Product ID nelle SEW (primo valore o tutti separati da `|`) — Diego — prossimo passo
 - Test integrati in svil con messaggi a mano su `preadvising.pre-enrichment` — test manager — dopo i rilasci
