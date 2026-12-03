@@ -33,7 +33,6 @@ L'iniziativa adegua la catena di preadvising del Corriere Espresso alla normativ
 | Preadvising | Base dati SEW SDA | Informix SDA / tabelle `sew_spedizioni_work`, `cli_dati_stampa_tf` | Nuove colonne `zonos_accountkey` e `zonos_productid`, già create dal DBA; nessuna colonna per il Declaration ID | S | Esistente |
 | Preadvising | Consultazione del preavviso | CE (AP-00988) / `ce-dichiarato-bff` (PK-03089) | Restituisce i tre campi nelle API di dettaglio e ricerca e li conserva nella risottomissione del preavviso | S | Esistente |
 | Preadvising | Acquisizione PDB, PDW, ILP | CE (AP-00988) / `ce-dichiarato-adapter` (PK-03089) | Canale PDB, già sviluppato: da `PACCHI.BEP.ALL.ANAG_LDV` mappa `contract_accountKey` (PARAM_CLASS `ACCOUNT_KEY`) in `zonos_account_key` e `customsDeclaration_items[].productId` (`CUSTOMS_PRODUCT_ID`) in `zonos_product_id`. Canale PDW in adeguamento al tracciato InvioPreWeb (`DECLARATION_ID`, `ACCOUNT_KEY`, `PRODUCT_ID`). Pubblica su `preadvising.pre-enrichment`. Resta aperto solo il canale ILP | S | Esistente |
-| Preadvising | Invio del preavviso web | PDW (AP DA DEFINIRE) / InvioPreWeb (PK DA DEFINIRE) | Aggiunge al tracciato InvioPreWeb su `PACCHI.PDW.TT.PREWEB` i campi `DECLARATION_ID`, `ACCOUNT_KEY` e `PRODUCT_ID` (Product ID degli articoli in una sola stringa, separati dal carattere barra verticale), secondo il nuovo ICD del cliente. Adeguamento a carico del sistema PDW | S | Esistente |
 | Preadvising | Storicizzazione SEW Poste | CE (AP-00988) / `poste-ldv-preadv-consumer`, modulo `consumer-sew_sped_poste` (PK-03089) | Viene adeguato per scrivere Account Key e Product ID nelle colonne `zonos_accountkey` e `zonos_productid` di `sew_spedizioni_poste_extender`, solo quando valorizzati; regola di valorizzazione del Product ID da confermare | S | Esistente |
 | Preadvising | Base dati SEW Poste | Informix Poste / tabella `sew_spedizioni_poste_extender` | Nuove colonne `zonos_accountkey` e `zonos_productid`, già create dal DBA; nessuna colonna per il Declaration ID | S | Esistente |
 
@@ -97,7 +96,6 @@ Tutti i componenti sono esistenti. I microservizi `ce-` seguono lo stack standar
 | `ce-dichiarato-ldv-pdb` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
 | `ce-dichiarato-ldv-pdb-sync` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
 | `ce-dichiarato-adapter` | Microservizio Java 17 / Spring Boot 3 | N/A | Application | Esistente |
-| PDW, InvioPreWeb | Sistema esterno | N/A | Application | Esistente |
 | `PACCHI.BEP.ALL.ANAG_LDV`, `PACCHI.PDW.TT.PREWEB` | Topic Kafka | N/A | Integration | Esistente |
 | `PACCHI.MEDIATION.BEP.*REQUEST`, `PACCHI.BEP.MEDIATION.*RESPONSE` | Topic Kafka | N/A | Integration | Esistente |
 | `sda-ldv-preadv-consumer` – `consumer-sew_sped` | Applicazione Java 8, client Kafka 2.2, JDBC Informix | N/A | Application | Esistente |

@@ -137,9 +137,9 @@ N.B. L'Account Key arriva alla catena solo se i portali la scrivono nella tabell
 |---|---|---|---|---|
 | PDB/EUD (da BEP) | `PACCHI.BEP.ALL.ANAG_LDV` | `contract_accountKey` (parametro di classe `ACCOUNT_KEY`) | `zonos_account_key` | Sviluppato |
 | PDB/EUD (da BEP) | `PACCHI.BEP.ALL.ANAG_LDV` | `customsDeclaration_items[].productId` (`CUSTOMS_PRODUCT_ID`) | `zonos_product_id` | Sviluppato |
-| PDW | InvioPreWeb | `DECLARATION_ID` (13 caratteri, dato della spedizione) | `zonos_declaration_id` | In adeguamento |
-| PDW | InvioPreWeb | `ACCOUNT_KEY` (52 caratteri, dato della spedizione) | `zonos_account_key` | In adeguamento |
-| PDW | InvioPreWeb | `PRODUCT_ID` (fino a 255 caratteri, dato della merce; più articoli in un unico valore delimitato) | `zonos_product_id` | In adeguamento |
+| PDW | InvioPreWeb | `DECLARATION_ID` (13 caratteri, dato della spedizione) | `zonos_declaration_id` | Sviluppato |
+| PDW | InvioPreWeb | `ACCOUNT_KEY` (52 caratteri, dato della spedizione) | `zonos_account_key` | Sviluppato |
+| PDW | InvioPreWeb | `PRODUCT_ID` (fino a 255 caratteri, dato della merce; più articoli in un unico valore delimitato) | `zonos_product_id` | Sviluppato |
 | ILP | messaggio ILP | DA DEFINIRE | `zonos_account_key`, `zonos_product_id` | Aperto (Open Point 1) |
 
 Tabella 2: Acquisizione dei nuovi campi da PDB, PDW e ILP
@@ -334,7 +334,6 @@ Ulteriori dettagli: il consumer `consumer-sew_sped` del repository `sda-ldv-prea
 | SDA | `consumer-sew_sped` | Scrittura dei nuovi campi in `sew_spedizioni_work` e `cli_dati_stampa_tf` | Esistente |
 | SDA | `producer-sew-sped` | Invio dei nuovi campi da portali e web service | Esistente |
 | Poste | `consumer-sew_sped_poste` | Scrittura dei nuovi campi in `sew_spedizioni_poste_extender` | Esistente |
-| PDW | InvioPreWeb | Nuovi campi `DECLARATION_ID`, `ACCOUNT_KEY`, `PRODUCT_ID` nel tracciato (adeguamento a cura di PDW) | Esistente |
 | Tabelle SEW | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` | Nuove colonne `zonos_accountkey` e `zonos_productid` (già create dal DBA) | Esistente |
 
 Tabella 11: Sistemi impattati
