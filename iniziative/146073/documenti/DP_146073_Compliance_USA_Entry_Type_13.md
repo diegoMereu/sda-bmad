@@ -49,7 +49,7 @@ I campi nascono nei sistemi di acquisizione: il builder per i file dei clienti, 
 |---|---|
 | Flusso dati 1 | `ce-dichiarato-builder` pubblica il tracciato unico con i tre campi sul topic `preadvising.pre-enrichment` (adeguamento a carico del team applicativo). |
 | Flusso dati 2 | `producer-sew-sped` legge da `sew_spedizioni_work` i preavvisi di portali e web service, comprese le colonne `zonos_accountkey` e `zonos_productid` (solo con la property `compliance-usa.lettura-zonos.abilitata` attiva), e toglie gli spazi di riempimento a destra; l'Account Key va sul collo, la regola con cui il Product ID della riga si riporta sugli articoli è da confermare. |
-| Flusso dati 3 | `producer-sew-sped` pubblica il tracciato unico con i campi valorizzati sul topic d'ingresso della catena (atteso `preadvising.pre-enrichment`, DA DEFINIRE sulle properties d'ambiente). |
+| Flusso dati 3 | `producer-sew-sped` pubblica il tracciato unico con i campi valorizzati sul topic `preadvising.pre-enrichment`. |
 | Flusso dati 4 | `ce-dichiarato-validatore` consuma il tracciato da `preadvising.pre-enrichment` e lo valida con le regole esistenti, senza verifiche sui nuovi campi. |
 | Flusso dati 5 | `ce-dichiarato-validatore` salva il preavviso, con i tre campi, nella collection MongoDB `dichiarato_events`. |
 | Flusso dati 6 | `ce-dichiarato-validatore` pubblica il tracciato validato, con i tre campi, sul topic `preadvising.enrichment`. |
@@ -122,7 +122,7 @@ Tabella 3: Preadvising Compliance USA – dettaglio applicativi
 |---|---|---|---|---|---|---|---|---|---|
 | Flusso 1 | Kafka | `ce-dichiarato-builder` | Topic `preadvising.pre-enrichment` | Asincrona | |  | |  | Esistente |
 | Flusso 2 | JDBC | `producer-sew-sped` | Informix, tabella `sew_spedizioni_work` (colonne `zonos_accountkey`, `zonos_productid`) | Sincrona | |  | |  | Esistente |
-| Flusso 3 | Kafka | `producer-sew-sped` | Topic d'ingresso della catena (atteso `preadvising.pre-enrichment`, DA DEFINIRE) | Asincrona | |  | |  | Esistente |
+| Flusso 3 | Kafka | `producer-sew-sped` | Topic `preadvising.pre-enrichment` | Asincrona | |  | |  | Esistente |
 | Flusso 4 | Kafka | Topic `preadvising.pre-enrichment` | `ce-dichiarato-validatore` | Asincrona | |  | |  | Esistente |
 | Flusso 5 | MongoDB | `ce-dichiarato-validatore` | Collection `dichiarato_events` | Sincrona | |  | |  | Esistente |
 | Flusso 6 | Kafka | `ce-dichiarato-validatore` | Topic `preadvising.enrichment` | Asincrona | |  | |  | Esistente |
