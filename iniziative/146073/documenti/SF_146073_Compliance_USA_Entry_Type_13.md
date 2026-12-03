@@ -330,7 +330,6 @@ Ulteriori dettagli: il consumer `consumer-sew_sped` del repository `sda-ldv-prea
 | Catena preadvising | `ce-event-handler-monitoring` | Nessuna modifica al software, verifica di non regressione | Esistente |
 | Catena preadvising | `ce-dichiarato-ldv-pdb` | Propagazione dei nuovi campi e invio a BEP (`accountKey`, `productId`) sul canale file Kafka; errori BEP 100/101 ricondotti ai nuovi campi | Esistente |
 | Catena preadvising | `ce-dichiarato-ldv-pdb-sync` | Propagazione dei nuovi campi e invio a BEP (`accountKey`, `productId`) sul servizio REST di creazione LDV | Esistente |
-| BEP | Creazione LDV (canale file e web service) | Verifica dei nuovi campi ed errori 100/101 (adeguamento a cura di BEP, ICD versioni 2.6 e 2.2) | Esistente |
 | Catena preadvising | `ce-dichiarato-adapter` | Acquisizione dei campi da PDB (sviluppata), PDW (in adeguamento al nuovo tracciato InvioPreWeb) e ILP (Open Point 1) | Esistente |
 | SDA | `consumer-sew_sped` | Scrittura dei nuovi campi in `sew_spedizioni_work` e `cli_dati_stampa_tf` | Esistente |
 | SDA | `producer-sew-sped` | Invio dei nuovi campi da portali e web service | Esistente |
