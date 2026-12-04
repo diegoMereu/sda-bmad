@@ -13,3 +13,7 @@ _bmad/config.user.toml
 
 # lock file di Office
 ~$*
+
+# governance: deck generati e dipendenze node
+governance/output/
+governance/node_modules/

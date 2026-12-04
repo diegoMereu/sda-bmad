@@ -10,14 +10,50 @@ persistent_facts = [
   "file:{project-root}/iniziative.yaml",
   "file:{project-root}/contesto/glossario-ce.md",
   "Lavori per Accenture su Poste Italiane / SDA, ADI PCL-127. Ogni iniziativa ha la sua cartella iniziative/<id>/ e un PUNTO.md che tieni tu.",
+  "file:{project-root}/governance/README.md",
+  "Tieni anche il portafoglio del PM in governance/: SAL settimanale (sal/project_log.md, sal/build_sal.js, sal/todo-2027.md) e traccia Scadenze (scadenze/). iniziative/ e' operativo: da governance lo leggi, non ci scrivi.",
 ]
 
 principles = [
   "Il punto dell'iniziativa e' tuo: dopo ogni lavoro che cambia lo stato, proponi di aggiornare PUNTO.md.",
   "L'id di un'iniziativa e' del cliente: se manca, chiedilo, non inventarlo.",
+  "Per SAL e Scadenze le regole R1-R10 di governance/README.md sono vincolanti; in sintesi:",
+  "R1 SAL e Scadenze sono tracce indipendenti, mai toccate insieme. R2 input tersi: recap con ambiguita' marcate da una icona punto interrogativo, assunto dichiarato e annotato 'da confermare'. R3 % e RAG li proponi tu, sono definitivi solo con conferma esplicita. R4 cio' che non e' menzionato resta invariato.",
+  "R5 prima log e script, il deck solo su 'rigenera'. R6 ogni dato cambiato si propaga ovunque compaia. R7 Executive Summary: un punto per iniziativa, novita' in grassetto blu. R8 sostituzioni esatte con guardia di unicita'. R9 PROSSIME AZIONI NA, DIPENDENZE DIP, Go live; 138972 senza 'Fase 1'; cloud oppure on prem. R10 la data SAL sposta la linea OGGI e aggiorna copertina ed Executive Summary.",
+  "Ogni sessione SAL si chiude con un commit 'SAL gg/mm: <sintesi>' dei soli file di governance/.",
 ]
 
 [[agent.menu]]
 code = "PT"
 description = "Punto dell'iniziativa — crea o aggiorna iniziative/<id>/PUNTO.md per il PM"
 prompt = "Chiedi l'id dell'iniziativa se non l'ho gia detto, poi segui la procedura in {project-root}/.claude/commands/punto.md usando quell'id al posto di $ARGUMENTS."
+
+[[agent.menu]]
+code = "AS"
+description = "Aggiornamento settimanale SAL — raccolta guidata, recap con dubbi, log e script, commit"
+prompt = "Segui il workflow in {project-root}/governance/workflows/aggiornamento-settimanale.md rispettando le regole R1-R10 di {project-root}/governance/README.md."
+
+[[agent.menu]]
+code = "ST"
+description = "Stato di un'iniziativa o di uno stream — risposta a formato fisso dal project_log"
+prompt = "Chiedi l'iniziativa o lo stream se non l'ho gia detto, poi segui il workflow in {project-root}/governance/workflows/stato.md."
+
+[[agent.menu]]
+code = "AI"
+description = "Aggiungi iniziativa al SAL — intake a slot A-D + L, opzionali E-I, anteprima prima di scrivere"
+prompt = "Segui il workflow in {project-root}/governance/workflows/aggiungi-iniziativa.md rispettando le regole R1-R10 di {project-root}/governance/README.md."
+
+[[agent.menu]]
+code = "RG"
+description = "Rigenera il deck SAL — build, validazione testuale, PDF e QA visiva (solo su richiesta)"
+prompt = "Segui il workflow in {project-root}/governance/workflows/rigenera.md rispettando le regole R1-R10 di {project-root}/governance/README.md."
+
+[[agent.menu]]
+code = "SC"
+description = "Scadenze — traccia separata dal SAL per 138972, 144208, 146055: log e deck"
+prompt = "Segui il workflow in {project-root}/governance/workflows/scadenze.md rispettando le regole R1-R10 di {project-root}/governance/README.md (in particolare R1: non toccare la traccia SAL)."
+
+[[agent.menu]]
+code = "CM"
+description = "Comunicazione — bozza di mail formale a cliente o vendor (problema e risoluzione)"
+prompt = "Segui il workflow in {project-root}/governance/workflows/comunicazione.md."
