@@ -2,7 +2,7 @@ const pptxgen = require("pptxgenjs");
 const fs = require("fs"), path = require("path");
 
 // Data del SAL (YYYYMMDD): si aggiorna con copertina, Exec Summary e linea OGGI (R10).
-const SAL_DATA = "20261125";
+const SAL_DATA = "20261209";
 // Output: 1) argomento, 2) variabile SAL_OUT, 3) default governance/output/SAL_PCL127_<SAL_DATA>.pptx
 const OUT = path.resolve(process.argv[2] || process.env.SAL_OUT ||
   path.join(__dirname, "..", "output", "SAL_PCL127_" + SAL_DATA + ".pptx"));
@@ -278,7 +278,7 @@ function macroTimeline(page){
   header(s,"Macro Timeline","Roadmap di programma giugno 2026 \u2192 gennaio 2027 \u2014 vista macro (indicativa)");
   const labW=3.2, tX=M+labW+0.15, tW=PW-M-tX, months=["Giu","Lug","Ago","Set","Ott","Nov","Dic","Gen"], nM=8, uw=tW/nM, X=m=>tX+m*uw;
   const rows=[
-    {lab:"138972 · Gestione unificata preadvising",phases:[[0,0.5,NAVY],[0.5,2.2,BLUE],[2.2,4+21/31,AMBER],[4+21/31,5+25/30,"FBD98E",true]],prod:[1.07,1.26,3.30,3.73,4+24/31],golive:{m:5+25/30,d:"progr."},note:{m:5+25/30,t:"dal 21/10 doc. InvioEasy · verifiche"}},
+    {lab:"138972 · Gestione unificata preadvising",phases:[[0,0.5,NAVY],[0.5,2.2,BLUE],[2.2,4+21/31,AMBER],[4+21/31,6+9/31,"FBD98E",true]],prod:[1.07,1.26,3.30,3.73,4+24/31],golive:{m:6+9/31,d:"progr."},note:{m:6+9/31,t:"dal 21/10 doc. InvioEasy · verifiche"}},
     {lab:"144208 · Preadvising Fase 2 (file PDB)",phases:[[0.3,1.0,NAVY],[1.0,1.5,BLUE],[1.5,4.58,AMBER],[4.8,4.97,PURPLE]],prod:[4+24/31],golive:{m:4.97,d:"X10"}},
     {lab:"138975 · Comunicazione esiti + portali",phases:[[1.5,2.4,NAVY],[2.4,5.8,BLUE],[5.8,7.3,AMBER]],prod:[4+25/31],golive:{m:7.4,d:"gen 27"}},
     {lab:"144216 · Customer Journey preavviso",phases:[[1.5,2.4,NAVY],[2.4,5.8,BLUE],[5.8,7.3,AMBER]],prod:[],golive:{m:7.4,d:"gen 27"}}
@@ -303,7 +303,7 @@ function macroTimeline(page){
   });
   const ry0=gTop+0.28;
   // linea OGGI (02/07/2026)
-  const today={m:5+25/30,d:"25/11"}, tx=X(today.m);
+  const today={m:6+9/31,d:"09/12"}, tx=X(today.m);
   s.addShape(pres.shapes.LINE,{x:tx,y:gTop-0.02,w:0,h:gridH+0.04,line:{color:MGRAY,width:1.75}});
   s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:tx-0.5,y:gTop-0.58,w:1.0,h:0.26,rectRadius:0.05,fill:{color:MGRAY},line:{type:"none"}});
   s.addText("OGGI "+today.d,{x:tx-0.5,y:gTop-0.58,w:1.0,h:0.26,margin:0,fontFace:F,fontSize:8.5,bold:true,color:WHITE,align:"center",valign:"middle"});
@@ -334,8 +334,8 @@ function macroTimeline(page){
   s.addShape(pres.shapes.RECTANGLE,{x:PW-0.9,y:3.53,w:0.35,h:0.10,fill:{color:DGRAY},line:{type:"none"}});
   s.addText("RTI",{x:M,y:3.85,w:8,h:0.4,margin:0,fontFace:F,fontSize:15,bold:true,color:NAVY,charSpacing:1,valign:"middle"});
   s.addText("Digital Evolution · Preadvising · Filone PCL-127",{x:M,y:4.25,w:9,h:0.35,margin:0,fontFace:F,fontSize:12,color:MGRAY,valign:"middle"});
-  s.addText([{text:"25 Novembre 2026\n",options:{bold:true,fontSize:16,color:DGRAY}},
-             {text:"Aggiornamento al 25/11/2026 \u00b7 settimana 19/11 \u2192 25/11",options:{fontSize:11,color:MGRAY}}],
+  s.addText([{text:"9 Dicembre 2026\n",options:{bold:true,fontSize:16,color:DGRAY}},
+             {text:"Aggiornamento al 09/12/2026 \u00b7 settimana 03/12 \u2192 09/12",options:{fontSize:11,color:MGRAY}}],
     {x:PW-M-5.2,y:5.7,w:5.2,h:0.8,margin:0,fontFace:F,align:"right",valign:"middle",lineSpacingMultiple:1.1});
   s.addShape(pres.shapes.RECTANGLE,{x:0,y:6.95,w:PW,h:0.55,fill:{color:YELLOW},line:{type:"none"}});
   s.addText([{text:"Poste",options:{bold:true,color:NAVY}},{text:"italiane",options:{color:NAVY}}],
@@ -348,7 +348,7 @@ macroTimeline(2);
 // ===== 3 EXECUTIVE SUMMARY
 (function(){
   const s=pres.addSlide(); s.background={color:WHITE};
-  header(s,"Executive Summary","Stato iniziative ADI PCL-127 \u2014 aggiornamento al 25/11/2026");
+  header(s,"Executive Summary","Stato iniziative ADI PCL-127 \u2014 aggiornamento al 09/12/2026");
   const leg=[["On track",GREEN],["A rischio",AMBER],["Critico",RED],["Non avviato",GRAY]];
   let lx=PW-M-4.9;
   leg.forEach(([lab,col])=>{ dot(s,lx,0.42,col,0.13);
@@ -381,7 +381,7 @@ macroTimeline(2);
     s.addShape(pres.shapes.LINE,{x:M,y:y+rH,w:CW,h:0,line:{color:LGRAY,width:0.75}});
     y+=rH;
   });
-  s.addText("Avanzamenti % e RAG rappresentativi, da consolidare con PCLS. 138975 e 144216 rischedulate: go live a gennaio 2027 (uscita da release X10) per blocco Collection BE ttREPO. Dati al 25/11. In grassetto blu gli avanzamenti della settimana. Iniziative chiuse (144213, 146055) in ultima pagina.",
+  s.addText("Avanzamenti % e RAG rappresentativi, da consolidare con PCLS. 138975 e 144216 rischedulate: go live a gennaio 2027 (uscita da release X10) per blocco Collection BE ttREPO. Dati al 09/12. In grassetto blu gli avanzamenti della settimana. Iniziative chiuse (144213, 146055) in ultima pagina.",
     {x:M,y:y+0.12,w:CW,h:0.3,margin:0,fontFace:F,fontSize:9,italic:true,color:MGRAY,valign:"middle"});
   footer(s,3);
 })();
