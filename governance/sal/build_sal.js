@@ -530,7 +530,7 @@ focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fo
 function todoSlide(sub, sez, page){
   const s=pres.addSlide(); s.background={color:WHITE};
   header(s,"TODO 2027",sub);
-  const cols=[["",0.35],["#",0.45],["Iniziativa",1.1],["Componente / attività",1.75],["Contenuto",3.75],["Da completare / Note",2.15],["Vincoli",1.45],["Stato",CW-11.0]];
+  const cols=[["",0.35],["#",0.45],["Iniziativa",1.05],["Componente / attività",1.7],["Descrizione",4.05],["Inizio",0.85],["Fine",0.85],["Stato",1.3],["Vincoli",CW-10.6]];
   const xs=[]; cols.reduce((x,c)=>{xs.push(x); return x+c[1];},M);
   let y=1.45; const tH=0.26, hH=0.28;
   sez.forEach(sc=>{
@@ -539,17 +539,20 @@ function todoSlide(sub, sez, page){
     s.addShape(pres.shapes.RECTANGLE,{x:M,y:y,w:CW,h:hH,fill:{color:NAVY},line:{type:"none"}});
     cols.forEach(([t,w],i)=>{ if(t) s.addText(t,{x:xs[i]+0.06,y:y,w:w-0.1,h:hH,margin:0,fontFace:F,fontSize:9,bold:true,color:WHITE,valign:"middle"}); });
     y+=hH;
-    sc.rows.forEach((r,i)=>{ const rh=sc.rh[i], vin=r.vin||"da definire";
+    sc.rows.forEach((r,i)=>{ const rh=sc.rh[i], vin=r.vin||"da definire", ini0=r.da||"da definire", fin0=r.a||"da definire",
+        desc=(r.note&&r.note!=="—")?r.cont+" · "+r.note:r.cont, muted=t=>t==="da definire";
       if(i%2===1) s.addShape(pres.shapes.RECTANGLE,{x:M,y:y,w:CW,h:rh,fill:{color:TINT},line:{type:"none"}});
       dot(s,xs[0]+0.1,y+rh/2-0.07,sc.col,0.14);
-      [[r.n,{bold:true,color:NAVY}],[r.ini,{bold:true,color:NAVY}],[r.comp,{color:INK}],[r.cont,{color:INK}],[r.note,{color:r.note==="—"?MGRAY:DGRAY}],[vin,{color:vin==="da definire"?MGRAY:INK,italic:vin==="da definire"}],[r.st,{bold:true,color:sc.col===GRAY?MGRAY:sc.col}]].forEach(([t,o],j)=>{
+      [[r.n,{bold:true,color:NAVY}],[r.ini,{bold:true,color:NAVY}],[r.comp,{color:INK}],[desc,{color:INK}],
+       [ini0,{color:muted(ini0)?MGRAY:INK,italic:muted(ini0)}],[fin0,{color:muted(fin0)?MGRAY:INK,italic:muted(fin0)}],
+       [r.st,{bold:true,color:sc.col===GRAY?MGRAY:sc.col}],[vin,{color:muted(vin)?MGRAY:INK,italic:muted(vin)}]].forEach(([t,o],j)=>{
         s.addText(t,Object.assign({x:xs[j+1]+0.06,y:y,w:cols[j+1][1]-0.1,h:rh,margin:0,fontFace:F,fontSize:8,valign:"middle",lineSpacingMultiple:0.95},o)); });
       s.addShape(pres.shapes.LINE,{x:M,y:y+rh,w:CW,h:0,line:{color:LGRAY,width:0.75}});
       y+=rh;
     });
     y+=0.12;
   });
-  s.addText("Testi sintetizzati: il dettaglio (contenuto, impatti, origine, vincoli) è in governance/sal/todo-2027.md.",
+  s.addText("Testi sintetizzati: il dettaglio (descrizione, impatti, origine, date, vincoli) è in governance/sal/todo-2027.md.",
     {x:M,y:y+0.02,w:CW,h:0.28,margin:0,fontFace:F,fontSize:8.5,italic:true,color:MGRAY,valign:"middle"});
   footer(s,page);
 }

@@ -50,7 +50,7 @@ Per ogni stream toccato:
 - **Go live** confermato o spostato?
 ### H. TODO 2027
 - Voci **nuove**, **chiuse** (es. rilasciate in produzione, autorizzate) o **cambiate di stato/sezione** (S switch clienti in produzione · A da rilasciare · B in produzione da completare · C da autorizzare · D nuove richieste)?
-- **Vincoli**: per le voci toccate chiedere i vincoli (finestre, approvazioni, dipendenze); finché mancano resta "da definire".
+- **Date e vincoli**: per le voci toccate chiedere **Inizio** e **Fine** pianificate e i **Vincoli** (finestre, approvazioni, dipendenze); finché mancano restano "da definire".
 - Regola: la voce si aggiorna **prima in `sal/todo-2027.md`** (data in "Aggiornato"), **poi nelle slide 12-13** di `build_sal.js` (`todoSlide`), sintetizzando il testo (R6). Una voce che passa di sezione cambia dot e colore di stato. Nessun dato di produzione: solo nomi di campo.
 
 ## 3. Recap prima di scrivere
