@@ -261,7 +261,7 @@ Fonte: `documenti/146073_interventi_ACN_fase1.xlsx` e git dei repository. Tutto 
 | 03 / 12 | `ce-dichiarato-smistatore` | campi su `.completed.poste` e `.completed.sda` | **sì**, tag `26.11.19` |
 | 04 / 13 | `ce-dichiarato-bff` | campi nelle API | no |
 | 04 / 13 | event store, monitoring | nessuna modifica | — |
-| 05 / 14 | `ce-dichiarato-adapter` | PDB `7c85f38`, `09bb240`; PDW e `ZonosLogMasker` `6f026ee`; ILP aperto | PDB sì (tag `26.12.01`); PDW no |
+| 05 / 14 | `ce-dichiarato-adapter` | PDB `7c85f38`, `09bb240`; PDW e `ZonosLogMasker` `6f026ee`; ILP aperto | sì (PDB tag `26.12.01`, PDW tag `26.12.02`) |
 | 07 / 15 | `consumer-sew_sped` | `63ccb3d`, `6d5da95`, `e60494e` | no |
 | 08 / 16 | `consumer-sew_sped_poste` | `056f328` | no |
 | 09 / 17 | `producer-sew-sped` | `63ccb3d`, `36ce71c`, `0f5c08f` (`cli_dati_stampa_tf` invece di `_2`) | no |

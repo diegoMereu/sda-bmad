@@ -7,7 +7,7 @@
 **Branch**: `develop` [DECISO, Diego 2026-11-24]. Commit della 146073 su `origin/develop`: `7c85f38`
 (canale PDB, 26-11), `09bb240` (Sonar sui test), `6f026ee` (canale PDW e `ZonosLogMasker`, 03-12).
 Mai sviluppo su `master` né su branch di altre iniziative.
-**Stato**: PDB e PDW sviluppati, **ILP aperto**; PDB **in collaudo** (tag `26.12.01`, contiene `7c85f38` e `09bb240`); PDW (`6f026ee`) **non in collaudo**.
+**Stato**: PDB e PDW sviluppati, **ILP aperto**; **in collaudo**: PDB con il tag `26.12.01` (`7c85f38`, `09bb240`), PDW con il tag `26.12.02` (`6f026ee`).
 **Stack**: Spring Boot, Java 17, Spring Kafka, Jackson, Lombok
 **Generato da**: [prompt-ce-dichiarato-adapter.md](prompt-ce-dichiarato-adapter.md)
 **Fonti**: [analisi.md](../analisi.md), "Contratto della fase 1" (**vincolante**); SF 0.5 e DP 0.4
