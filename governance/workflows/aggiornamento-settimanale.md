@@ -49,8 +49,9 @@ Per ogni stream toccato:
 - **highlight della settimana**: un punto per iniziativa (R7), novità in grassetto blu;
 - **Go live** confermato o spostato?
 ### H. TODO 2027
-- Voci **nuove**, **chiuse** (es. rilasciate in produzione, autorizzate) o **cambiate di stato/sezione** (A da rilasciare · B in produzione da completare · C da autorizzare · D nuove richieste)?
-- Regola: la voce si aggiorna **prima in `sal/todo-2027.md`** (data in "Aggiornato"), **poi nella slide 12** di `build_sal.js`, sintetizzando il testo (R6). Una voce che passa di sezione cambia dot e colore di stato. Nessun dato di produzione: solo nomi di campo.
+- Voci **nuove**, **chiuse** (es. rilasciate in produzione, autorizzate) o **cambiate di stato/sezione** (S switch clienti in produzione · A da rilasciare · B in produzione da completare · C da autorizzare · D nuove richieste)?
+- **Vincoli**: per le voci toccate chiedere i vincoli (finestre, approvazioni, dipendenze); finché mancano resta "da definire".
+- Regola: la voce si aggiorna **prima in `sal/todo-2027.md`** (data in "Aggiornato"), **poi nelle slide 12-13** di `build_sal.js` (`todoSlide`), sintetizzando il testo (R6). Una voce che passa di sezione cambia dot e colore di stato. Nessun dato di produzione: solo nomi di campo.
 
 ## 3. Recap prima di scrivere
 Un unico recap consolidato per iniziativa, con:

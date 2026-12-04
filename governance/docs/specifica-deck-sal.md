@@ -2,7 +2,7 @@
 
 > Spostata qui dal `project_log.md` (sezione "Specifica tecnica del deck SAL") il 04/12/2026. Permette di ricostruire `governance/sal/build_sal.js` se andasse perso; l'implementazione fedele resta lo script.
 >
-> La sezione "Struttura deck" è aggiornata al 04/12 (13 slide con la TODO 2027). Le altre sezioni sono quelle originali del log.
+> La sezione "Struttura deck" è aggiornata al 04/12 (14 slide con la TODO 2027 su due pagine). Le altre sezioni sono quelle originali del log.
 >
 > ⚠️ **Disallineamenti noti con lo script** (rilevati il 04/12, non corretti: si sistemano con Diego):
 > - **Macro Timeline**: lo script ha l'asse **Giu → Gen** (8 tacche, 4 righe: 138972, 144208, 138975, 144216) e in legenda la fase **Switch clienti** (`PURPLE 7B3FAE`, assente dalla palette qui sotto).
@@ -28,7 +28,7 @@ RAG: verde=on track, ambra=a rischio, rosso=critico, grigio=non avviato.
 - Footer giallo: "Posteitaliane" + "ADI PCL-127 · SAL Settimanale · Confidenziale · v1.0" + numero pagina (box grigio).
 - Header ogni slide: titolo 26pt blu ("Focus <ID>") + sottotitolo maiuscolo grigio + banda gialla (y≈1.28).
 
-## Struttura deck (ordine e numerazione attuali = 13 slide, dal 04/12)
+## Struttura deck (ordine e numerazione attuali = 14 slide, dal 04/12)
 1. **Cover** (RTI, data SAL + settimana)
 2. **Macro Timeline** (roadmap giu 2026 → gen 2027, Giu=0 … Gen=7)
 3. **Executive Summary**
@@ -36,18 +36,19 @@ RAG: verde=on track, ambra=a rischio, rosso=critico, grigio=non avviato.
 6-7. **144208** cruscotto + dettaglio
 8-9. **138975** cruscotto + dettaglio
 10-11. **144216** cruscotto + dettaglio
-12. **TODO 2027** (fonte `governance/sal/todo-2027.md`)
-13. **Iniziative chiuse** (144213, 146055)
+12-13. **TODO 2027** (fonte `governance/sal/todo-2027.md`, due pagine)
+14. **Iniziative chiuse** (144213, 146055)
 > L'ordine iniziative segue l'importanza: 138972, 144208, 138975, 144216. Le iniziative chiuse escono dal corpo e vanno nella slide finale. Inserendo/rimuovendo slide, **rinumerare** le pagine passate come argomento (`cruscotto()`, `focusDetail()`, `footer(s,n)` delle slide fisse).
 
-## Slide 12 — TODO 2027
+## Slide 12-13 — TODO 2027
 - Fonte di verità: `governance/sal/todo-2027.md`. Le voci si cambiano **prima nel .md, poi nella slide** (R6); nella slide i testi sono **sintetizzati**, il dettaglio resta nel .md.
-- Quattro blocchi tabellari, uno per sezione: titolo di sezione (10pt blu maiuscolo) · testata navy (h 0.28) · righe a font 8 con fondo alternato TINT.
-- Colonne: dot · **#** (0.45) · **Iniziativa** (1.25) · **Componente / versione** (1.75) · **Contenuto** (4.6) · **Da completare / Note** (2.6) · **Stato** (resto).
-- Dot e colore dello stato per sezione: **A** da rilasciare in produzione = AMBER · **B** in produzione, da completare = AMBER · **C** da autorizzare = BLUE · **D** nuove richieste, da pianificare = GRAY.
-- Altezza riga per voce in `rh` (0.32 una riga, 0.5 tre righe). Al 04/12 il fondo della slide arriva a y≈6.73: se le voci crescono e si sfora il footer (y=7.02), dividere in due slide **A+B** e **C+D** e rinumerare.
+- Funzione `todoSlide(sub, sez, page)`, due pagine: **12** = S switch clienti (avvio attività 2027) + A + B; **13** = C + D.
+- Blocchi tabellari, uno per sezione: titolo di sezione (10pt blu maiuscolo) · testata navy (h 0.28) · righe a font 8 con fondo alternato TINT.
+- Colonne: dot · **#** (0.45) · **Iniziativa** (1.1) · **Componente / attività** (1.75) · **Contenuto** (3.75) · **Da completare / Note** (2.15) · **Vincoli** (1.45; "da definire" in grigio corsivo finché non compilati) · **Stato** (resto).
+- Dot e colore dello stato per sezione: **S** switch clienti, da avviare = PURPLE · **A** da rilasciare = AMBER · **B** in produzione, da completare = AMBER · **C** da autorizzare = BLUE · **D** nuove richieste, da pianificare = GRAY.
+- Altezza riga in `rh` (0.32-0.36 una o due righe, 0.56 tre righe). Al 04/12 la pagina 12 arriva a y≈6.15, la 13 a y≈4.35: se si sfora il footer (y=7.02) spostare sezioni fra le due pagine.
 
-## Slide 13 — Iniziative chiuse
+## Slide 14 — Iniziative chiuse
 - Una card per iniziativa chiusa: ID, nome, pill CHIUSA, PRJ; riga meta **Data chiusura · rilascio in produzione** · Ambiente (*cloud* oppure *on prem*, R9) · Referenti; 5 chip deliverable (prodotto / non emesso / Non applicabile); **Esito** senza ripetere la data.
 
 ## Slide 2 — Macro Timeline

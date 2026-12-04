@@ -12,7 +12,7 @@
    - `SAL_DATA`, copertina, sottotitolo e nota Exec, linea OGGI (`today.m`, `today.d`) alla data del SAL (R10);
    - grassetto blu (`nw:1`) solo sulle novità della settimana (R7);
    - terminologia R9 (`grep -n "Release\|Open Point\|OP[0-9]\|Fase 1\|mondo new\|mondo old" governance/sal/build_sal.js` non deve trovare testo visibile in slide);
-   - numerazione pagine coerente (13 slide al 04/12: TODO 2027 = 12, Iniziative chiuse = 13).
+   - numerazione pagine coerente (14 slide al 04/12: TODO 2027 = 12-13, Iniziative chiuse = 14).
 2. **Build**:
    ```bash
    node governance/sal/build_sal.js

@@ -525,23 +525,12 @@ focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fo
    {name:"Test integrati",owner:"Pellegrino / ttREPO",rag:"green",stato:"In corso (amb. sviluppo)",svil:"test di integrazione in corso in ambiente di sviluppo",coll:"\u2014",prod:"\u2014",note:"Collection disponibili in sviluppo (DIP1)"}
   ],11,{rH:0.62});
 
-// ===== 12 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
-(function(){
+// ===== 12-13 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
+// Colonna Vincoli: "da definire" finche' non compilata nel .md.
+function todoSlide(sub, sez, page){
   const s=pres.addSlide(); s.background={color:WHITE};
-  header(s,"TODO 2027","Attività che passano al 2027: rilasci, completamenti, autorizzazioni, nuove richieste");
-  const sez=[
-    {t:"A · SVILUPPI COMPLETATI IN COLLAUDO, DA RILASCIARE IN PRODUZIONE",col:AMBER,rh:[0.5,0.32],rows:[
-      {n:"A1",ini:"138972",comp:"ce-dichiarato 26.11.04",cont:"File impianti: bugfix codici PEDI (DHL via REGEX) e LDV madre (DHL internazionale; multicollo). Normalizzatore: bugfix provincia_estesa_normalizzato (preadvising-enrichment)",note:"Manuale di installazione",st:"Da rilasciare"},
-      {n:"A2",ini:"Cross-iniziativa",comp:"ce-stradario 26.11.05",cont:"Fix ed enhancement",note:"—",st:"Da rilasciare"}]},
-    {t:"B · SVILUPPI GIÀ IN PRODUZIONE, DA COMPLETARE",col:AMBER,rh:[0.42],rows:[
-      {n:"B1",ini:"144208",comp:"ce-stradario 26.11.03",cont:"Normalizzatore evoluto: nuova chiamata al servizio GeoPlus, normalizzazione per cliente",note:"Autenticazione GeoPlus non terminata; accesso al topic tt2.precedimi",st:"In prod., da completare"}]},
-    {t:"C · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.34,0.34],rows:[
-      {n:"C1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
-      {n:"C2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]},
-    {t:"D · NUOVE RICHIESTE (BACKLOG)",col:GRAY,rh:[0.5],rows:[
-      {n:"D1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"}]}
-  ];
-  const cols=[["",0.35],["#",0.45],["Iniziativa",1.25],["Componente / versione",1.75],["Contenuto",4.6],["Da completare / Note",2.6],["Stato",CW-11.0]];
+  header(s,"TODO 2027",sub);
+  const cols=[["",0.35],["#",0.45],["Iniziativa",1.1],["Componente / attività",1.75],["Contenuto",3.75],["Da completare / Note",2.15],["Vincoli",1.45],["Stato",CW-11.0]];
   const xs=[]; cols.reduce((x,c)=>{xs.push(x); return x+c[1];},M);
   let y=1.45; const tH=0.26, hH=0.28;
   sez.forEach(sc=>{
@@ -550,22 +539,42 @@ focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fo
     s.addShape(pres.shapes.RECTANGLE,{x:M,y:y,w:CW,h:hH,fill:{color:NAVY},line:{type:"none"}});
     cols.forEach(([t,w],i)=>{ if(t) s.addText(t,{x:xs[i]+0.06,y:y,w:w-0.1,h:hH,margin:0,fontFace:F,fontSize:9,bold:true,color:WHITE,valign:"middle"}); });
     y+=hH;
-    sc.rows.forEach((r,i)=>{ const rh=sc.rh[i];
+    sc.rows.forEach((r,i)=>{ const rh=sc.rh[i], vin=r.vin||"da definire";
       if(i%2===1) s.addShape(pres.shapes.RECTANGLE,{x:M,y:y,w:CW,h:rh,fill:{color:TINT},line:{type:"none"}});
       dot(s,xs[0]+0.1,y+rh/2-0.07,sc.col,0.14);
-      [[r.n,{bold:true,color:NAVY}],[r.ini,{bold:true,color:NAVY}],[r.comp,{color:INK}],[r.cont,{color:INK}],[r.note,{color:r.note==="—"?MGRAY:DGRAY}],[r.st,{bold:true,color:sc.col===GRAY?MGRAY:sc.col}]].forEach(([t,o],j)=>{
+      [[r.n,{bold:true,color:NAVY}],[r.ini,{bold:true,color:NAVY}],[r.comp,{color:INK}],[r.cont,{color:INK}],[r.note,{color:r.note==="—"?MGRAY:DGRAY}],[vin,{color:vin==="da definire"?MGRAY:INK,italic:vin==="da definire"}],[r.st,{bold:true,color:sc.col===GRAY?MGRAY:sc.col}]].forEach(([t,o],j)=>{
         s.addText(t,Object.assign({x:xs[j+1]+0.06,y:y,w:cols[j+1][1]-0.1,h:rh,margin:0,fontFace:F,fontSize:8,valign:"middle",lineSpacingMultiple:0.95},o)); });
       s.addShape(pres.shapes.LINE,{x:M,y:y+rh,w:CW,h:0,line:{color:LGRAY,width:0.75}});
       y+=rh;
     });
-    y+=0.1;
+    y+=0.12;
   });
-  s.addText("Testi sintetizzati: il dettaglio (contenuto dei rilasci, impatti, origine delle richieste) è in governance/sal/todo-2027.md.",
+  s.addText("Testi sintetizzati: il dettaglio (contenuto, impatti, origine, vincoli) è in governance/sal/todo-2027.md.",
     {x:M,y:y+0.02,w:CW,h:0.28,margin:0,fontFace:F,fontSize:8.5,italic:true,color:MGRAY,valign:"middle"});
-  footer(s,12);
-})();
+  footer(s,page);
+}
 
-// ===== 13 INIZIATIVE CHIUSE
+todoSlide("Avvio 2027: switch clienti in produzione, rilasci e completamenti",[
+  {t:"S · SWITCH CLIENTI IN PRODUZIONE — AVVIO DELLE ATTIVITÀ 2027",col:PURPLE,rh:[0.34,0.34,0.42],rows:[
+    {n:"S1",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Passaggio progressivo dei clienti SDA del canale invio file al preadvising in produzione",note:"—",st:"Da avviare"},
+    {n:"S2",ini:"138972",comp:"Switch clienti InvioEasy SDA",cont:"Passaggio progressivo dei clienti SDA del canale InvioEasy al preadvising in produzione",note:"—",st:"Da avviare"},
+    {n:"S3",ini:"144208",comp:"Switch clienti PDB",cont:"Passaggio progressivo dei clienti PDB (codice in produzione dal 24/10)",note:"In attesa decisione Poste (NA1 144208)",st:"Da avviare"}]},
+  {t:"A · SVILUPPI COMPLETATI IN COLLAUDO, DA RILASCIARE IN PRODUZIONE",col:AMBER,rh:[0.56,0.32],rows:[
+    {n:"A1",ini:"138972",comp:"ce-dichiarato 26.11.04",cont:"File impianti: bugfix codici PEDI (DHL via REGEX) e LDV madre (DHL internazionale; multicollo). Normalizzatore: bugfix provincia_estesa_normalizzato (preadvising-enrichment)",note:"Manuale di installazione",st:"Da rilasciare"},
+    {n:"A2",ini:"Cross-iniziativa",comp:"ce-stradario 26.11.05",cont:"Fix ed enhancement",note:"—",st:"Da rilasciare"}]},
+  {t:"B · SVILUPPI GIÀ IN PRODUZIONE, DA COMPLETARE",col:AMBER,rh:[0.44],rows:[
+    {n:"B1",ini:"144208",comp:"ce-stradario 26.11.03",cont:"Normalizzatore evoluto: nuova chiamata al servizio GeoPlus, normalizzazione per cliente",note:"Autenticazione GeoPlus non terminata; accesso al topic tt2.precedimi",st:"In prod., da completare"}]}
+],12);
+
+todoSlide("Sviluppi da autorizzare e nuove richieste",[
+  {t:"C · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.36,0.36],rows:[
+    {n:"C1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
+    {n:"C2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]},
+  {t:"D · NUOVE RICHIESTE (BACKLOG)",col:GRAY,rh:[0.56],rows:[
+    {n:"D1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"}]}
+],13);
+
+// ===== 14 INIZIATIVE CHIUSE
 (function(){
   const s=pres.addSlide(); s.background={color:WHITE};
   header(s,"Iniziative chiuse","Riepilogo iniziative completate e rilasciate in produzione");
@@ -628,7 +637,7 @@ focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fo
 
   s.addText("Le iniziative chiuse escono dal perimetro di monitoraggio attivo del SAL: nessuna azione aperta, nessuna dipendenza residua.",
     {x:M,y:cy+0.06,w:CW,h:0.28,margin:0,fontFace:F,fontSize:9,italic:true,color:MGRAY,valign:"middle"});
-  footer(s,13);
+  footer(s,14);
 })();
 
 fs.mkdirSync(path.dirname(OUT), {recursive:true});
