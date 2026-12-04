@@ -7,7 +7,7 @@
 2. **Iniziativa** e **argomento** (es. NA aperta, dipendenza, rischedulazione, rilascio).
 3. **Obiettivo** della mail: informare, chiedere una decisione, sollecitare, confermare una data.
 4. Eventuale **scadenza** della richiesta e mail precedente a cui rispondere (oggetto).
-Il contesto (stato, NA/DIP, date) si legge da `project_log.md`, `sal/todo-2027.md` e, se pertinente, `scadenze/scadenze_log.md`; in sola lettura anche `iniziative/<id>/PUNTO.md`.
+Il contesto (stato, NA/DIP, date) si legge da `project_log.md`, `sal/todo-2027.md`; in sola lettura anche `iniziative/<id>/PUNTO.md`.
 
 ## Regole di scrittura
 - Italiano formale, frasi brevi, registro cortese e diretto ("Gentile …", "Cordiali saluti").

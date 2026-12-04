@@ -36,7 +36,6 @@
 ## Dopo l'intake (solo dopo l'ok sull'anteprima)
 1. Nel `project_log.md` (R8): riga in **Iniziative censite**, **Referenti**, **Matrice sintetica** e **Deliverable per fase**, **scheda completa** (anagrafica, workstream, NA/DIP/CR/segnalazioni, Executive Summary), nuove righe in **Azioni Aperte**, riga di **Storico**.
 2. `docs/handoff.md` → "Ultimo stato noto" con la nuova iniziativa.
-3. Se l'iniziativa è 138972, 144208 o 146055 e ha scadenze, segnalarlo: la traccia Scadenze si aggiorna separatamente con SC (R1).
 4. **Deck solo su "rigenera"** (R5): nella posizione scelta la coppia **Cruscotto** (Gantt se previsto · Milestone | Dipendenze · PROSSIME AZIONI · Change Request · Segnalazioni) + **Dettaglio** (banner Referenti · Go live, 5 chip deliverable, tabella workstream con Note); nuova riga in **Macro Timeline** ed **Executive Summary**; **rinumerare** le pagine (`cruscotto()`, `focusDetail()`, `footer(s,n)` di TODO 2027 e Iniziative chiuse).
 5. Commit `SAL gg/mm: aggiunta iniziativa <id>` (o dentro il commit della sessione SAL in corso).
 

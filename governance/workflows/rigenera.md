@@ -1,6 +1,6 @@
 # Workflow — Rigenera il deck SAL (RG)
 
-> Solo su richiesta esplicita ("rigenera", "aggiorna le slide") — R5. Presuppone log e script già aggiornati (workflow AS). Non tocca la traccia Scadenze (R1).
+> Solo su richiesta esplicita ("rigenera", "aggiorna le slide") — R5. Presuppone log e script già aggiornati (workflow AS).
 
 ## Prerequisiti
 - `governance/node_modules/` presente; se manca: `cd governance && npm install`.

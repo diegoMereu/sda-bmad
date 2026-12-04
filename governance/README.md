@@ -1,6 +1,6 @@
 # governance/ — portafoglio del PM (ADI PCL-127)
 
-Qui vive il **SAL settimanale di portafoglio** e la traccia **Scadenze** di Diego (PM Accenture su Poste/SDA). La gestisce l'agente PM **John** (`bmad-agent-pm`, personalizzato in `_bmad/custom/bmad-agent-pm.toml`).
+Qui vive il **SAL settimanale di portafoglio** di Diego (PM Accenture su Poste/SDA). La gestisce l'agente PM **John** (`bmad-agent-pm`, personalizzato in `_bmad/custom/bmad-agent-pm.toml`).
 
 **Rapporto con `iniziative/`**: `iniziative/` è la parte **operativa** (funzionali, SF/DP, `PUNTO.md` per iniziativa); `governance/` è il **portafoglio** del PM. La governance può **leggere** `iniziative.yaml` e `iniziative/<id>/PUNTO.md` per gli stati, ma **non scrive mai** in `iniziative/`. Il dato che entra nel SAL passa da Diego o dal `PUNTO.md` e va comunque confermato (R3).
 
@@ -15,8 +15,6 @@ governance/
   sal/project_log.md         stato di progetto: fonte di verità del SAL
   sal/build_sal.js           generatore del deck SAL (Node + pptxgenjs)
   sal/todo-2027.md           fonte della slide "TODO 2027" del SAL
-  scadenze/scadenze_log.md   traccia Scadenze (138972, 144208, 146055): fonte di verità
-  scadenze/build_scadenze.js generatore del deck Scadenze (legge scadenze_log.md)
   docs/specifica-deck-sal.md specifica tecnica del deck (rete di sicurezza per ricreare lo script)
   docs/handoff.md            ripartenza rapida: come si lavora, dati aperti, ultimo stato, divergenze
   docs/skill-originale-*.md  le due SKILL del progetto claude.ai, solo come riferimento storico
@@ -33,14 +31,13 @@ governance/
 | ST | stato `<iniziativa\|stream>` | [workflows/stato.md](workflows/stato.md) |
 | AI | aggiungi iniziativa | [workflows/aggiungi-iniziativa.md](workflows/aggiungi-iniziativa.md) |
 | RG | rigenera (deck SAL) | [workflows/rigenera.md](workflows/rigenera.md) |
-| SC | scadenze | [workflows/scadenze.md](workflows/scadenze.md) |
 | CM | comunicazione (bozza mail) | [workflows/comunicazione.md](workflows/comunicazione.md) |
 
 Si invocano da John (`/bmad-agent-pm`, poi il codice) o in linguaggio naturale ("aggiornamento settimanale", "a che punto è la 144208?", "rigenera"). PT resta la voce del `PUNTO.md` operativo.
 
 ## Regole R1–R10 (vincolanti)
 
-- **R1 Due tracce indipendenti.** SAL (`sal/build_sal.js` + `sal/project_log.md`) e Scadenze (`scadenze/build_scadenze.js` + `scadenze/scadenze_log.md`, iniziative 138972, 144208, 146055) non si toccano mai nella stessa operazione. Lo script Scadenze non importa nulla dal SAL: ne copia solo le convenzioni.
+- **R1 Governance separata dall'operativo.** `governance/` legge da `iniziative/` (`iniziative.yaml`, `PUNTO.md`) ma non ci scrive; e l'operativo non scrive in `governance/`.
 - **R2 Input tersi.** Diego scrive aggiornamenti brevi: si propone un recap consolidato con le ambiguità marcate ❓; non ci si blocca, si procede con l'assunto dichiarato e lo si annota nel log come "da confermare".
 - **R3 % e RAG.** Le variazioni le propone l'agente; diventano definitive solo con conferma esplicita di Diego. Senza conferma restano invariate (e si scrive "invariati in attesa di conferma").
 - **R4 Invarianza.** Ciò che non viene menzionato resta com'era la settimana prima.
@@ -70,8 +67,6 @@ Si invocano da John (`/bmad-agent-pm`, poi il codice) o in linguaggio naturale (
 ```bash
 # SAL (output di default: governance/output/SAL_PCL127_<SAL_DATA>.pptx; oppure argomento o SAL_OUT)
 node governance/sal/build_sal.js
-# Scadenze (output di default: governance/output/SCADENZE_PCL127_<data riferimento>.pptx; oppure argomento o SCAD_OUT)
-node governance/scadenze/build_scadenze.js
 
 # Validazione testuale: numero di slide e testi, contro il deck precedente
 python -I governance/tools/confronta_pptx.py governance/output/SAL_PCL127_<nuovo>.pptx governance/output/SAL_PCL127_<precedente>.pptx

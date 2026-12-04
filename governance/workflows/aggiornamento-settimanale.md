@@ -10,7 +10,6 @@
 4. **Input tersi (R2):** non bloccarsi. Si propone un recap con le ambiguità marcate ❓, si procede con l'assunto dichiarato e lo si annota nel log come "da confermare".
 5. **% e RAG (R3):** si propongono, diventano definitivi solo con conferma esplicita.
 6. **Deck solo su "rigenera" (R5).** Altrimenti ci si ferma a log + script + commit.
-7. **Solo traccia SAL (R1):** in questo workflow non si tocca `governance/scadenze/`. Se un aggiornamento riguarda una scadenza, lo si segnala e si rimanda al comando SC.
 8. Fonti operative in sola lettura: `iniziative.yaml` e `iniziative/<id>/PUNTO.md` possono suggerire novità; si propongono a Diego, non si scrivono in `iniziative/`.
 9. Italiano, tono diretto.
 

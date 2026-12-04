@@ -11,7 +11,6 @@
 - `governance/sal/project_log.md` — **fonte di verità** dello stato di progetto (stato, schede, azioni, decisioni, storico).
 - `governance/sal/build_sal.js` — **generatore esatto del deck** (Node + pptxgenjs). La [specifica del deck](specifica-deck-sal.md) è la rete di sicurezza per ricrearlo.
 - `governance/workflows/*.md` — un file per comando di John (sostituiscono `SKILL_gestione_iniziative.md` e `SKILL_aggiornamento_settimanale.md`, conservate in `docs/skill-originale-*.md` come riferimento storico).
-- `governance/scadenze/` — traccia Scadenze, **indipendente** dal SAL (R1).
 
 ## Modalità di lavoro dell'utente
 - Itera molto: spesso porta un `.pptx` modificato (`SAL_PCL127_N.pptx`) come **nuova baseline** → estrarlo (extract-text), storicizzare nel log, replicare nel `build_sal.js`.

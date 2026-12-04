@@ -39,7 +39,7 @@ iniziative.yaml        anagrafica
 iniziative/<id>/       lavoro per iniziativa (si crea quando serve)
   PUNTO.md             stato per il PM, una pagina (/punto <id>)
   documenti/           SF e DP per il cliente (.md master + .docx)
-governance/            portafoglio del PM: SAL settimanale e Scadenze (John)
+governance/            portafoglio del PM: SAL settimanale e TODO 2027 (John)
 contesto/              glossario di dominio CE, esempi del cliente
   modelli/             guide SF/DP, template Word, generatore md2docx.py
 _bmad/, .claude/       BMAD installato (non modificare a mano: usa _bmad/custom/)
@@ -56,7 +56,7 @@ _bmad-output/          output dei workflow BMAD
 - Linee guida per lo sviluppo (stack, Sonar, osservabilita', lavoro in parallelo): `contesto/linee-guida-sviluppo.md`
 - OneTracking (portale operatori stato spedizioni: repo, flussi, T&T-Repo, dismissione sda-wrapper): `contesto/onetracking.md`
 - Test integrati in svil (test manager, artefatti, regole su Kafka): `contesto/test-integrati.md`
-- SAL settimanale, Scadenze, TODO 2027 e comandi di John (regole R1-R10): `governance/README.md`.
+- SAL settimanale, TODO 2027 e comandi di John (regole R1-R10): `governance/README.md`.
   `iniziative/` è operativo, `governance/` è il portafoglio del PM: legge da `iniziative/`, non ci scrive.
 - Come lavora Diego con gli agenti (deleghe, autonomia, quando contattarlo): `contesto/modo-di-lavorare.md`
 - Storico, campagne di test e difetti della configurazione precedente:
