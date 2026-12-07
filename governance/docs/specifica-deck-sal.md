@@ -36,19 +36,19 @@ RAG: verde=on track, ambra=a rischio, rosso=critico, grigio=non avviato.
 6-7. **144208** cruscotto + dettaglio
 8-9. **138975** cruscotto + dettaglio
 10-11. **144216** cruscotto + dettaglio
-12-13. **TODO 2027** (fonte `governance/sal/todo-2027.md`, due pagine)
-14. **Iniziative chiuse** (144213, 146055)
+12-14. **TODO 2027** (fonte `governance/sal/todo-2027.md`, tre pagine)
+15. **Iniziative chiuse** (144213, 146055)
 > L'ordine iniziative segue l'importanza: 138972, 144208, 138975, 144216. Le iniziative chiuse escono dal corpo e vanno nella slide finale. Inserendo/rimuovendo slide, **rinumerare** le pagine passate come argomento (`cruscotto()`, `focusDetail()`, `footer(s,n)` delle slide fisse).
 
-## Slide 12-13 — TODO 2027
+## Slide 12-14 — TODO 2027
 - Fonte di verità: `governance/sal/todo-2027.md`. Le voci si cambiano **prima nel .md, poi nella slide** (R6); nella slide i testi sono **sintetizzati**, il dettaglio resta nel .md.
-- Funzione `todoSlide(sub, sez, page)`, due pagine: **12** = S switch clienti (avvio attività 2027) + A + B; **13** = C + D.
+- Funzione `todoSlide(sub, sez, page)`, tre pagine: **12** = S switch clienti (avvio attività 2027, S1-S5) + A; **13** = B + C + D1-D4; **14** = D5-D8 ("segue").
 - Blocchi tabellari, uno per sezione: titolo di sezione (10pt blu maiuscolo) · testata navy (h 0.28) · righe a font 8 con fondo alternato TINT.
-- Colonne: dot · **#** (0.45) · **Iniziativa** (1.05) · **Componente / attività** (1.7) · **Descrizione** (4.05; eventuale nota o "da completare" accodata con " · ") · **Inizio** (0.85) · **Fine** (0.85) · **Stato** (1.3) · **Vincoli** (resto, **ultima colonna a destra**). Date e vincoli "da definire" in grigio corsivo finché non compilati; nei dati della riga `da`, `a`, `vin`.
+- Colonne: dot · **#** (0.45) · **Iniziativa** (1.05) · **Componente / attività** (1.8) · **Descrizione** (resto, ~5.6; eventuale nota o "da completare" accodata con " · ") · **Inizio** (0.85) · **Fine** (0.85) · **Stato** (1.3). Date "da definire" in grigio corsivo; nei dati della riga `da`, `a`. I **Vincoli** stanno solo nel .md (tolti dalla slide il 07/12).
 - Dot e colore dello stato per sezione: **S** switch clienti, da avviare = PURPLE · **A** da rilasciare = AMBER · **B** in produzione, da completare = AMBER · **C** da autorizzare = BLUE · **D** nuove richieste, da pianificare = GRAY.
 - Altezza riga in `rh` (0.32-0.36 una o due righe, 0.56 tre righe). Al 04/12 la pagina 12 arriva a y≈6.15, la 13 a y≈4.35: se si sfora il footer (y=7.02) spostare sezioni fra le due pagine.
 
-## Slide 14 — Iniziative chiuse
+## Slide 15 — Iniziative chiuse
 - Una card per iniziativa chiusa: ID, nome, pill CHIUSA, PRJ; riga meta **Data chiusura · rilascio in produzione** · Ambiente (*cloud* oppure *on prem*, R9) · Referenti; 5 chip deliverable (prodotto / non emesso / Non applicabile); **Esito** senza ripetere la data.
 
 ## Slide 2 — Macro Timeline

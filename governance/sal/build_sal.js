@@ -363,7 +363,7 @@ macroTimeline(2);
     {id:"138972",nm:"Gestione unificata preadvising clienti",rag:AMBER,pct:98,pc:AMBER,hi:["CR InvioEasy: test conclusi \u2014 documentazione di fine test in preparazione"]},
     {id:"144208",nm:"Preadvising Fase 2 \u2014 acquisizione file PDB",rag:GREEN,pct:100,pc:GREEN,hi:"In produzione dal 24/10"},
     {id:"138975",nm:"Comunicazione esiti preadvising al cliente + portali",rag:RED,pct:40,pc:RED,hi:["ICD ricevuti, sviluppi in corso","File esiti: verifiche ed interventi in prod in corso"]},
-    {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:10,pc:RED,hi:[{t:"Test di integrazione in corso in ambiente di sviluppo",nw:1}]}
+    {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:90,pc:RED,hi:[{t:"Test di integrazione in corso in ambiente di sviluppo",nw:1}]}
   ];
   let y=topY+hH;
   rows.forEach((r,i)=>{
@@ -525,12 +525,12 @@ focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fo
    {name:"Test integrati",owner:"Pellegrino / ttREPO",rag:"green",stato:"In corso (amb. sviluppo)",svil:"test di integrazione in corso in ambiente di sviluppo",coll:"\u2014",prod:"\u2014",note:"Collection disponibili in sviluppo (DIP1)"}
   ],11,{rH:0.62});
 
-// ===== 12-13 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
-// Colonna Vincoli: "da definire" finche' non compilata nel .md.
+// ===== 12-14 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
+// Vincoli: solo nel .md (colonna tolta dalla slide il 07/12 su richiesta di Diego).
 function todoSlide(sub, sez, page){
   const s=pres.addSlide(); s.background={color:WHITE};
   header(s,"TODO 2027",sub);
-  const cols=[["",0.35],["#",0.45],["Iniziativa",1.05],["Componente / attività",1.7],["Descrizione",4.05],["Inizio",0.85],["Fine",0.85],["Stato",1.3],["Vincoli",CW-10.6]];
+  const cols=[["",0.35],["#",0.45],["Iniziativa",1.05],["Componente / attività",1.8],["Descrizione",CW-6.65],["Inizio",0.85],["Fine",0.85],["Stato",1.3]];
   const xs=[]; cols.reduce((x,c)=>{xs.push(x); return x+c[1];},M);
   let y=1.45; const tH=0.26, hH=0.28;
   sez.forEach(sc=>{
@@ -545,44 +545,52 @@ function todoSlide(sub, sez, page){
       dot(s,xs[0]+0.1,y+rh/2-0.07,sc.col,0.14);
       [[r.n,{bold:true,color:NAVY}],[r.ini,{bold:true,color:NAVY}],[r.comp,{color:INK}],[desc,{color:INK}],
        [ini0,{color:muted(ini0)?MGRAY:INK,italic:muted(ini0)}],[fin0,{color:muted(fin0)?MGRAY:INK,italic:muted(fin0)}],
-       [r.st,{bold:true,color:sc.col===GRAY?MGRAY:sc.col}],[vin,{color:muted(vin)?MGRAY:INK,italic:muted(vin)}]].forEach(([t,o],j)=>{
+       [r.st,{bold:true,color:sc.col===GRAY?MGRAY:sc.col}]].forEach(([t,o],j)=>{
         s.addText(t,Object.assign({x:xs[j+1]+0.06,y:y,w:cols[j+1][1]-0.1,h:rh,margin:0,fontFace:F,fontSize:8,valign:"middle",lineSpacingMultiple:0.95},o)); });
       s.addShape(pres.shapes.LINE,{x:M,y:y+rh,w:CW,h:0,line:{color:LGRAY,width:0.75}});
       y+=rh;
     });
     y+=0.12;
   });
-  s.addText("Testi sintetizzati: il dettaglio (descrizione, impatti, origine, date, vincoli) è in governance/sal/todo-2027.md.",
+  s.addText("Testi sintetizzati: il dettaglio (descrizione, impatti, origine, date e vincoli) è in governance/sal/todo-2027.md.",
     {x:M,y:y+0.02,w:CW,h:0.28,margin:0,fontFace:F,fontSize:8.5,italic:true,color:MGRAY,valign:"middle"});
   footer(s,page);
 }
 
-todoSlide("Avvio 2027: switch clienti in produzione, rilasci e completamenti",[
-  {t:"S · SWITCH CLIENTI IN PRODUZIONE — AVVIO DELLE ATTIVITÀ 2027",col:PURPLE,rh:[0.34,0.34,0.42],rows:[
-    {n:"S1",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Passaggio progressivo dei clienti SDA del canale invio file al preadvising in produzione",note:"—",st:"Da avviare"},
+todoSlide("Avvio 2027: switch clienti in produzione e rilasci",[
+  {t:"S · SWITCH CLIENTI IN PRODUZIONE — AVVIO DELLE ATTIVITÀ 2027",col:PURPLE,rh:[0.42,0.34,0.42,0.34,0.34],rows:[
+    {n:"S1",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Partire dalle postazioni dei clienti che inviavano i dati IF anche da login IS: con la generazione LDV abilitata ci passerebbero comunque",note:"—",st:"Da avviare"},
     {n:"S2",ini:"138972",comp:"Switch clienti InvioEasy SDA",cont:"Passaggio progressivo dei clienti SDA del canale InvioEasy al preadvising in produzione",note:"—",st:"Da avviare"},
-    {n:"S3",ini:"144208",comp:"Switch clienti PDB",cont:"Passaggio progressivo dei clienti PDB (codice in produzione dal 24/10)",note:"In attesa decisione Poste (NA1 144208)",st:"Da avviare"}]},
+    {n:"S3",ini:"144208",comp:"Switch clienti PDB",cont:"Passaggio progressivo dei clienti PDB (codice in produzione dal 24/10)",note:"In attesa decisione Poste (NA1 144208)",st:"Da avviare"},
+    {n:"S4",ini:"138972",comp:"Switch definitivo palmari",cont:"Switch definitivo dei palmari portando anche i canali SDA (switch totale sew_spedizioni_out_tot e palmari)",note:"NA1 138972",st:"Da avviare"},
+    {n:"S5",ini:"138972",comp:"Attivazione CR IPER (ILP) ❓",cont:"Attivazione del recupero da PACCHI.ILP.INBOUND.ANAGLDV (preavviso da sistema IPER): software già rilasciato",note:"NA4 138972",st:"Da avviare"}]},
   {t:"A · SVILUPPI COMPLETATI IN COLLAUDO, DA RILASCIARE IN PRODUZIONE",col:AMBER,rh:[0.56,0.32],rows:[
     {n:"A1",ini:"138972",comp:"ce-dichiarato 26.11.04",cont:"File impianti: bugfix codici PEDI (DHL via REGEX) e LDV madre (DHL internazionale; multicollo). Normalizzatore: bugfix provincia_estesa_normalizzato (preadvising-enrichment)",note:"Manuale di installazione",st:"Da rilasciare"},
-    {n:"A2",ini:"Cross-iniziativa",comp:"ce-stradario 26.11.05",cont:"Fix ed enhancement",note:"—",st:"Da rilasciare"}]},
-  {t:"B · SVILUPPI GIÀ IN PRODUZIONE, DA COMPLETARE",col:AMBER,rh:[0.44],rows:[
-    {n:"B1",ini:"144208",comp:"ce-stradario 26.11.03",cont:"Normalizzatore evoluto: nuova chiamata al servizio GeoPlus, normalizzazione per cliente",note:"Autenticazione GeoPlus non terminata; accesso al topic tt2.precedimi",st:"In prod., da completare"}]}
+    {n:"A2",ini:"Cross-iniziativa",comp:"ce-stradario 26.11.05",cont:"Fix ed enhancement",note:"—",st:"Da rilasciare"}]}
 ],12);
 
-todoSlide("Sviluppi da autorizzare e nuove richieste",[
+todoSlide("Completamenti, sviluppi da autorizzare e nuove richieste",[
+  {t:"B · SVILUPPI GIÀ IN PRODUZIONE, DA COMPLETARE",col:AMBER,rh:[0.44],rows:[
+    {n:"B1",ini:"144208",comp:"ce-stradario 26.11.03",cont:"Normalizzatore evoluto: nuova chiamata al servizio GeoPlus, normalizzazione per cliente",note:"Autenticazione GeoPlus non terminata; accesso al topic tt2.precedimi",st:"In prod., da completare"}]},
   {t:"C · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.36,0.36],rows:[
     {n:"C1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
     {n:"C2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]},
-  {t:"D · NUOVE RICHIESTE (BACKLOG)",col:GRAY,rh:[0.56,0.56,0.36,0.36,0.44,0.36],rows:[
+  {t:"D · NUOVE RICHIESTE (BACKLOG)",col:GRAY,rh:[0.56,0.56,0.36,0.36],rows:[
     {n:"D1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"},
     {n:"D2",ini:"da assegnare",comp:"Acquisizione preavviso · console",cont:"Variazioni del preavviso: ripercorrono il processo, nuova normalizzazione dell'indirizzo, tracciate in console (aperti: tenuta normalizzazione, ruolo arricchimento, cosa si può variare)",note:"Esterna · origine PCL",vin:"Convocare impianti/hub, filiali, palmari, ttREPO",st:"Da pianificare"},
     {n:"D3",ini:"da assegnare",comp:"Console · state-machine-handler · bff",cont:"Recupero e riprocesso del preavviso, fruibile anche dalla console di monitoraggio",note:"Interna (noi, GA, utente)",vin:"da definire",st:"Da pianificare"},
-    {n:"D4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"},
-    {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
-    {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"}]}
+    {n:"D4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"}]}
 ],13);
 
-// ===== 14 INIZIATIVE CHIUSE
+todoSlide("Nuove richieste (segue)",[
+  {t:"D · NUOVE RICHIESTE (BACKLOG) \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36,0.56],rows:[
+    {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
+    {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
+    {n:"D7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"},
+    {n:"D8",ini:"da assegnare",comp:"Preadvising · sorgenti Informix SDA",cont:"Pubblicazione da canali non standard (procedure clicon_selez_dati_sew_pre_fil_sub_*_pp): A e-commerce ARES web, B UPS Italia, C ritorno amministrativo, M porto assegnato da ERMES, N LDV cartacee porto assegnato, P bancario \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",st:"Da pianificare"}]}
+],14);
+
+// ===== 15 INIZIATIVE CHIUSE
 (function(){
   const s=pres.addSlide(); s.background={color:WHITE};
   header(s,"Iniziative chiuse","Riepilogo iniziative completate e rilasciate in produzione");
@@ -645,7 +653,7 @@ todoSlide("Sviluppi da autorizzare e nuove richieste",[
 
   s.addText("Le iniziative chiuse escono dal perimetro di monitoraggio attivo del SAL: nessuna azione aperta, nessuna dipendenza residua.",
     {x:M,y:cy+0.06,w:CW,h:0.28,margin:0,fontFace:F,fontSize:9,italic:true,color:MGRAY,valign:"middle"});
-  footer(s,14);
+  footer(s,15);
 })();
 
 fs.mkdirSync(path.dirname(OUT), {recursive:true});
