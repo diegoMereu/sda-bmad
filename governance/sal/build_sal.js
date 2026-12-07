@@ -583,11 +583,11 @@ todoSlide("Completamenti, sviluppi da autorizzare e nuove attività",[
 ],13);
 
 todoSlide("Nuove attività (segue)",[
-  {t:"D · NUOVE RICHIESTE (BACKLOG) \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36,0.56],rows:[
+  {t:"D · NUOVE ATTIVITÀ \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36,1.0],rows:[
     {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
     {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
     {n:"D7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"},
-    {n:"D8",ini:"da assegnare",comp:"Preadvising · sorgenti Informix SDA",cont:"Pubblicazione da canali non standard (procedure clicon_selez_dati_sew_pre_fil_sub_*_pp): A e-commerce ARES web, B UPS Italia, C ritorno amministrativo, M porto assegnato da ERMES, N LDV cartacee porto assegnato, P bancario \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",st:"Da pianificare"}]}
+    {n:"D8",ini:"da assegnare",comp:"Preadvising · sorgenti non standard SDA",cont:"Pubblicazione da canali non standard (procedure clicon_selez_dati_sew_pre_fil_sub_*_pp):\nA \u00b7 e-commerce ARES web\nB \u00b7 UPS con destinazione Italia\nC \u00b7 ritorno amministrativo\nM \u00b7 porto assegnato stampate da ERMES\nN \u00b7 LDV cartacee in porto assegnato ritirate\nP \u00b7 canale bancario \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",st:"Da pianificare"}]}
 ],14);
 
 // ===== 15 INIZIATIVE CHIUSE
