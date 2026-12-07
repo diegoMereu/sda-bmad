@@ -394,6 +394,7 @@ Gli interventi della Fase 2 (Gestione file PDB + rif. R7/R10: architettura file 
 
 | Data | Attività | Esito | Note |
 |------|----------|-------|------|
+| 2026-12-07 | **TODO 2027 — D8 pubblicazione del preadvising da canali non standard** (Diego): procedure `clicon_selez_dati_sew_pre_fil_sub_*_pp` tipi A e-commerce ARES web, B UPS Italia, C ritorno amministrativo, M porto assegnato da ERMES, N LDV cartacee porto assegnato, P bancario ❓ (dovrebbe già arrivare da `sew_spedizioni_work` canale BNC). Sezione D su due pagine: TODO alle slide 12-14, Iniziative chiuse alla **15**. | ✅ | Tipo P da verificare ❓ |
 | 2026-12-07 | **144216 — avanzamento 10% → 90%** (Diego) nell'Executive Summary. RAG **rosso invariato** ❓ (da confermare se va rivisto). | ✅ | R3: % confermata da Diego |
 | 2026-12-07 | **TODO 2027 — colonna Vincoli tolta dalla slide** (Diego): la Descrizione si allarga; i vincoli restano in `todo-2027.md`. | ✅ | — |
 | 2026-12-07 | **TODO 2027 — D7** (Diego): normalizzazione indirizzo, nuova configurazione (tabella) per comportamento dedicato su indirizzi particolari (es. Amazon "rue Pilates"). | ✅ | Componente, interna/esterna e origine da confermare ❓ |

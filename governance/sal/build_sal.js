@@ -525,7 +525,7 @@ focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fo
    {name:"Test integrati",owner:"Pellegrino / ttREPO",rag:"green",stato:"In corso (amb. sviluppo)",svil:"test di integrazione in corso in ambiente di sviluppo",coll:"\u2014",prod:"\u2014",note:"Collection disponibili in sviluppo (DIP1)"}
   ],11,{rH:0.62});
 
-// ===== 12-13 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
+// ===== 12-14 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
 // Vincoli: solo nel .md (colonna tolta dalla slide il 07/12 su richiesta di Diego).
 function todoSlide(sub, sez, page){
   const s=pres.addSlide(); s.background={color:WHITE};
@@ -573,17 +573,22 @@ todoSlide("Sviluppi da autorizzare e nuove richieste",[
   {t:"C · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.36,0.36],rows:[
     {n:"C1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
     {n:"C2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]},
-  {t:"D · NUOVE RICHIESTE (BACKLOG)",col:GRAY,rh:[0.56,0.56,0.36,0.36,0.44,0.36,0.36],rows:[
+  {t:"D · NUOVE RICHIESTE (BACKLOG)",col:GRAY,rh:[0.56,0.56,0.36,0.36],rows:[
     {n:"D1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"},
     {n:"D2",ini:"da assegnare",comp:"Acquisizione preavviso · console",cont:"Variazioni del preavviso: ripercorrono il processo, nuova normalizzazione dell'indirizzo, tracciate in console (aperti: tenuta normalizzazione, ruolo arricchimento, cosa si può variare)",note:"Esterna · origine PCL",vin:"Convocare impianti/hub, filiali, palmari, ttREPO",st:"Da pianificare"},
     {n:"D3",ini:"da assegnare",comp:"Console · state-machine-handler · bff",cont:"Recupero e riprocesso del preavviso, fruibile anche dalla console di monitoraggio",note:"Interna (noi, GA, utente)",vin:"da definire",st:"Da pianificare"},
-    {n:"D4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"},
-    {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
-    {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
-    {n:"D7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"}]}
+    {n:"D4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"}]}
 ],13);
 
-// ===== 14 INIZIATIVE CHIUSE
+todoSlide("Nuove richieste (segue)",[
+  {t:"D · NUOVE RICHIESTE (BACKLOG) \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36,0.56],rows:[
+    {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
+    {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
+    {n:"D7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"},
+    {n:"D8",ini:"da assegnare",comp:"Preadvising · sorgenti Informix SDA",cont:"Pubblicazione da canali non standard (procedure clicon_selez_dati_sew_pre_fil_sub_*_pp): A e-commerce ARES web, B UPS Italia, C ritorno amministrativo, M porto assegnato da ERMES, N LDV cartacee porto assegnato, P bancario \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",st:"Da pianificare"}]}
+],14);
+
+// ===== 15 INIZIATIVE CHIUSE
 (function(){
   const s=pres.addSlide(); s.background={color:WHITE};
   header(s,"Iniziative chiuse","Riepilogo iniziative completate e rilasciate in produzione");
@@ -646,7 +651,7 @@ todoSlide("Sviluppi da autorizzare e nuove richieste",[
 
   s.addText("Le iniziative chiuse escono dal perimetro di monitoraggio attivo del SAL: nessuna azione aperta, nessuna dipendenza residua.",
     {x:M,y:cy+0.06,w:CW,h:0.28,margin:0,fontFace:F,fontSize:9,italic:true,color:MGRAY,valign:"middle"});
-  footer(s,14);
+  footer(s,15);
 })();
 
 fs.mkdirSync(path.dirname(OUT), {recursive:true});
