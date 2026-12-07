@@ -9,6 +9,9 @@ Distinguo ciò che è **verificato** (letto nei messaggi o nei log) da ciò che 
 | OP-02 | LDV madre e figlia nel multicollo | S02: scartato dal mapper, `ldv_non_pdb` | formato valido dei figli e regola RF-17 |
 | OP-03 | Multicollo diviso per collo, scarto 1162 | 24-11: colli 2 e 3 scartati dal validatore, "Numero Riferimento Spedizione già utilizzato" | deciso 24-11: un record per spedizione con tutti i colli (mapper `6a6a042`); da riprovare dopo il deploy |
 | OP-04 | Multicollo, BEP 101 sul barcode | 24-11: S02 `1110000000002`, `BEP:101` "Dati non conformi: barcode" su tutti e 3 i colli | figli del mock non nel formato PDB: corretti i mock; mapper allineato a PDB_INVIOSYSTEM (`506d71d`); da riprovare |
+| OP-05 | Log JSON non valido (logback dei ms `ce-`) | 04-12, log di send-tracking in svil: virgolette nel messaggio non escapate | togliere `includeStandardAsciiEscapesForJSON=false` in send-tracking e adapter (e negli altri che l'hanno copiato)? |
+| OP-06 | `TracciaMascherata` inutilizzata in send-tracking | classe morta dopo `8e6e526` (LDV in chiaro) | cancellarla (Sonar la segnala) |
+| OP-07 | Specifica send-tracking: LDV mascherata | RF-25, AC-28, AC-30 chiedono l'LDV mascherata, il codice la logga in chiaro (`8e6e526`) | confermare la scelta e far allineare la specifica a Mary |
 
 ## OP-01 · BEP non accetta indirizzi esteri
 
@@ -61,6 +64,37 @@ Distinguo ciò che è **verificato** (letto nei messaggi o nei log) da ciò che 
 - **Evidenza (24-11, 13:58, S02, `ed_reference` `9900000000002`):** ancora 3 record con `id_record_multicollo` e log "collo 1/3 … 3/3" dallo stesso offset `934`. In svil girava l'immagine precedente: `6a6a042` non era ancora pushato.
 - **Da verificare dopo il deploy:** S02 di nuovo; nel pre-enrichment un solo record con 3 colli, a valle nessun 1162, in BEP una LDV con `APT000945`.
 - **Collegato:** OP-02, PA-11, DF-03.
+
+## OP-05 · Log JSON non valido nei ms `ce-` (logback)
+
+- **Evidenza (04-12, `ce-eurodis-send-tracking` in svil):** righe come
+  `"message":"The following 1 profile is active: "prod""` e `MongoClient with metadata {"driver": ...`
+  hanno le virgolette del messaggio senza escape: non sono JSON valido, Datadog non le interpreta e ne perde i campi.
+- **Verificato:** l'output dei log (le due righe sopra). `logback-spring.xml` di send-tracking (riga 13) e di
+  `ce-dichiarato-adapter` (riga 7), da cui è copiato, hanno
+  `<includeStandardAsciiEscapesForJSON>false</includeStandardAsciiEscapesForJSON>` nel
+  `CharacterEscapesJsonFactoryDecorator`.
+- **Dedotto (non provato con un test):** quell'opzione toglie gli escape standard del JSON (virgolette, backslash,
+  caratteri di controllo). Il rischio maggiore è su messaggi di eccezione con virgolette e sugli stack trace
+  (a capo non escapati: una riga di log spezzata in più righe).
+- **Proposta:** togliere l'opzione (o metterla a `true`) in send-tracking e nell'adapter, e cercarla negli altri
+  servizi che hanno copiato il logback dell'adapter. Prima un test che logga un messaggio con virgolette e verifica che
+  la riga sia JSON valido.
+- **Da decidere con Diego:** correzione su tutta la catena insieme o servizio per servizio? Chi tocca l'adapter?
+
+## OP-06 · `TracciaMascherata` inutilizzata in send-tracking
+
+- **Verificato:** `src/main/java/.../dto/TracciaMascherata.java` non è più usata da nessuna classe dopo `8e6e526`
+  (17-11, "LDV in chiaro nei log e negli span di send-tracking, come nel resto della catena").
+- **Conseguenza:** codice morto, Sonar lo segnala (codice inutilizzato blocca il rilascio).
+- **Da decidere:** cancellarla insieme a OP-07 (se l'LDV resta in chiaro) o riusarla (se si torna a mascherare).
+
+## OP-07 · Specifica send-tracking: LDV mascherata o in chiaro
+
+- **Verificato:** `sviluppo/ce-eurodis-send-tracking.md` RF-19, RF-25, AC-28 e AC-30 chiedono l'LDV mascherata
+  (ultime 4 cifre) in log, MDC e span; il codice la scrive in chiaro dal commit `8e6e526`, come il resto della catena.
+- **Da decidere con Diego:** confermare l'LDV in chiaro; se sì, Mary allinea la specifica (RF-19, RF-25, AC-28, AC-30)
+  e si chiude OP-06 cancellando la classe.
 
 ## Altri punti dai test del 20-11 (da fare o da chiarire)
 

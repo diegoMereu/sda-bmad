@@ -1,0 +1,94 @@
+{
+  "edReference": "88{{randomValue length=11 type='NUMERIC'}}", //13 cifre
+  "referencedEurodisShipmentNumber": "{{randomValue length=13 type='NUMERIC'}}", //13 cifre
+  "initiatingPartnerId": 1,
+  "shipmentTypeIndicator": "N",
+  "lineHaulIndicator": "L",
+  "clearanceTimestamp": "{{now format='yyyy-MM-dd'}}T00:00:00",
+  "entranceTimestamp": "{{now format='yyyy-MM-dd'}}T06:53:55",  //obbligatorio
+  "numberOfHandlingUnits": 1, //numero_colli obbligatorio
+  "shipmentWeight": 15,
+  "consignorsCustomerNumberAtDispatchPartner": "933499999",
+  "consignorsReference": "30151111",
+  "dispatchPartnersDomesticShipmentNumber": "30{{randomValue length=6 type='NUMERIC'}}",
+  "truckLicensePlate": "LK 773319",
+  "termsOfDeliveryText": "EXW",
+  "routingCode": "M2012",
+  "shipmentFlexField1": null,
+  "shipmentFlexField2": null,
+  "shipmentFlexField3": null,
+  "shipmentFlexField4": null,
+  "consigneeAddress": { //da valorizzare con indirizzo ITALIA
+    "contactName": "Mario Rossi",
+    "contactTelephone": "+390600000001",
+    "alternativeContactTelephone": "+390600000002",
+    "contactSMS": "+393330000001",
+    "contactEMail": "mario.rossi@example.it",
+    "companyName": "Poste Italiane S.p.A.",
+    "additionalAddressInfo1": "Direzione Generale",
+    "additionalAddressInfo2": null,
+    "street": "Viale Europa",
+    "streetNumber": "190",
+    "region": "RM",
+    "city": "Roma",
+    "zipcode": "00144",
+    "countryCode": "IT",
+    "additionalConsigneeInfo": "Consegna presso reception",
+    "gatewayAssigned": "ROM",
+    "pudoID": null
+  },
+  "returnAddress": null,
+  "shipperAddress": {      //mittente straniero con dati GERMANIA e cap preso da elenco
+    "contactName": "Erika Mustermann",
+    "contactTelephone": "+990000000001",
+    "alternativeContactTelephone": "+990000000002",
+    "contactSMS": "+880000000002",
+    "contactEMail": "e.mustermann@muster-company.de",
+    "companyName": "Muster Company",
+    "additionalAddressInfo1": null,
+    "additionalAddressInfo2": null,
+    "street": "Demo street",
+    "streetNumber": "1",
+    "region": null,
+    "city": "Berlin",
+    "zipcode": "88886",
+    "countryCode": "DE",
+    "additionalConsigneeInfo": null,
+    "gatewayAssigned": "GET"
+  },
+  "remunerationAddress": null,
+  "bookingInAddress": null,
+  "deliveryService": null,
+  "cashOnDeliveryService": null,
+  "customsService": null,
+  "hazardousADRServices": [],
+  "consigneePreAdvice": {
+    "smsPreAdvice": false,
+    "eMailPreAdvice": false,
+    "telephonePreAdvice": false
+  },
+  "collis": [
+    {
+      "identifierPalletOrCollo": "C",
+      "weightOfUnit": 15,
+      "boxType": "8",
+      "boxDimensionCategory": "A",
+      "boxId": "99887766551",
+      "europlateBarcode": "12345{{randomValue length=19 type='NUMERIC'}}",
+      "referencedEuroplateBarcode": "123456789012345678901234",
+      "volumetric": null,
+      "consignorsColloBarcode": "CONS1{{randomValue length=8 type='NUMERIC'}}",
+      "length": 33,
+      "width": 44,
+      "height": 55,
+      "volumetricWeight": null,
+      "deliveryPartnerBarcode": "7UW2308{{randomValue length=6 type='NUMERIC'}}", //id_ldv obbligatorio per ogni collo 13 caratteri (da 5U a 8U per internazionali) (W2308 seme contratto)
+      "dispatchPartnerBarcode": "51200000225059136400000031001",
+      "pudoOpeningCode": "1234",
+      "colloFlexField1": null,
+      "colloFlexField2": null,
+      "colloFlexField3": null
+    }
+  ],
+  "hazardousCollis": []
+}

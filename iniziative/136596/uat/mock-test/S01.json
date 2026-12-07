@@ -51,8 +51,8 @@
     "streetNumber": "1",
     "region": null,
     "city": "Berlin",
-    "zipcode": "12345",
-    "countryCode": "IT",
+    "zipcode": "88886",
+    "countryCode": "DE",
     "additionalConsigneeInfo": null,
     "gatewayAssigned": "GET"
   },
