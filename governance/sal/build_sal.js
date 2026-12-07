@@ -558,8 +558,8 @@ function todoSlide(sub, sez, page){
 }
 
 todoSlide("Avvio 2027: switch clienti in produzione, rilasci e completamenti",[
-  {t:"S · SWITCH CLIENTI IN PRODUZIONE — AVVIO DELLE ATTIVITÀ 2027",col:PURPLE,rh:[0.34,0.34,0.42],rows:[
-    {n:"S1",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Passaggio progressivo dei clienti SDA del canale invio file al preadvising in produzione",note:"—",st:"Da avviare"},
+  {t:"S · SWITCH CLIENTI IN PRODUZIONE — AVVIO DELLE ATTIVITÀ 2027",col:PURPLE,rh:[0.42,0.34,0.42],rows:[
+    {n:"S1",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Partire dalle postazioni dei clienti che inviavano i dati IF anche da login IS: con la generazione LDV abilitata ci passerebbero comunque",note:"—",st:"Da avviare"},
     {n:"S2",ini:"138972",comp:"Switch clienti InvioEasy SDA",cont:"Passaggio progressivo dei clienti SDA del canale InvioEasy al preadvising in produzione",note:"—",st:"Da avviare"},
     {n:"S3",ini:"144208",comp:"Switch clienti PDB",cont:"Passaggio progressivo dei clienti PDB (codice in produzione dal 24/10)",note:"In attesa decisione Poste (NA1 144208)",st:"Da avviare"}]},
   {t:"A · SVILUPPI COMPLETATI IN COLLAUDO, DA RILASCIARE IN PRODUZIONE",col:AMBER,rh:[0.56,0.32],rows:[
