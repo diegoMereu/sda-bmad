@@ -394,6 +394,7 @@ Gli interventi della Fase 2 (Gestione file PDB + rif. R7/R10: architettura file 
 
 | Data | Attività | Esito | Note |
 |------|----------|-------|------|
+| 2026-12-07 | **TODO 2027 — D8**: nella slide ogni tipo riporta la procedura di estrazione (`clicon_selez_dati_sew_pre_fil_sub_<tipo>_pp`). | ✅ | — |
 | 2026-12-07 | **TODO 2027 — D8**: componente "Preadvising · sorgenti non standard SDA"; nella slide i tipi A, B, C, M, N, P vanno a capo. | ✅ | — |
 | 2026-12-07 | **TODO 2027 — sezione D rinominata "Nuove attività"** (era "Nuove richieste (backlog)"); D2 impatti: **acquisizione variazioni** (era acquisizione preavviso · console). | ✅ | — |
 | 2026-12-07 | **TODO 2027 — S4 e S5** (Diego): S4 switch definitivo dei palmari portando i canali SDA (NA1 138972); S5 attivazione CR IPER/ILP ❓ (testo ricevuto "attivazione del il…", NA4 138972). Sezione B spostata in pagina 13 per spazio. | ✅ | S5 da confermare ❓ |
