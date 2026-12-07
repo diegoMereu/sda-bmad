@@ -394,6 +394,7 @@ Gli interventi della Fase 2 (Gestione file PDB + rif. R7/R10: architettura file 
 
 | Data | Attività | Esito | Note |
 |------|----------|-------|------|
+| 2026-12-07 | **TODO 2027 — S4 e S5** (Diego): S4 switch definitivo dei palmari portando i canali SDA (NA1 138972); S5 attivazione CR IPER/ILP ❓ (testo ricevuto "attivazione del il…", NA4 138972). Sezione B spostata in pagina 13 per spazio. | ✅ | S5 da confermare ❓ |
 | 2026-12-07 | **TODO 2027 — S1 descrizione** (Diego): proposta di partire dalle postazioni dei clienti che inviavano IF anche da login IS, perché con la generazione LDV abilitata ci passerebbero comunque. | ✅ | Frase finale da completare ❓; descrizioni S2 e S3 da ricevere |
 | 2026-12-07 | **TODO 2027 — D8 pubblicazione del preadvising da canali non standard** (Diego): procedure `clicon_selez_dati_sew_pre_fil_sub_*_pp` tipi A e-commerce ARES web, B UPS Italia, C ritorno amministrativo, M porto assegnato da ERMES, N LDV cartacee porto assegnato, P bancario ❓ (dovrebbe già arrivare da `sew_spedizioni_work` canale BNC). Sezione D su due pagine: TODO alle slide 12-14, Iniziative chiuse alla **15**. | ✅ | Tipo P da verificare ❓ |
 | 2026-12-07 | **144216 — avanzamento 10% → 90%** (Diego) nell'Executive Summary. RAG **rosso invariato** ❓ (da confermare se va rivisto). | ✅ | R3: % confermata da Diego |
