@@ -363,7 +363,7 @@ macroTimeline(2);
     {id:"138972",nm:"Gestione unificata preadvising clienti",rag:AMBER,pct:98,pc:AMBER,hi:["CR InvioEasy: test conclusi \u2014 documentazione di fine test in preparazione"]},
     {id:"144208",nm:"Preadvising Fase 2 \u2014 acquisizione file PDB",rag:GREEN,pct:100,pc:GREEN,hi:"In produzione dal 24/10"},
     {id:"138975",nm:"Comunicazione esiti preadvising al cliente + portali",rag:RED,pct:40,pc:RED,hi:["ICD ricevuti, sviluppi in corso","File esiti: verifiche ed interventi in prod in corso"]},
-    {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:10,pc:RED,hi:[{t:"Test di integrazione in corso in ambiente di sviluppo",nw:1}]}
+    {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:90,pc:RED,hi:[{t:"Test di integrazione in corso in ambiente di sviluppo",nw:1}]}
   ];
   let y=topY+hH;
   rows.forEach((r,i)=>{
@@ -526,11 +526,11 @@ focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fo
   ],11,{rH:0.62});
 
 // ===== 12-13 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
-// Colonna Vincoli: "da definire" finche' non compilata nel .md.
+// Vincoli: solo nel .md (colonna tolta dalla slide il 07/12 su richiesta di Diego).
 function todoSlide(sub, sez, page){
   const s=pres.addSlide(); s.background={color:WHITE};
   header(s,"TODO 2027",sub);
-  const cols=[["",0.35],["#",0.45],["Iniziativa",1.05],["Componente / attività",1.7],["Descrizione",4.05],["Inizio",0.85],["Fine",0.85],["Stato",1.3],["Vincoli",CW-10.6]];
+  const cols=[["",0.35],["#",0.45],["Iniziativa",1.05],["Componente / attività",1.8],["Descrizione",CW-6.65],["Inizio",0.85],["Fine",0.85],["Stato",1.3]];
   const xs=[]; cols.reduce((x,c)=>{xs.push(x); return x+c[1];},M);
   let y=1.45; const tH=0.26, hH=0.28;
   sez.forEach(sc=>{
@@ -545,14 +545,14 @@ function todoSlide(sub, sez, page){
       dot(s,xs[0]+0.1,y+rh/2-0.07,sc.col,0.14);
       [[r.n,{bold:true,color:NAVY}],[r.ini,{bold:true,color:NAVY}],[r.comp,{color:INK}],[desc,{color:INK}],
        [ini0,{color:muted(ini0)?MGRAY:INK,italic:muted(ini0)}],[fin0,{color:muted(fin0)?MGRAY:INK,italic:muted(fin0)}],
-       [r.st,{bold:true,color:sc.col===GRAY?MGRAY:sc.col}],[vin,{color:muted(vin)?MGRAY:INK,italic:muted(vin)}]].forEach(([t,o],j)=>{
+       [r.st,{bold:true,color:sc.col===GRAY?MGRAY:sc.col}]].forEach(([t,o],j)=>{
         s.addText(t,Object.assign({x:xs[j+1]+0.06,y:y,w:cols[j+1][1]-0.1,h:rh,margin:0,fontFace:F,fontSize:8,valign:"middle",lineSpacingMultiple:0.95},o)); });
       s.addShape(pres.shapes.LINE,{x:M,y:y+rh,w:CW,h:0,line:{color:LGRAY,width:0.75}});
       y+=rh;
     });
     y+=0.12;
   });
-  s.addText("Testi sintetizzati: il dettaglio (descrizione, impatti, origine, date, vincoli) è in governance/sal/todo-2027.md.",
+  s.addText("Testi sintetizzati: il dettaglio (descrizione, impatti, origine, date e vincoli) è in governance/sal/todo-2027.md.",
     {x:M,y:y+0.02,w:CW,h:0.28,margin:0,fontFace:F,fontSize:8.5,italic:true,color:MGRAY,valign:"middle"});
   footer(s,page);
 }
