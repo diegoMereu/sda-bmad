@@ -394,6 +394,7 @@ Gli interventi della Fase 2 (Gestione file PDB + rif. R7/R10: architettura file 
 
 | Data | Attività | Esito | Note |
 |------|----------|-------|------|
+| 2026-12-07 | **144208 — Gantt ripulito** (Diego): tolte le attività chiuse da più di due mesi. Asse da **ottobre a gennaio** (era luglio → novembre): spariscono le barre di sviluppo (luglio) e la parte di collaudo precedente; restano coda del collaudo fino al 19/10, produzione 24/10 e switch clienti da pianificare (tratteggio esteso fino al 09/12). Milestone, NA e dettaglio workstream invariati. | ✅ | Interpretazione ❓: pulizia applicata al Gantt |
 | 2026-12-07 | **TODO 2027 — D8**: nella slide ogni tipo riporta la procedura di estrazione (`clicon_selez_dati_sew_pre_fil_sub_<tipo>_pp`). | ✅ | — |
 | 2026-12-07 | **TODO 2027 — D8**: componente "Preadvising · sorgenti non standard SDA"; nella slide i tipi A, B, C, M, N, P vanno a capo. | ✅ | — |
 | 2026-12-07 | **TODO 2027 — sezione D rinominata "Nuove attività"** (era "Nuove richieste (backlog)"); D2 impatti: **acquisizione variazioni** (era acquisizione preavviso · console). | ✅ | — |

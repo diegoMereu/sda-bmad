@@ -453,21 +453,21 @@ focusDetail("138972","Dettaglio workstream","Vergeat · Gentile · Diego Mereu",
 // ===== 144208 : cruscotto (6) + dettaglio (7) — 2ª posizione
 cruscotto("144208","Preadvising Fase 2 \u2014 acquisizione file PDB \u2014 cruscotto", true,
   [
-   {lab:"Acquisizione PDB + Dichiarato-builder",seg:[[0,15,BLUE],[15,110,AMBER],[115,116.5,GREEN],[118,126,GRAY,true]]},
-   {lab:"Validatore BEP",seg:[[0,15,BLUE],[15,110,AMBER],[115,116.5,GREEN],[118,126,GRAY,true]]},
-   {lab:"Integrazione BEP",seg:[[0,15,BLUE],[15,110,AMBER],[115,116.5,GREEN],[118,126,GRAY,true]]},
-   {lab:"Integrazione SAP EM",seg:[[0,15,BLUE],[15,110,AMBER],[115,116.5,GREEN],[118,126,GRAY,true]]},
-   {lab:"File di esiti",seg:[[0,15,BLUE],[15,110,AMBER],[115,116.5,GREEN],[118,126,GRAY,true]]},
-   {lab:"Sviluppo Axway (Poste)",seg:[[8,15,BLUE],[15,110,AMBER],[115,116.5,GREEN],[118,126,GRAY,true]]}
+   {lab:"Acquisizione PDB + Dichiarato-builder",seg:[[0,18,AMBER],[23,24.5,GREEN],[26,69,GRAY,true]]},
+   {lab:"Validatore BEP",seg:[[0,18,AMBER],[23,24.5,GREEN],[26,69,GRAY,true]]},
+   {lab:"Integrazione BEP",seg:[[0,18,AMBER],[23,24.5,GREEN],[26,69,GRAY,true]]},
+   {lab:"Integrazione SAP EM",seg:[[0,18,AMBER],[23,24.5,GREEN],[26,69,GRAY,true]]},
+   {lab:"File di esiti",seg:[[0,18,AMBER],[23,24.5,GREEN],[26,69,GRAY,true]]},
+   {lab:"Sviluppo Axway (Poste)",seg:[[0,18,AMBER],[23,24.5,GREEN],[26,69,GRAY,true]]}
   ],
-  [{d:"19/10",day:110,rag:GREEN,desc:"UAT completato \u00b7 collaudo concluso"},{d:"24/10",day:115,rag:GREEN,desc:"Codice rilasciato in produzione"},{d:"da definire",rag:AMBER,desc:"Switch clienti \u2014 in attesa decisione Poste su attivazione di un cliente"}],
+  [{d:"19/10",day:18,rag:GREEN,desc:"UAT completato \u00b7 collaudo concluso"},{d:"24/10",day:23,rag:GREEN,desc:"Codice rilasciato in produzione"},{d:"da definire",rag:AMBER,desc:"Switch clienti \u2014 in attesa decisione Poste su attivazione di un cliente"}],
   [{n:1,rag:RED,voce:"Poste: decidere se attivare un cliente (avvio switch)",owner:"Poste",impatto:"Blocca l'avvio dello switch clienti (codice gi\u00e0 in produzione dal 24/10)"},
    {n:4,rag:BLUE,voce:"Caricamento e validazione DDT \u2014 da lavorare sotto altra iniziativa",owner:"ACN",impatto:"Funzionalit\u00e0 residua post UAT"},
    {n:5,rag:BLUE,voce:"Propagazione errori multipli su file feedback, configurabile per cliente",owner:"ACN",impatto:"Funzionalit\u00e0 residua post UAT"},
    {n:7,rag:BLUE,voce:"Riportare campo relativo a errore verificato su sistema esterno",owner:"ACN",impatto:"Funzionalit\u00e0 residua post UAT"}],
   6,0.20, null, null,
   [{rag:AMBER,voce:"Sistema BEP",owner:"Fenaroli / BEP",crit:"Alta",stato:"Implementato tramite reverse engineering codice mediation"}],
-  {span:130,grid:[["Lug",0],["Ago",31],["Set",62],["Ott",92],["Nov",123]]}, 0.22);
+  {span:92,grid:[["Ott",0],["Nov",31],["Dic",61],["Gen",92]]}, 0.22);
 
 focusDetail("144208","Dettaglio workstream","Vergeat \u00b7 Gentile \u00b7 Paolo Fenaroli","X10 (codice in produzione 24/10 \u00b7 switch in attesa di Poste)",chips208,
   [
