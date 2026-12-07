@@ -569,20 +569,20 @@ todoSlide("Avvio 2027: switch clienti in produzione e rilasci",[
     {n:"A2",ini:"Cross-iniziativa",comp:"ce-stradario 26.11.05",cont:"Fix ed enhancement",note:"—",st:"Da rilasciare"}]}
 ],12);
 
-todoSlide("Completamenti, sviluppi da autorizzare e nuove richieste",[
+todoSlide("Completamenti, sviluppi da autorizzare e nuove attività",[
   {t:"B · SVILUPPI GIÀ IN PRODUZIONE, DA COMPLETARE",col:AMBER,rh:[0.44],rows:[
     {n:"B1",ini:"144208",comp:"ce-stradario 26.11.03",cont:"Normalizzatore evoluto: nuova chiamata al servizio GeoPlus, normalizzazione per cliente",note:"Autenticazione GeoPlus non terminata; accesso al topic tt2.precedimi",st:"In prod., da completare"}]},
   {t:"C · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.36,0.36],rows:[
     {n:"C1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
     {n:"C2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]},
-  {t:"D · NUOVE RICHIESTE (BACKLOG)",col:GRAY,rh:[0.56,0.56,0.36,0.36],rows:[
+  {t:"D · NUOVE ATTIVITÀ",col:GRAY,rh:[0.56,0.56,0.36,0.36],rows:[
     {n:"D1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"},
-    {n:"D2",ini:"da assegnare",comp:"Acquisizione preavviso · console",cont:"Variazioni del preavviso: ripercorrono il processo, nuova normalizzazione dell'indirizzo, tracciate in console (aperti: tenuta normalizzazione, ruolo arricchimento, cosa si può variare)",note:"Esterna · origine PCL",vin:"Convocare impianti/hub, filiali, palmari, ttREPO",st:"Da pianificare"},
+    {n:"D2",ini:"da assegnare",comp:"Acquisizione variazioni",cont:"Variazioni del preavviso: ripercorrono il processo, nuova normalizzazione dell'indirizzo, tracciate in console (aperti: tenuta normalizzazione, ruolo arricchimento, cosa si può variare)",note:"Esterna · origine PCL",vin:"Convocare impianti/hub, filiali, palmari, ttREPO",st:"Da pianificare"},
     {n:"D3",ini:"da assegnare",comp:"Console · state-machine-handler · bff",cont:"Recupero e riprocesso del preavviso, fruibile anche dalla console di monitoraggio",note:"Interna (noi, GA, utente)",vin:"da definire",st:"Da pianificare"},
     {n:"D4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"}]}
 ],13);
 
-todoSlide("Nuove richieste (segue)",[
+todoSlide("Nuove attività (segue)",[
   {t:"D · NUOVE RICHIESTE (BACKLOG) \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36,0.56],rows:[
     {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
     {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},

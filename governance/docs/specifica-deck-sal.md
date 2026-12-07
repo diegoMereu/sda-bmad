@@ -45,7 +45,7 @@ RAG: verde=on track, ambra=a rischio, rosso=critico, grigio=non avviato.
 - Funzione `todoSlide(sub, sez, page)`, tre pagine: **12** = S switch clienti (avvio attività 2027, S1-S5) + A; **13** = B + C + D1-D4; **14** = D5-D8 ("segue").
 - Blocchi tabellari, uno per sezione: titolo di sezione (10pt blu maiuscolo) · testata navy (h 0.28) · righe a font 8 con fondo alternato TINT.
 - Colonne: dot · **#** (0.45) · **Iniziativa** (1.05) · **Componente / attività** (1.8) · **Descrizione** (resto, ~5.6; eventuale nota o "da completare" accodata con " · ") · **Inizio** (0.85) · **Fine** (0.85) · **Stato** (1.3). Date "da definire" in grigio corsivo; nei dati della riga `da`, `a`. I **Vincoli** stanno solo nel .md (tolti dalla slide il 07/12).
-- Dot e colore dello stato per sezione: **S** switch clienti, da avviare = PURPLE · **A** da rilasciare = AMBER · **B** in produzione, da completare = AMBER · **C** da autorizzare = BLUE · **D** nuove richieste, da pianificare = GRAY.
+- Dot e colore dello stato per sezione: **S** switch clienti, da avviare = PURPLE · **A** da rilasciare = AMBER · **B** in produzione, da completare = AMBER · **C** da autorizzare = BLUE · **D** nuove attività, da pianificare = GRAY.
 - Altezza riga in `rh` (0.32-0.36 una o due righe, 0.56 tre righe). Al 04/12 la pagina 12 arriva a y≈6.15, la 13 a y≈4.35: se si sfora il footer (y=7.02) spostare sezioni fra le due pagine.
 
 ## Slide 15 — Iniziative chiuse
