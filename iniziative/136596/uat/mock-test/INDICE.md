@@ -46,5 +46,25 @@ Un file per scenario, stesso formato del mock base. Generati da `../genera_mock_
 | S43.json | Multi-collo, primo europlate vuoto |
 | S44.json | Multi-collo, consignor ed europlate vuoti |
 | S45.json | entranceTimestamp assente |
+| S50.json | Destinatario senza citta (city vuota) |
+| S51.json | Destinatario senza CAP (zipcode vuoto) |
+| S52.json | Destinatario assente (consigneeAddress null) |
+| S53.json | deliveryPartnerBarcode assente sul collo |
+| S54.json | numberOfHandlingUnits 3 con 2 colli |
+| S55.json | Mittente assente (shipperAddress null) |
+| S56-companyName.json | Mittente con companyName vuoto |
+| S56-zipcode.json | Mittente con zipcode vuoto |
+| S56-city.json | Mittente con city vuoto |
+| S56-street.json | Mittente con street vuoto |
+| S56-countryCode.json | Mittente con countryCode vuoto |
+| S57-companyName.json | Destinatario con companyName vuoto |
+| S57-street.json | Destinatario con street vuoto |
+| S57-countryCode.json | Destinatario con countryCode vuoto |
+| S58-companyName.json | Destinatario con companyName troppo lungo (45 caratteri) |
+| S58-streetNumber.json | Destinatario con streetNumber troppo lungo (8 caratteri) |
+| S58-city.json | Destinatario con city troppo lungo (40 caratteri) |
+| S59-weightOfUnit.json | Collo con weightOfUnit 10000 kg |
+| S59-length.json | Collo con length 1000 cm |
+| S59-collis.json | collis null (numberOfHandlingUnits 1) |
 | S60.json | Dogana 500.00 EUR, mittente con citta e CAP svizzeri (countryCode IT) |
 | S61.json | Dogana 500.00 CHF, mittente con citta e CAP svizzeri (countryCode IT) |

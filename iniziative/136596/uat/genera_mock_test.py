@@ -251,6 +251,45 @@ def s45():
     return s
 
 
+def campo(indirizzo, chiave, valore):
+    """spedizione monocollo con un campo di consigneeAddress/shipperAddress forzato"""
+    s = spedizione()
+    s[indirizzo][chiave] = valore
+    return s
+
+
+def s53():
+    s = spedizione()
+    del s["collis"][0]["deliveryPartnerBarcode"]
+    return s
+
+
+def s54():
+    s = spedizione((3, 5))
+    s["numberOfHandlingUnits"] = 3
+    return s
+
+
+# oltre i limiti del validatore (ragione sociale 40, civico 4, localita 30, cfr. S05)
+LUNGHI = {
+    "companyName": "Azienda Fittizia Di Prova Con Nome Lungo Srls",
+    "streetNumber": "1234/BIS",
+    "city": "Citta Fittizia Di Prova Estesa Ulteriore",
+}
+assert [len(v) for v in LUNGHI.values()] == [45, 8, 40]
+
+
+def s59(variante):
+    if variante == "weightOfUnit":
+        return spedizione((10000,))
+    s = spedizione()
+    if variante == "length":
+        s["collis"][0]["length"] = 1000
+    else:
+        s["collis"] = None  # numberOfHandlingUnits resta 1
+    return s
+
+
 def dogana(valuta):
     s = spedizione()
     s["shipperAddress"].update(city="Zurich", zipcode="80010", street="Teststrasse")
@@ -312,13 +351,31 @@ add("S42", "europlateBarcode = \"0\"", barcode((15,), c0=("europlateBarcode", "0
 add("S43", "Multi-collo, primo europlate vuoto", barcode(M3, c0=("europlateBarcode", "")))
 add("S44", "Multi-collo, consignor ed europlate vuoti", s44())
 add("S45", "entranceTimestamp assente", s45())
+# F - dati anomali: un file per spedizione
+add("S50", "Destinatario senza citta (city vuota)", campo("consigneeAddress", "city", ""))
+add("S51", "Destinatario senza CAP (zipcode vuoto)", campo("consigneeAddress", "zipcode", ""))
+add("S52", "Destinatario assente (consigneeAddress null)", spedizione(consigneeAddress=None))
+add("S53", "deliveryPartnerBarcode assente sul collo", s53())
+add("S54", "numberOfHandlingUnits 3 con 2 colli", s54())
+add("S55", "Mittente assente (shipperAddress null)", spedizione(shipperAddress=None))
+for k in ("companyName", "zipcode", "city", "street", "countryCode"):
+    add("S56-" + k, "Mittente con %s vuoto" % k, campo("shipperAddress", k, ""))
+for k in ("companyName", "street", "countryCode"):
+    add("S57-" + k, "Destinatario con %s vuoto" % k, campo("consigneeAddress", k, ""))
+for k, v in LUNGHI.items():
+    add("S58-" + k, "Destinatario con %s troppo lungo (%d caratteri)" % (k, len(v)),
+        campo("consigneeAddress", k, v))
+add("S59-weightOfUnit", "Collo con weightOfUnit 10000 kg", s59("weightOfUnit"))
+add("S59-length", "Collo con length 1000 cm", s59("length"))
+add("S59-collis", "collis null (numberOfHandlingUnits 1)", s59("collis"))
 add("S60", "Dogana 500.00 EUR, mittente con citta e CAP svizzeri (countryCode IT)", dogana("EUR"))
 add("S61", "Dogana 500.00 CHF, mittente con citta e CAP svizzeri (countryCode IT)", dogana("CHF"))
 
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 for id_, (desc, s) in SC.items():
-    assert s["numberOfHandlingUnits"] == len(s["collis"])
+    if id_ not in ("S54", "S59-collis"):  # conteggio incoerente voluto
+        assert s["numberOfHandlingUnits"] == len(s["collis"])
     (out / ("%s.json" % id_)).write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 righe = ["# Mock di test EURODIS (S01-S61)", "",
          "Un file per scenario, stesso formato del mock base. Generati da `../genera_mock_test.py`.", "",
