@@ -39,8 +39,8 @@ Le procedure fanno anche altre scritture, che non si portano nel nuovo processo:
 - **B**: variazione del contrassegno su `var_ldv_online_out_tot` (`V07`), quando l'LDV è già in `ana`;
 - **B, C, M**: evento 81 su `ft_evento` per il cliente in blocco.
 
-Le procedure leggono `clicon_sew_fil_log` ma non lo chiudono: `data_fine_elab` lo scrive il chiamante, che non è nel
-repo (punto aperto PA-1).
+Le procedure leggono `clicon_sew_fil_log` ma non lo chiudono: `data_fine_elab` lo scrive il timer che le lancia. Il
+nuovo flusso non ne dipende (DP-9).
 
 ### 1.2 Quanto della logica delle procedure è vivo
 
@@ -74,33 +74,36 @@ Il nuovo processo non deve replicare quattro cose:
 Informix (tabelle sorgente B, C, M, N)
    │  producer-sew-sped, istanza "integrazioni" (stesso jar, properties dedicate)
    ▼
-preadvising.pre-enrichment        canale = IS, id_canale = UPS | RAM | PAE | PAC
+preadvising.pre-enrichment        canale = SDA_INT (NUOVO), id_canale = UPS | RAM | PAE | PAC
    ▼
-ce-dichiarato-validatore          flusso TFI (come BNC): controllo LDV e duplicati, niente regole
+ce-dichiarato-validatore          flusso TFI (come MYSDA/SDA_WS): controllo LDV e duplicati, niente regole
    ▼
-ce-dichiarato-orchestratore       canale IS: check-ldv + normalizzazione (configurazione esistente)
+ce-dichiarato-orchestratore       canale SDA_INT: check-ldv + normalizzazione (come IS)
    ▼
 preadvising.completed
    ▼
-ce-dichiarato-smistatore          id_canale di integrazione → nuova azione "sda-integrazioni"
+ce-dichiarato-smistatore          canale SDA_INT → nuova azione "sda-integrazioni"
    ├──► preadvising.completed.sda.integrazioni  (NUOVO topic)
    │        ▼
    │     consumer-sew_sped, istanza "integrazioni" (stesso jar, kafka.tabella dedicata)
    │        ▼
    │     sew_spedizioni_integrazioni  (NUOVA tabella)
-   └──► palmari (ramo esistente, sostituisce ana_ldv_online_out_tot)
+   └──► palmari REALI (SDA_INT non è in CANALI_BS_PALMARI; sostituisce ana_ldv_online_out_tot)
 ```
 
 ### 2.1 Decisioni di progetto
 
 | # | Decisione | Motivo |
 |---|---|---|
-| DP-1 | **Canale `IS` + un `id_canale` per fonte**: `UPS` (B), `RAM` (C), `PAE` (M), `PAC` (N) | È lo schema già usato per `BNC` (bancario, ex sub_p). Così il validatore usa il flusso TFI, che **non applica le regole** (queste fonti non hanno cliente né contratto) e controlla solo LDV e duplicati. L'orchestratore applica i passi di IS senza modifiche. `id_canale` è `varchar(3)` in `sew_spedizioni`: i codici stanno in 3 caratteri |
+| DP-1 | **Canale dedicato `SDA_INT` + un `id_canale` per fonte**: `UPS` (B), `RAM` (C), `PAE` (M), `PAC` (N). Decisione di Diego, 10/12/2026 | Un canale proprio rende queste fonti configurabili da sole lungo tutta la catena. Il caso concreto sono i palmari: IS va sul topic della business simulation, `SDA_INT` può andare subito sui palmari reali. Il validatore le manda sul flusso TFI per canale, come MYSDA e SDA_WS: niente regole (queste fonti non hanno cliente né contratto), solo controllo di LDV e duplicati. L'`id_canale` distingue la fonte. È `varchar(3)` in `sew_spedizioni`, quindi i codici stanno in 3 caratteri |
 | DP-2 | **Stesso codice di producer e consumer, istanze nuove** | Il producer è già guidato da query in properties e mappa le colonne per nome. Il consumer sceglie già la tabella da `kafka.tabella`. Un modulo copiato duplicherebbe circa 7.000 righe, con le relative segnalazioni Sonar |
 | DP-3 | **Una SELECT per fonte, che restituisce le colonne con gli alias del producer** | La logica viva delle procedure (§1.2) si esprime in SQL. Il resto lo fanno la catena e il consumer |
 | DP-4 | **Watermark per fonte in `properties_pt_online`**, come per `cli_dati_stampa_tf` | Meccanismo già presente nel producer (`${data_ins}`). Sostituisce il periodo di `clicon_sew_fil_log` |
 | DP-5 | **Un messaggio per LDV.** I duplicati li ferma il validatore (`099 Ldv presente`). La tabella ha un indice unico su `id_ldv` | Oggi la protezione è il `NOT EXISTS` su `ana`. Nel nuovo processo la protezione è il controllo duplicati del flusso TFI (`TfiFlussoHandler.isDuplicato`: stesso `id_ldv` su un `id_preadvising` diverso, con stato diverso da 2) |
 | DP-6 | **Nuovo topic dedicato** invece di `preadvising.completed.sda` | Su `completed.sda` il consumer attuale tratta i messaggi senza `id_file` come dati nati su ERMES: aggiorna `sew_spedizioni_work` o `sew_spedizioni`, oppure li inserisce lì. Le integrazioni invece devono finire solo in `sew_spedizioni_integrazioni` |
+| DP-7 | **Blocco cliente verificato dal producer prima dell'invio** (M). Decisione di Diego, 10/12/2026 | Nella catena nessun passo controlla il blocco per queste fonti. La procedura M lo faceva prima di scrivere. Dettaglio al §3.5 |
+| DP-8 | **Sticker di M come eventi separati**: un messaggio per la LDV madre e uno per ogni sticker, con `id_ldv_madre`. Decisione di Diego, 10/12/2026 | Ogni LDV ha la propria storia di preadvising e la propria riga in tabella |
+| DP-9 | **La lettura a valle di `sew_spedizioni_integrazioni` è una fase successiva.** Lo schedulatore delle procedure non serve al progetto: il producer ha una schedulazione propria | Decisioni di Diego, 10/12/2026 |
 
 ---
 
@@ -129,10 +132,12 @@ ce-dichiarato-smistatore          id_canale di integrazione → nuova azione "sd
 | P-1 | Il ripiego "colonna mancante" sostituisce `data_ins` con `data_ins_dt` in tutto il testo SQL. Va limitato alla parola intera (regex `\bdata_ins\b`, e viceversa), oppure reso disattivabile (`query.fallback.enabled`, default `true`) | `QueriesManagerDao.getRecordsToSend`, r.113-123 | Su M trasformerebbe `data_ins_dati` in `data_ins_dtati` |
 | P-2 | Pari merito sul watermark: se il lotto è pieno (righe = `batch.size`), il watermark va portato al massimo `data_ins` **strettamente minore** dell'ultimo letto, non all'ultimo | `App.runProducer` + `RecordsToSend` | Con `FIRST n` e `> ${data_ins}`, le righe con lo stesso timestamp oltre il lotto si perderebbero. Le righe rilette verrebbero scartate dal validatore come `099` |
 | P-3 | (Solo se serve, vedi PA-4) Arricchimento per record con le procedure Informix, tramite `CallableStatement`. Si attiva per fonte con `select.query.<nome>.arricchimento=prodotto,vendita`. `prodotto` chiama `Db_Id_Prodotto(id_ldv,'','')` e valorizza `codice_prodotto`. `vendita` chiama `db_CercaVendita_6007415_CENV(id_ldv,'','','01','CLICON_SEW')` e valorizza `cliente.id_postazione` e `cliente.codice_contratto` | `QueriesManagerDao.mapRowToTopic` | Replica prodotto, postazione e contratto delle procedure senza riscriverne la logica. Le posizioni delle uscite vanno prese dal sorgente delle procedure, che non è nel repo |
-| P-4 | Nel log `Topic inviato` aggiungere `id_canale` | `App.runProducer` | Rende rintracciabile la fonte nei log |
+| P-4 | Nel log `Topic inviato` aggiungere `canale` e `id_canale` | `App.runProducer` | Rende rintracciabile la fonte nei log |
+| P-5 | **Canale dalla SELECT**: se il ResultSet ha la colonna `canale`, il suo valore sostituisce il default (`IS`, oppure `IF` per `CLI_DATI_STAMPA_TF`). Va applicato prima della regola su `WS`/`MYS`/`IWN`, che resta com'è. `flag_autoproduttore` resta `S` | `QueriesManagerDao.mapRowToTopic` r.309-331 | Le SELECT del §4 espongono `'SDA_INT' AS canale`. Le query esistenti non hanno quella colonna, quindi il loro comportamento non cambia |
+| P-6 | **Controllo del blocco cliente prima dell'invio**, attivabile per fonte con `select.query.<nome>.blocco-cliente=true` (attivo per M). Nel ciclo che cerca le query, le chiavi di supporto (`.blocco-cliente`, `.arricchimento`) vanno saltate come già si fa per `.table`. Oggi verrebbero lette come query e scartate con un WARN | `QueriesManagerDao.mapRowToTopic` + nuova costante SQL in `AppConstants`; ciclo delle sorgenti in `App.runProducer` r.65-70 | Vedi §3.5 |
 
 **Cosa non serve modificare:**
-- **Canale e `id_canale`**: arrivano dalla SELECT (`'UPS' AS id_canale`), e `canale = IS` è già il default.
+- **`id_canale`**: arriva dalla SELECT (`'UPS' AS id_canale`) e il producer lo legge già.
 - **Mappatura di mittente, destinatario, collo e contrassegno**: basta usare gli alias giusti.
 
 Le SELECT del §4 rispettano due vincoli del consumer:
@@ -164,6 +169,7 @@ Esempio per la prima istanza:
 <entry key="select.query.ram.table">INT_CCO_ANAGRAFICA</entry>
 <entry key="select.query.pae">SELECT FIRST ? * FROM ( ... ) (§4.3)</entry>
 <entry key="select.query.pae.table">INT_STAMPA_LDV_PA</entry>
+<entry key="select.query.pae.blocco-cliente">true</entry>
 ```
 
 Le classi del watermark hanno il prefisso `INT_`. Così non si confondono con eventuali altre istanze e non attivano i
@@ -176,9 +182,9 @@ vanno quindi inserite a mano, con l'istante dal quale le procedure smettono di g
 
 | Campo del tracciato | Valore |
 |---|---|
-| `canale` | `IS` |
+| `canale` | `SDA_INT` |
 | `id_canale` | `UPS`, `RAM`, `PAE` o `PAC` |
-| `flag_autoproduttore` | `S` (default del producer per IS; il consumer integrazioni non lo usa) |
+| `flag_autoproduttore` | `S` (default del producer; il consumer integrazioni non lo usa) |
 | `id_preadvising` | UUID; è anche l'header `traceId` |
 | `id_file` | assente (header `fileId` vuoto) |
 | `spedizione.flag_stampa_ldv` | `N` |
@@ -186,8 +192,59 @@ vanno quindi inserite a mano, con l'istante dal quale le procedure smettono di g
 | `consegna.contactless` | `N` |
 | `collo.articolo` | un articolo vuoto (comportamento attuale del producer) |
 
-Importi in **euro** e peso in **kg**, come su `pre-enrichment` per il canale IS (`UNITA_PESO_CANALI_KG` contiene già
-IS). Vedi `contesto/pesi-importi.md` e PA-9.
+Importi in **euro** e peso in **kg**, come su `pre-enrichment` per i canali SDA. `SDA_INT` va aggiunto a
+`UNITA_PESO_CANALI_KG` del validatore (§5). Vedi `contesto/pesi-importi.md` e PA-9.
+
+### 3.5 Blocco cliente prima dell'invio (P-6)
+
+Si applica alle fonti con il cliente pagante in `id_anagrafico_cen`. È attivo per M, come nella procedura (r.670-710).
+N ha il cliente, ma la sua procedura non faceva il controllo: si può attivare con la stessa proprietà, se si decide
+così. B e C non hanno cliente.
+
+**Controllo**, per ogni riga e prima della mappatura nel messaggio:
+
+```sql
+SELECT FIRST 1 'x' FROM cen_blocchi_cliente_attivi
+ WHERE id_anagrafico = ? AND data_a IS NULL AND id_livello = '001'
+```
+
+La procedura considerava bloccato il cliente anche con un blocco sulla vendita della LDV: `cen_vendite_blocchi` con
+`id_vendita = CENV_id_vendita` e `data_a` vuota. Quel controllo richiede `id_vendita` da `db_CercaVendita`, quindi si
+aggiunge solo se è attivo l'arricchimento `vendita` (P-3).
+
+Il risultato si tiene in cache per `id_anagrafico` durante l'esecuzione, come la cache CCR esistente. Un errore non va
+in cache: si ritenta al record successivo.
+
+**Se il cliente è in blocco**, il messaggio parte comunque, così i palmari sanno che non va consegnata, con gli stessi
+valori della procedura:
+
+| Campo | Valore |
+|---|---|
+| `mittente.indirizzo`, `mittente.localita` | `CLIENTE IN BLOCCO SERVIZIO` |
+| `mittente.referente`, `cap`, `provincia`, `codice_nazione`, `telefono`, `cellulare`, `email`, `note1`, `note2` | vuoti |
+| `destinatario.indirizzo`, `destinatario.localita` | `CLIENTE IN BLOCCO SERVIZIO` |
+| `destinatario.referente`, `cap`, `provincia`, `codice_nazione`, `telefono`, `fax`, `cellulare`, `email`, `note1`, `note2` | vuoti |
+| `consegna.note` | `NON CONSEGNABILE, AFFIDARE LA SPEDIZIONE AL PERSONALE DI UPA`, senza prefisso CCR (la procedura lo sovrascriveva) |
+| `consegna.codice_servizio_accessorio` | `BLS` (verso SEW; in `ana` la procedura lo riportava a null) |
+
+Le ragioni sociali di mittente e destinatario restano, come nella procedura.
+
+**Evento 81:** la procedura scriveva anche `ft_evento` (stato 81, origine `SE`) se non c'era già. La proposta è che lo
+scriva il producer, con la stessa guardia `NOT EXISTS` e solo dopo l'invio riuscito del messaggio:
+
+```sql
+-- 1) controllo
+SELECT FIRST 1 'x' FROM ft_evento WHERE lettera_di_vettura = ? AND id_stato = 81
+-- 2) solo se il controllo non trova righe (stessi valori della procedura, r.708)
+INSERT INTO ft_evento VALUES (0, 81, ?, CURRENT, 'SE', '')
+```
+
+Da confermare (PA-8 bis): l'evento va bene sulla LDV madre e su ogni sticker. Oggi la procedura lo scriveva sulla LDV del
+ciclo, che con gli sticker era l'ultimo sticker.
+
+**Problema da gestire con l'indirizzo vuoto:** con CAP e località sostituiti, la normalizzazione e `cliRecgiro` del
+consumer non trovano filiale e giro. È lo stesso effetto della procedura, ma va verificato che la catena non scarti il
+messaggio (T-11).
 
 ---
 
@@ -199,6 +256,7 @@ senza apici (li mette il producer), `?` = `batch.size`.
 Su tutte le fonti si applicano queste regole:
 - la colonna usata come watermark si espone come `data_ins`;
 - il limite `<= CURRENT - 1 UNITS MINUTE` evita di leggere righe ancora in inserimento nello stesso secondo;
+- ogni SELECT espone `'SDA_INT' AS canale` (letto dal producer con P-5) accanto a `id_canale`;
 - maiuscolo e `` ` `` → `'` si replicano come facevano le procedure;
 - `db_pul_*` non si replica (§1.2).
 
@@ -206,6 +264,7 @@ Su tutte le fonti si applicano queste regole:
 
 ```sql
 SELECT FIRST ?
+       'SDA_INT'                                                AS canale,
        'UPS'                                                    AS id_canale,
        TRIM(a.z_label)                                          AS id_ldv,
        CASE WHEN NVL(TRIM(a.shipment_package_ccl_quantity),'') IN ('','0','1')
@@ -270,6 +329,7 @@ ORDER BY a.data_ins
 
 ```sql
 SELECT FIRST ?
+       'SDA_INT'                                     AS canale,
        'RAM'                                         AS id_canale,
        a.id_ldv_pa                                   AS id_ldv,
        'RITORNO AMMINISTRATIVO'                      AS cod_servizio,
@@ -323,7 +383,8 @@ ORDER BY a.data_stampa
 
 ```sql
 SELECT FIRST ? * FROM (
-  SELECT 'PAE'                                       AS id_canale,
+  SELECT 'SDA_INT'                                   AS canale,
+         'PAE'                                       AS id_canale,
          a.ldv                                       AS id_ldv,
          ''                                          AS id_ldv_madre,
          a.data_ins_dati                             AS data_ins,
@@ -366,7 +427,7 @@ SELECT FIRST ? * FROM (
   UNION ALL
 
   -- sticker: stesse espressioni del ramo sopra, cambiano solo id_ldv e id_ldv_madre
-  SELECT 'PAE', s.sticker, a.ldv, a.data_ins_dati, ...
+  SELECT 'SDA_INT', 'PAE', s.sticker, a.ldv, a.data_ins_dati, ...
   FROM stampa_ldv_pa a
   JOIN stampa_ldv_pa_sticker s ON s.ldv = a.ldv AND NVL(s.sticker,'') <> ''
   JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
@@ -381,20 +442,21 @@ ORDER BY data_ins
 - **`isnumber`** è la UDF del DB. Restituisce 0 quando la stringa **è** numerica (r.462, 1104-1110), quindi passano
   solo gli id ritiro numerici, come oggi.
 - **Prefisso `CCR - `**: lo aggiunge il producer da `id_anagrafico_cen` (§3.1).
-- **Sticker: madre più un messaggio per ogni sticker**, con `id_ldv_madre`. Così si comportava la tabella SEW.
-  - In `ana` la procedura scriveva solo l'ultimo sticker al posto della madre (r.817-828, anomalia).
-  - Va confermato (PA-5).
-- **Comportamenti della procedura che la SELECT non replica:**
-  - il ciclo interno della procedura rilegge tutte le LDV del ritiro senza filtro di data (r.568). La SELECT lavora
-    riga per riga, con il watermark;
-  - il cliente in blocco (indirizzi sostituiti con `CLIENTE IN BLOCCO SERVIZIO`, evento 81) non è nella SELECT: PA-8.
+- **Sticker come eventi separati** (DP-8): un messaggio per la madre e uno per ogni sticker, con `id_ldv_madre`. Così
+  si comportava la tabella SEW. In `ana` la procedura scriveva solo l'ultimo sticker al posto della madre
+  (r.817-828, anomalia).
+- **Ciclo interno della procedura**: rilegge tutte le LDV del ritiro senza filtro di data (r.568). La SELECT non lo
+  replica: lavora riga per riga, con il watermark.
+- **Cliente in blocco**: non è nella SELECT. Lo controlla il producer prima dell'invio (P-6, §3.5), con
+  `select.query.pae.blocco-cliente=true`.
 - **`id_cliente`**: non è esposto. La procedura scriveva `''`. Se serve, la scelta è fra `b.id_cliente_pa` e
-  `c.codice_cliente` (PA-8).
+  `c.codice_cliente` (PA-17).
 
 ### 4.4 N – LDV cartacee in porto assegnato (`id_canale = PAC`)
 
 ```sql
-SELECT 'PAC'                                          AS id_canale,
+SELECT 'SDA_INT'                                      AS canale,
+       'PAC'                                          AS id_canale,
        sp.lettera_di_vettura                          AS id_ldv,
        r.data_ritiro                                  AS data_ins,
        'PORTO ASSEGNATO'                              AS cod_servizio,
@@ -465,8 +527,9 @@ ORDER BY r.data_ritiro
 
 ## 5. Validatore (`ce-dichiarato-validatore`)
 
-Il flusso TFI (`TfiFlussoHandler`) si sceglie da `id_canale` (`CanaleFlussoResolver.isIdCanaleTfi`). Per ogni
-messaggio fa quattro cose:
+Il flusso TFI (`TfiFlussoHandler`) si sceglie in `CanaleFlussoResolver.resolve`. Oggi ci arrivano gli `id_canale`
+elencati in `ID_CANALI` (`TFI`, `TWS`, `BNC`) e i canali `MYSDA`, `SDA_WS`, `INVIO_WEB`. Per ogni messaggio fa
+quattro cose:
 - controlla che l'LDV ci sia (errore `098`);
 - controlla i duplicati (errore `099`);
 - emette l'evento `PREAD_EMESSO`;
@@ -474,42 +537,47 @@ messaggio fa quattro cose:
 
 | Modifica | Dove |
 |---|---|
-| Aggiungere `UPS,RAM,PAE,PAC` a `ID_CANALI` | values `.helm`, `deploy-svil`, `deploy-coll`; default in `application.yaml` (`config.id-canali`) e nel `@Value` di `CanaleFlussoResolver` |
+| `SDA_INT` instradato sul flusso TFI, come `MYSDA`. Proposta: portare i canali TFI in configurazione (`config.canali-tfi`, env `CANALI_TFI`, default `MYSDA,SDA_WS,INVIO_WEB,SDA_INT`) invece di aggiungere un'altra costante nel codice | `CanaleFlussoResolver.resolve` r.38-42; `application.yaml`; values `.helm`, `deploy-svil`, `deploy-coll` |
+| Aggiungere `SDA_INT` a `UNITA_PESO_CANALI_KG`. Senza, `peso_grammi` non viene valorizzato | `application.yaml` (`unita-peso.canali-kg`), values |
+| `aggregateType`: il default è già `ldv` e va bene. Per chiarezza si può aggiungere il `case "SDA_INT" -> "ldv"` | `FlussoHandler.resolveAggregateType`, `MacchinaStatiService` |
 
-Nessun'altra modifica:
-- `canale = IS` è già in `UNITA_PESO_CANALI_KG`;
-- per IS l'`aggregateType` è già `ldv` (`FlussoHandler.resolveAggregateType`, `MacchinaStatiService`);
-- la regola "Canale non valido" di `dominio-rules.drl` non si applica, perché il flusso TFI non esegue regole.
+Gli `id_canale` (`UPS`, `RAM`, `PAE`, `PAC`) **non** vanno in `ID_CANALI`: basta il canale.
 
-## 6. `ce-dichiarato-ldv` e orchestratore
+La regola "Canale non valido" di `dominio-rules.drl` non si applica, perché il flusso TFI non esegue regole.
+
+## 6. `ce-dichiarato-ldv`, orchestratore e monitoraggio
 
 | Servizio | Modifica | Dove |
 |---|---|---|
-| `ce-dichiarato-ldv` | Aggiungere i 4 `id_canale` a `isPreadvisingPortali`, che oggi elenca costanti cablate (`TFI`, `TWS`, `BNC`). Si consiglia di portare l'elenco in configurazione, allineato a `ID_CANALI` del validatore | `kafka/consumer/KafkaConsumer.java` r.233-240 |
-| `ce-dichiarato-ldv` | `ID_CANALI_TFI` (solo per il tag delle metriche) | `util/TraceUtil.java` r.416 |
-| orchestratore | `ID_CANALI_TFI` (solo per il tag delle metriche) | `OrchestratoreService.java` r.824 |
-| orchestratore | Nessuna modifica ai passi: IS ha già `check-ldv` + `normalizzazione` | `application.yaml` (`azioni.mappings.IS`) |
+| `ce-event-handler-monitoring` | `MONITORING_FILTRO_CANALE_ALLOWED` += `SDA_INT`, altrimenti gli eventi di queste fonti non compaiono nel monitoraggio | values `.helm`, svil, coll; default in `application.yaml` r.52 |
+| `ce-dichiarato-ldv` | Aggiungere `SDA_INT` a `isPreadvisingPortali`, accanto a `MYSDA`, `SDA_WS`, `INVIO_WEB` (oggi costanti nel codice). Così l'LDV fornita segue `processEventoSemplificato` | `kafka/consumer/KafkaConsumer.java` r.36-39, 233-240 |
+| `ce-dichiarato-ldv` | `CANALI_TFI` += `SDA_INT` (tag delle metriche) | `util/TraceUtil.java` r.417 |
+| orchestratore | Passi del canale: `azioni.mappings.SDA_INT` con `check-ldv` e `normalizzazione`, come IS | `application.yaml` r.65-99 |
+| orchestratore | `CANALI_TFI` += `SDA_INT` (tag delle metriche) | `OrchestratoreService.java` r.825 |
 
-Con `isPreadvisingPortali` l'LDV fornita segue `processEventoSemplificato`, come per BNC. Va verificato che il percorso
-semplificato accetti anche LDV non SDA, cioè le `z_label` UPS (PA-12).
+Sul percorso semplificato restano due verifiche:
+- che accetti anche LDV non SDA, cioè le `z_label` UPS (PA-12);
+- `verificaMulticollo` gira solo per `IS` (`OrchestratoreService` r.161). Con gli sticker inviati come eventi separati
+  (DP-8) non serve, ma va confermato in T-7 che madre e sticker arrivino indipendenti.
 
-L'orchestratore per IS esegue `verificaMulticollo`: va verificato sul caso M madre più sticker (§11).
+`isSda(canale)` dell'orchestratore (r.883, `IS` o `IF`) va controllato nei punti in cui è usato: se un comportamento
+lì deve valere anche per `SDA_INT`, il canale va aggiunto.
 
 ## 7. Smistatore (`ce-dichiarato-smistatore`)
 
 ### 7.1 Instradamento
 
-In `SmistatoreConsumerService.processEvento` il controllo degli `id_canale` di integrazione va **prima** di
-`isCaneleSda`, perché `IS` è in `CANALI_SDA`:
+In `SmistatoreConsumerService.processEvento` il controllo del canale di integrazione va **prima** di `isCaneleSda`,
+perché `SDA_INT` entra anche in `CANALI_SDA` (§7.4):
 
 ```java
 // Canali di integrazione (dichiarato non standard) -> topic dedicato
-@Value("${smistatore.id-canali.sda-integrazioni:UPS,RAM,PAE,PAC}")
-private Set<String> idCanaliSdaIntegrazioni;
+@Value("${smistatore.canali.sda-integrazioni:SDA_INT}")
+private Set<String> canaliSdaIntegrazioni;
 
 if (isCanalePoste(dto.getCanale())) {
     azione = "poste"; ...
-} else if (isIdCanaleSdaIntegrazioni(dto.getId_canale())) {
+} else if (isCanaleSdaIntegrazioni(dto.getCanale())) {
     azione = "sda-integrazioni";
     incrementaSmistamento("kafka_message_total_sda_integrazioni",
         "Numero totale di messaggi da inviare al topic delle integrazioni SDA",
@@ -519,30 +587,36 @@ if (isCanalePoste(dto.getCanale())) {
 }
 ```
 
-Il nome del getter di `id_canale` va verificato su `SmistatoreDTO`.
-
 ### 7.2 Configurazione
 
 | Dove | Voce |
 |---|---|
-| `application.yaml` | `routing.azioni.mappings.sda-integrazioni.topic: ${KAFKA_TOPIC_OUTPUT_SDA_INTEGRAZIONI:smistato-sda-integrazioni}`; `smistatore.id-canali.sda-integrazioni: ${ID_CANALI_SDA_INTEGRAZIONI:UPS,RAM,PAE,PAC}` |
-| `application-prod.yaml` | Le stesse due voci |
-| values `.helm`, `deploy-svil`, `deploy-coll`, `deploy-config/values_TEMPLATE.yaml` | `KAFKA_TOPIC_OUTPUT_SDA_INTEGRAZIONI: 'preadvising.completed.sda.integrazioni'`, `ID_CANALI_SDA_INTEGRAZIONI: 'UPS,RAM,PAE,PAC'` |
-| `TraceUtil` | `TOPIC_PREADVISING_SDA_INTEGRAZIONI = "preadvising.completed.sda.integrazioni"`; `ID_CANALI_TFI` (tag delle metriche) |
+| `application.yaml`, `application-prod.yaml` | `routing.azioni.mappings.sda-integrazioni.topic: ${KAFKA_TOPIC_OUTPUT_SDA_INTEGRAZIONI:smistato-sda-integrazioni}`; `smistatore.canali.sda-integrazioni: ${CANALI_SDA_INTEGRAZIONI:SDA_INT}`; `SDA_INT` aggiunto al default di `smistatore.canali.sda` |
+| values `.helm`, `deploy-svil`, `deploy-coll`, `deploy-config/values_TEMPLATE.yaml` | `KAFKA_TOPIC_OUTPUT_SDA_INTEGRAZIONI: 'preadvising.completed.sda.integrazioni'`; `CANALI_SDA_INTEGRAZIONI: 'SDA_INT'`; `CANALI_SDA` += `SDA_INT`. **`CANALI_BS_PALMARI` resta senza `SDA_INT`** |
+| `SmistatoreConsumerService`, `PalmariMapperService` | `SDA_INT` nei default dei `@Value` di `smistatore.canali.sda` e nella `List.of` di `PalmariMapperService` r.40 |
+| `TraceUtil` | `TOPIC_PREADVISING_SDA_INTEGRAZIONI = "preadvising.completed.sda.integrazioni"`; `CANALI_TFI` += `SDA_INT` (tag delle metriche) |
 | `inviaErmes` | Durata di pubblicazione: `business_timer_publish_sda_integrazioni_duration_seconds` |
 
 ### 7.3 Nuovo topic
 
 `preadvising.completed.sda.integrazioni`. Partizioni e retention come `preadvising.completed.sda`. La creazione va
-richiesta all'infrastruttura Kafka per svil, collaudo e produzione. Il nome è da confermare (PA-11).
+richiesta all'infrastruttura Kafka per svil, collaudo e produzione. Il nome è una proposta (§13.1).
 
 ### 7.4 Palmari
 
 Il ramo palmari (`palmariMapperService.mapFrom` + `inviaEventoPalmari`) parte per ogni canale non escluso da
-`CANALI_ESCLUSI_PALMARI`, quindi anche per queste fonti. È il sostituto di `ana_ldv_online_out_tot`.
+`CANALI_ESCLUSI_PALMARI`, quindi anche per `SDA_INT`. È il sostituto di `ana_ldv_online_out_tot`.
 
-Oggi però IS è in `CANALI_BS_PALMARI`, quindi le tracce vanno sul topic della business simulation e non sui palmari
-reali. Al passaggio, le LDV di queste fonti arriverebbero ai palmari solo quando IS passa sul topic reale (PA-3).
+- **Topic reale.** `SDA_INT` non va in `CANALI_BS_PALMARI`, quindi le tracce vanno sul topic dei palmari reali dal
+  primo giorno. È il motivo del canale dedicato (DP-1): IS invece resta sulla business simulation finché non si
+  decide altrimenti.
+- **Mappatura SDA.** `SDA_INT` va in `CANALI_SDA`, perché `PalmariMapperService.isSda` usa quella lista per tre cose:
+  - mappare prodotto e servizio come per i canali SDA (`barcode_servizio`, `id_prodotto` da `codice_prodotto_aptus`,
+    `id_servizio` da `codice_prodotto`);
+  - normalizzare le note;
+  - usare come note palmari le note di consegna. Serve per `CCR - ` e per la nota del cliente in blocco.
+
+  L'instradamento verso `completed.sda` non scatta, perché il controllo di §7.1 viene prima.
 
 ## 8. Consumer (`consumer-sew_sped`, istanza integrazioni)
 
@@ -709,7 +783,7 @@ CREATE INDEX        ix_sew_sped_integr_canale ON sew_spedizioni_integrazioni (id
 | `progressivo` | Chiave tecnica. Serve anche come watermark per chi legge a valle |
 | `id_preadvising` | Collega la riga alla storia del preadvising in Mongo (eventi, stati) |
 | `data_ins_integr` | Istante di scrittura del consumer. `data_ins` resta la data della fonte, come in `sew_spedizioni` |
-| `flag_trasmesso_sew`, `data_trasmesso_sew` | Per il processo che porta le righe verso SEW (PA-2), con lo stesso schema di `sew_spedizioni_work` |
+| `flag_trasmesso_sew`, `data_trasmesso_sew` | Per il processo che porterà le righe verso SEW (fase successiva, DP-9), con lo stesso schema di `sew_spedizioni_work` |
 | `id_canale` | Fonte: `UPS` = B, `RAM` = C, `PAE` = M, `PAC` = N |
 
 Il DDL va aggiunto in `ce-db-sync/sql/ddl/ddl_sew_spedizioni_integrazioni.sql`, ed eseguito su svil, collaudo e
@@ -722,18 +796,27 @@ Se in futuro una fonte dovesse portare più righe per la stessa LDV, l'indice an
 
 ## 10. Passaggio dalle procedure al nuovo flusso
 
-1. **Prerequisiti in svil e collaudo:** tabella (§9), topic (§7.3), configurazione e rilascio di validatore,
-   `ce-dichiarato-ldv`, orchestratore (solo metriche), smistatore, consumer integrazioni.
+Lo schedulatore che oggi lancia le procedure resta fuori dal progetto. Il producer ha una schedulazione propria (§3.3)
+e al passaggio basta spegnere il timer delle quattro procedure (DP-9).
+
+1. **Prerequisiti in svil e collaudo:**
+   - tabella (§9) e topic (§7.3);
+   - configurazione e rilascio di validatore, `ce-dichiarato-ldv`, orchestratore, smistatore e monitoraggio per il
+     canale `SDA_INT`;
+   - consumer integrazioni.
 2. **Producer in prova:** con `producer.send.enabled=false` il producer scrive nel log il JSON che manderebbe, senza
-   inviarlo. Si controllano i payload delle quattro fonti.
+   inviarlo. Si controllano i payload delle quattro fonti, compreso un cliente in blocco per M.
 3. **Watermark iniziale:** inserire in `properties_pt_online` le quattro righe (`area='preadvising'`,
-   `classe='INT_...'`, `chiave='data_ins'`). Per B, C e M il valore è la fine dell'ultimo periodo di
-   `clicon_sew_fil_log` elaborato dalle procedure. Per N è il giorno dell'ultimo giro (mezzanotte).
-4. **Spegnimento delle procedure:** togliere le chiamate a sub_b, c, m, n dal chiamante (PA-1), nello stesso momento.
-5. **Invio attivo:** `producer.send.enabled=true` e schedulazione attiva.
-6. **Ritorno indietro:** si spegne la schedulazione del producer e si riattivano le chiamate alle procedure. Le LDV già
-   passate dal nuovo flusso non vengono reinserite in `ana`, perché le procedure controllano il `NOT EXISTS`.
-   Vanno però scritte in `ana` se i palmari non le hanno ricevute (PA-3).
+   `classe='INT_...'`, `chiave='data_ins'`).
+   - B, C e M: la fine dell'ultimo periodo di `clicon_sew_fil_log` elaborato dalle procedure.
+   - N: il giorno dell'ultimo giro (mezzanotte).
+4. **Spegnimento:** si spegne il timer delle quattro procedure e, nello stesso momento, si attivano
+   `producer.send.enabled=true` e la schedulazione del producer.
+5. **Palmari:** con `SDA_INT` fuori da `CANALI_BS_PALMARI` le tracce vanno sui palmari reali dal primo giorno. Non c'è
+   un periodo in cui queste LDV restano senza anagrafica sui palmari.
+6. **Ritorno indietro:** si spegne la schedulazione del producer e si riattiva il timer delle procedure. Le LDV già
+   passate dal nuovo flusso non vengono reinserite in `ana`, perché le procedure controllano il `NOT EXISTS`. Ai
+   palmari queste LDV sono comunque già arrivate.
 
 ## 11. Test in svil
 
@@ -742,16 +825,18 @@ inserisce una riga di prova nelle tabelle sorgente di svil (dati sintetici) e si
 
 | # | Verifica | Dove |
 |---|---|---|
-| T-1 | Messaggio su `preadvising.pre-enrichment` con `canale=IS`, `id_canale` corretto, blocchi obbligatori presenti | log del producer, topic |
-| T-2 | Validatore: flusso `TfiFlussoHandler`, nessuno `098` o `099` al primo invio | log, Mongo `dichiarato_events` |
-| T-3 | Orchestratore: `check-ldv` e `normalizzazione` completati, `ce-dichiarato-ldv` sul percorso semplificato | log, eventi di stato |
-| T-4 | Smistatore: messaggio su `preadvising.completed.sda.integrazioni` e **non** su `completed.sda`; traccia palmari emessa | topic, log |
+| T-1 | Messaggio su `preadvising.pre-enrichment` con `canale=SDA_INT`, `id_canale` corretto, blocchi obbligatori presenti | log del producer, topic |
+| T-2 | Validatore: flusso `TfiFlussoHandler`, nessuno `098` o `099` al primo invio, `peso_grammi` valorizzato | log, Mongo `dichiarato_events` |
+| T-3 | Orchestratore: `check-ldv` e `normalizzazione` completati; `ce-dichiarato-ldv` sul percorso semplificato, anche con una LDV UPS | log, eventi di stato |
+| T-4 | Smistatore: messaggio su `preadvising.completed.sda.integrazioni` e **non** su `completed.sda`; traccia sul topic dei palmari **reali**, con prodotto e note mappati come SDA | topic, log |
 | T-5 | Riga in `sew_spedizioni_integrazioni` con `id_canale`, `id_preadvising`, giro e filiale valorizzati | Informix svil |
 | T-6 | Secondo invio della stessa LDV → `099` sul validatore, nessuna seconda riga | log, Informix |
-| T-7 | M con sticker: una riga per la madre e una per ogni sticker, `id_ldv_madre` corretto, `verificaMulticollo` senza errori | Informix, log orchestratore |
+| T-7 | M con sticker: un evento e una riga per la madre e per ogni sticker, `id_ldv_madre` corretto | Informix, Mongo |
 | T-8 | B con contrassegno: `flag_contr='S'`, `importo_contrass` in euro, `cod_tipo_pagamento` corretto | Informix |
 | T-9 | Watermark: avanzamento corretto in `properties_pt_online`; lotto pieno con pari merito (P-2) | Informix |
 | T-10 | N: giro dopo un giorno saltato, che recupera entrambi i giorni | Informix |
+| T-11 | M con cliente in blocco (`cen_blocchi_cliente_attivi` livello 001 attivo): indirizzi e località a `CLIENTE IN BLOCCO SERVIZIO`, nota di non consegnabilità, `BLS`, evento 81 su `ft_evento` una sola volta. Il messaggio arriva in fondo alla catena senza scarti | log, Informix, topic palmari |
+| T-12 | Monitoraggio: gli eventi `SDA_INT` compaiono | monitoraggio |
 
 ## 12. Anomalie delle procedure da non replicare
 
@@ -770,26 +855,53 @@ inserisce una riga di prova nelle tabelle sorgente di svil (dati sintetici) e si
 | Tutte | `sew_spedizioni_fil_out_tot` senza controllo dei duplicati | — |
 | Tutte | `matrice_n` interrogata con la località prima del maiuscolo; con più righe vince l'ultima | — |
 
-## 13. Punti aperti
+## 13. Nomi proposti e punti aperti
+
+### 13.1 Proposta di nomi (da concordare con il cliente e con ERMES)
+
+| Oggetto | Proposta | Motivo |
+|---|---|---|
+| Canale | `SDA_INT` | Prefisso `SDA_` come `SDA_WS`; `INT` = integrazioni, come la tabella. Una sola sigla per le quattro fonti, così ogni elenco della catena cambia una volta sola |
+| `id_canale` B | `UPS` | Spedizioni UPS con destinazione Italia; è già il `cod_servizio` della procedura |
+| `id_canale` C | `RAM` | **R**itorno **AM**ministrativo |
+| `id_canale` M | `PAE` | **P**orto **A**ssegnato **E**RMES |
+| `id_canale` N | `PAC` | **P**orto **A**ssegnato **C**artaceo |
+| Topic | `preadvising.completed.sda.integrazioni` | Segue `preadvising.completed.sda` e `.poste`: si capisce subito che è un'uscita dello smistatore |
+| Consumer | `consumer-sew-sped-integrazioni` (group-id e client-id) | Stesso jar di `consumer-sew_sped`, istanza riconoscibile |
+| Producer | `producer-sew-integrazioni` (B, C, M), `producer-sew-integrazioni-pac` (N) | Due schedulazioni diverse |
+| Classi watermark | `INT_UPS_BZ0_ARCH`, `INT_CCO_ANAGRAFICA`, `INT_STAMPA_LDV_PA`, `INT_RITIRI_PAC` | Prefisso comune, nome della tabella sorgente |
+
+Vincoli rispettati: gli `id_canale` stanno nei 3 caratteri di `sew_spedizioni.id_canale` e non collidono con quelli in
+uso (`TFI`, `TWS`, `BNC`, `WS`, `MYS`, `IWN`). Il canale non collide con i canali esistenti.
+
+### 13.2 Decisioni prese (10/12/2026)
+
+| Era | Decisione |
+|---|---|
+| PA-1 (chiamante delle procedure) | Non serve: il producer ha la sua schedulazione. Al passaggio si spegne il timer delle procedure (DP-9, §10) |
+| PA-2 (lettura a valle della nuova tabella) | Fase successiva (DP-9) |
+| PA-3 (palmari su business simulation) | Canale dedicato `SDA_INT`, fuori da `CANALI_BS_PALMARI` (DP-1, §7.4) |
+| PA-5 (sticker di M) | Eventi separati: madre più ogni sticker (DP-8) |
+| PA-8 (cliente in blocco) | Verifica del blocco nel producer prima dell'invio (DP-7, §3.5) |
+| PA-11 (nomi) | Proposta al §13.1, da concordare |
+
+### 13.3 Punti ancora aperti
 
 | # | Punto | Proposta | Chi |
 |---|---|---|---|
-| PA-1 | Chiamante di sub_b, c, m, n e chiusura di `clicon_sew_fil_log`: non sono nel repo | Recuperare la procedura o il job che le invoca. Serve per il passaggio (§10) | Diego / DBA |
-| PA-2 | Chi legge `sew_spedizioni_integrazioni` a valle (oggi `sew_spedizioni_fil_out_tot` va verso SEW) | Identificare il processo SEW che legge `sew_spedizioni_fil_out_tot` e farlo puntare alla nuova tabella con `flag_trasmesso_sew` | Diego / cliente |
-| PA-3 | Palmari: IS oggi va sul topic della business simulation (`CANALI_BS_PALMARI`) | Allineare lo spegnimento delle INSERT in `ana_ldv_online_out_tot` al passaggio di IS sui palmari reali, oppure tenere le procedure solo per `ana` fino ad allora | Diego |
 | PA-4 | Prodotto (`Db_Id_Prodotto`), postazione e contratto (`db_CercaVendita`) per B, C, M | Verificare in svil (T-5) se la catena li valorizza per queste LDV. Se non lo fa, attivare P-3 | sviluppo |
-| PA-5 | M, sticker: madre più tutti gli sticker (proposta) oppure solo l'ultimo come in `ana` oggi | Madre più tutti gli sticker, come la tabella SEW | Diego |
 | PA-6 | C: il legame con le LDV originali (`id_ldv_ctr`) non viene portato | Lasciarlo fuori, come oggi. Se serve, aggiungere `id_ldv_madre` o note | Diego |
 | PA-7 | B: variazioni del contrassegno (`V07` su `var_ldv_online_out_tot`). Nel nuovo flusso il secondo invio della stessa LDV è un `099` | Fuori dalla prima fase. Se serve, va progettato un evento di variazione | Diego / cliente |
-| PA-8 | M: cliente in blocco (indirizzi sostituiti, evento 81) e `id_cliente` | Verificare se la catena gestisce il blocco per IS. Se non lo fa, decidere se replicarlo nel producer. Per `id_cliente` proposta `b.id_cliente_pa` | Diego |
-| PA-9 | Unità di `stampa_ldv_pa.peso` e `spedizioni.peso` | Verificare sui dati (atteso kg, come IS) | sviluppo |
+| PA-8 bis | Blocco cliente: evento 81 scritto dal producer, su madre e su ogni sticker; estensione del controllo a N; blocco sulla vendita (`cen_vendite_blocchi`) solo con P-3 | Proposta del §3.5: evento 81 dal producer dopo l'invio, su ogni LDV; N spento come oggi | Diego |
+| PA-9 | Unità di `stampa_ldv_pa.peso` e `spedizioni.peso` | Verificare sui dati (atteso kg, come i canali SDA) | sviluppo |
 | PA-10 | N: volumi giornalieri (niente `FIRST`) e ritiri chiusi dopo il giro | Misurare i volumi in produzione (sola lettura). Eventuale finestra a ritroso di 2-3 giorni: i doppioni vengono scartati come `099` | sviluppo |
-| PA-11 | Codici `id_canale` (`UPS`, `RAM`, `PAE`, `PAC`) e nome del topic | Concordarli con il cliente e con ERMES | Diego |
 | PA-12 | `ce-dichiarato-ldv` sul percorso semplificato con LDV UPS (`z_label`, non SDA) | Test in svil (T-3) | sviluppo |
 | PA-13 | B: più righe in `cco_ups_carica_lista_arch` per lo stesso `num_tracking`; nazione del mittente UPS non letta | Verificare la DDL di `ups_bz0_arch` e i dati | sviluppo |
 | PA-14 | Tipi del DDL presi dalle variabili delle procedure | Riallinearli con `dbschema -t sew_spedizioni` | DBA |
 | PA-15 | C: `cco_anagrafica` frammentata (senza `ROWID`) e tipo di `data_stampa` | Verificare la DDL. In alternativa a `ROWID`, usare la chiave di riga reale | sviluppo |
 | PA-16 | N: tipo di `ritiri.data_ritiro` e formato di `strade.cap` (prefisso di 4 caratteri) | Verificare la DDL e i dati | sviluppo |
+| PA-17 | M: `id_cliente` (la procedura scriveva `''`) | `b.id_cliente_pa`, se serve a valle | Diego |
+| PA-18 | Orchestratore: usi di `isSda(canale)` (`IS`/`IF`) | Controllare se qualche comportamento deve valere anche per `SDA_INT` | sviluppo |
 
 ## 14. Riferimenti
 
@@ -799,6 +911,6 @@ inserisce una riga di prova nelle tabelle sorgente di svil (dati sintetici) e si
 - Producer: `gitposte/SDA/ESITI/sda-ldv-preadv-consumer/producer-sew-sped` (`App.java`, `dao/QueriesManagerDao.java`).
 - Consumer: `gitposte/SDA/ESITI/sda-ldv-preadv-consumer/consumer-sew_sped` (`App.java`, `dao/QueriesManagerDao.java`,
   `constants/AppConstants.java`).
-- Catena: `contesto/microservizi-preadvising.md` (anche "Aggiungere un canale nuovo"); precedente `BNC`.
+- Catena: `contesto/microservizi-preadvising.md` ("Aggiungere un canale nuovo").
 - Unità di misura: `contesto/pesi-importi.md`, `contesto/impatti-centesimi-cm.md`.
 - Linee guida e Sonar: `contesto/linee-guida-sviluppo.md`.
