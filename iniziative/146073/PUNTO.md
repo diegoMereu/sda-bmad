@@ -1,6 +1,6 @@
 # 146073 — Compliance USA Entry Type 13 — nuovi campi e controlli sul preadvising
 
-**Data**: 2026-12-03 · **Stato**: in_corso · **Semaforo**: 🟡
+**Data**: 2026-12-09 · **Stato**: in_corso · **Semaforo**: 🟡
 **Owner cliente**: da definire · **PRJ**: da assegnare
 
 ## In una riga
@@ -16,16 +16,21 @@ collaudo ldv, bff, `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, consumer 
 - 2026-12-03 — `poste-ldv-preadv-consumer` `056f328` su `develop`: MERGE sull'extender (entrambi i DAO), non sullo scarto.
 - 2026-12-03 — Adapter su `develop`: PDB da ANAG_LDV (`7c85f38`, `09bb240`), PDW dal nuovo tracciato InvioPreWeb (`6f026ee`: `PRODUCT_ID` diviso sul `|`, un articolo per ID), valori zonos mascherati nei log. ILP aperto.
 - 2026-12-03 — Nuovo HLD fase 1 (interventi 01-17 per Accenture 10-17; nel nome 146023 è un refuso). SF 0.5 e DP 0.4 aggiornati; funzionali di consumer, producer, adapter e DDL riallineati, analisi 0.8.
+- 2026-12-09 — `poste-ldv-preadv-consumer` `5127751` su `develop`: extender solo `ZONOS_ACCOUNTKEY`; `ZONOS_PRODUCTID` su ogni riga articolo di `SEW_SPEDIZIONI_POSTE_INTER` (non sullo scarto inter) e `PRTN_ARTICOLO`, col valore dell'articolo (`ColonneZonosTest` 15 OK). Funzionale 0.4, DDL 0.5, analisi 0.9, SF 0.6 e DP 0.5 aggiornati.
 
 ## Prossimi passi
 - Rilascio in collaudo di ldv, bff, `ldv-pdb`, `ldv-pdb-sync`, `sda-ldv-preadv-consumer` (dopo build in Eclipse), `poste-ldv-preadv-consumer` — Diego — da pianificare
 - Riconciliare i due commit locali dell'adapter (`d6b92c9`, `db6230c`) con `origin/develop` (conflitto possibile su `PdwMapper`) — Diego — prima del push
-- Decidere la regola del Product ID nelle SEW (primo valore o tutti separati da `|`) — Diego — prossimo passo
+- Decidere la regola del Product ID nelle SEW SDA (primo valore o tutti separati da `|`) — Diego — prossimo passo
+- Far creare o confermare al DBA `zonos_productid` su `sew_spedizioni_poste_inter` e `prtn_articolo` — Diego / DBA — prima del rilascio del consumer Poste
+- Decidere se il Product ID dei preavvisi PDW va storicizzato nelle tabelle Poste (oggi `QueriesManagerDao2` non scrive inter né `PRTN_ARTICOLO`) — Diego / Poste — da pianificare
 - Test integrati in svil con messaggi a mano su `preadvising.pre-enrichment` — test manager — dopo i rilasci
 - Accendere `COMPLIANCE_USA_ABILITATA` nel ldv — Diego — dopo il chiarimento sui codici prodotto
 
 ## Blocchi e rischi
-- 🟡 Product ID nelle SEW: una riga per LDV, oggi si scrive solo il primo Product ID del collo; gli altri si perdono finché la regola non è decisa.
+- 🟡 Product ID nelle SEW SDA: una riga per LDV, oggi si scrive solo il primo Product ID del collo; gli altri si perdono finché la regola non è decisa. Lato Poste ogni articolo ha il suo valore (dal 09-12).
+- 🟡 Colonna `zonos_productid` su `sew_spedizioni_poste_inter` e `prtn_articolo` non ancora confermata dal DBA: senza, l'INSERT di un articolo con Product ID va in errore.
+- 🟡 PDW: il Product ID non arriva nelle tabelle Poste (il DAO PDW non scrive le righe articolo).
 - 🟡 PDW: obbligatorietà e ordine dei campi non definiti; con più articoli il valore dichiarato resta sul primo (da confermare con Diego).
 - 🟡 Codici prodotto della regola (numerici o di tre lettere) da chiarire prima di accendere la verifica nel ldv.
 - 🟡 Tipi delle colonne create dal DBA non noti: se più corte di 52 / 255 caratteri, troncamento o errore.
@@ -37,7 +42,7 @@ collaudo ldv, bff, `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, consumer 
 ## Serve dal cliente
 - ILP: nomi e livello di Account Key e Product ID nel messaggio sorgente.
 - PDW: obbligatorietà dei tre campi e ordine degli articoli in `PRODUCT_ID`.
-- Tipi e lunghezze delle colonne create dal DBA.
+- Tipi e lunghezze delle colonne create dal DBA; creazione o conferma di `zonos_productid` su `sew_spedizioni_poste_inter` e `prtn_articolo`.
 - Conferma dei codici prodotto (elenco CRONO INTERNAZIONALE, formato numerico o di tre lettere).
 - Chi adegua i portali per scrivere l'Account Key nelle SEW.
 - Riconoscimento di `ce-dichiarato-ldv`, `-ldv-pdb` e `-ldv-pdb-sync` nella stima; numerazione degli interventi (HLD del 09-11 o nuovo HLD).
@@ -52,3 +57,4 @@ collaudo ldv, bff, `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, consumer 
 - 2026-11-26 — Account Key e Declaration ID sul collo, una per LDV (Diego).
 - 2026-12-01 — Sui canali PDB la verifica la fa BEP (errori 100/101); l'invio di `accountKey` e `productId` a BEP entra nello sviluppo (Diego).
 - 2026-12-03 — Colonne SEW quelle create dal DBA con i nomi del cliente (`zonos_accountkey`, `zonos_productid`), nessuna per il Declaration ID; `sda-ldv-preadv-consumer` su `develop`.
+- 2026-12-09 — Consumer Poste: Product ID non più sull'extender (solo Account Key), ma su ogni riga articolo di `sew_spedizioni_poste_inter` e `prtn_articolo`; consumer SDA e producer invariati (Diego).

@@ -1,5 +1,12 @@
 # 146073 — Compliance USA Entry Type 13: nuovi campi e controlli sul preadvising — analisi
 
+Versione 0.9 del 2026-12-09. **Modifiche della 0.9** [DECISO, Diego 2026-12-09;
+`poste-ldv-preadv-consumer` `5127751`]: nel consumer Poste il Product ID **non va più sull'extender**;
+`sew_spedizioni_poste_extender` riceve solo `zonos_accountkey`, mentre `zonos_productid` va su ogni riga
+articolo di `sew_spedizioni_poste_inter` (non sullo scarto inter) e di `prtn_articolo`, col valore
+dell'articolo. Colonne su inter e `prtn_articolo` da creare o confermare dal DBA (PA-20); per PDW il
+Product ID non si storicizza nelle tabelle Poste (PA-21). Consumer SDA e producer invariati.
+
 Versione 0.8 del 2026-12-03. **Modifiche della 0.8**: Account Key e Declaration ID sul **collo**
 (Diego, 26-11); colonne SEW create dal DBA con i nomi del cliente (`zonos_accountkey`, `zonos_productid`
 su `sew_spedizioni_work`, `cli_dati_stampa_tf` e `sew_spedizioni_poste_extender`, nessuna per il
@@ -190,17 +197,21 @@ le colonne `zonos_*` decise il 23 e 24-11]:
 | Colonna | Campo | Tabelle |
 |---|---|---|
 | `zonos_accountkey` | `collo[].zonos_account_key` | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` |
-| `zonos_productid` | `collo[].articolo[].zonos_product_id` | le stesse tre |
+| `zonos_productid` | `collo[].articolo[].zonos_product_id` | `sew_spedizioni_work`, `cli_dati_stampa_tf` (una riga per LDV); `sew_spedizioni_poste_inter` e `prtn_articolo` (una riga per articolo, colonne da creare o confermare dal DBA, PA-20) |
 
 - **Nessuna colonna per il Declaration ID.** Tipi e default non noti (presunto `DEFAULT ''`).
 - Scrivono: `consumer-sew_sped` su `sew_spedizioni_work` e `cli_dati_stampa_tf`;
-  `consumer-sew_sped_poste` su `SEW_SPEDIZIONI_POSTE_EXTENDER` (MERGE di `QueriesManagerDao` e
-  `QueriesManagerDao2`, non sullo scarto). Legge: `producer-sew-sped`.
+  `consumer-sew_sped_poste` l'Account Key su `SEW_SPEDIZIONI_POSTE_EXTENDER` (MERGE di
+  `QueriesManagerDao` e `QueriesManagerDao2`, non sullo scarto) e il Product ID su ogni riga articolo di
+  `SEW_SPEDIZIONI_POSTE_INTER` (non sullo scarto inter) e `PRTN_ARTICOLO` (INSERT di `QueriesManagerDao`;
+  per PDW nessuna scrittura, PA-21) [DECISO, Diego 2026-12-09, `5127751`]. Legge: `producer-sew-sped`.
+  La colonna `zonos_productid` già creata sull'extender non è più scritta.
 - Le colonne entrano nello statement **solo se il campo arriva valorizzato**; senza i campi lo
   statement resta identico a quello di oggi.
-- I valori vengono dal collo della riga (`collo[0]`). **Product ID** [ASSUNTO]: le tre tabelle hanno una
-  riga per LDV, quindi per ora si scrive il primo `zonos_product_id` valorizzato del collo.
-  Alternativa proposta a Diego, non decisa: tutti i valori separati da `|` (SF, Open Point 3; PA-15).
+- I valori vengono dal collo della riga (`collo[0]`). **Product ID nelle tabelle SDA** [ASSUNTO]:
+  `sew_spedizioni_work` e `cli_dati_stampa_tf` hanno una riga per LDV, quindi per ora si scrive il primo
+  `zonos_product_id` valorizzato del collo. Alternativa proposta a Diego, non decisa: tutti i valori
+  separati da `|` (SF, Open Point 3; PA-15). Nelle tabelle Poste ogni articolo ha il suo valore.
 - Il producer toglie gli spazi di riempimento a destra; un valore vuoto o di soli spazi vale come campo
   assente [DECISO, Diego 24-11]. Dettagli in [sviluppo/ddl-sew-146073.md](sviluppo/ddl-sew-146073.md).
 
@@ -245,9 +256,10 @@ interventi sono: 01 → 10, 02 → 11, 03 → 12, 04 → 13, 05 → 14, 07 → 1
 | 08 | Consumer `sew_spedizioni_poste` | Salva i 3 campi in `sew_spedizioni_poste`; impatto Database M50 | — | 0,32 | `ESITI/poste-ldv-preadv-consumer/consumer-sew_sped_poste` |
 | 09 | Producer dei dati da portali e web service | Il batch invia anche i 3 campi | — | 0,45 | `ESITI/sda-ldv-preadv-consumer/producer-sew-sped` |
 
-Nelle SEW le colonne sono quelle create dal DBA (AS-04): Account Key e Product ID su
-`sew_spedizioni_work`, `cli_dati_stampa_tf` e `sew_spedizioni_poste_extender`, una riga per LDV; il
-Declaration ID non si scrive.
+Nelle SEW le colonne sono quelle di AS-04: Account Key e Product ID su `sew_spedizioni_work` e
+`cli_dati_stampa_tf`, una riga per LDV; lato Poste Account Key su `sew_spedizioni_poste_extender` (una
+riga per LDV) e Product ID su `sew_spedizioni_poste_inter` e `prtn_articolo` (una riga per articolo,
+dal 09-12); il Declaration ID non si scrive.
 
 ## Stato dello sviluppo e dei rilasci (2026-12-03)
 
@@ -310,9 +322,9 @@ rimosse). Orchestratore `9a96564`, smistatore `9289aeb`, bff `d2f5027` su `devel
 | 04 | `ce-dichiarato-bff` | **sì**, piccola | Le API di dettaglio e di ricerca leggono `dichiarato_events` con DTO tipizzati: si aggiungono i tre campi. Nessuna modifica al front-end |
 | 05 | `ce-dichiarato-adapter` | **sì**, sviluppato (PDB, PDW), ILP aperto | PDB: `contract_accountKey` → collo, `customsDeclaration_items[].productId` → articolo (`productId` in `hasValidProperties()`). PDW: `DECLARATION_ID`, `ACCOUNT_KEY` → collo, `PRODUCT_ID` diviso sul `\|` → un articolo per ID, valore dichiarato solo sul primo (da confermare). Valori mascherati nei log (`ZonosLogMasker`) |
 | 07 | `consumer-sew_sped` | **sì**, sviluppato | `zonos_accountkey` e `zonos_productid` su `sew_spedizioni_work` e `cli_dati_stampa_tf` (insert ora su `cli_dati_stampa_tf`, non `_2`), solo se valorizzati; Product ID = primo del collo (assunzione) |
-| 08 | `consumer-sew_sped_poste` | **sì**, sviluppato | `ZONOS_ACCOUNTKEY` e `ZONOS_PRODUCTID` nel MERGE di `SEW_SPEDIZIONI_POSTE_EXTENDER` (entrambi i DAO), non sullo scarto; main e inter invariati |
+| 08 | `consumer-sew_sped_poste` | **sì**, sviluppato | `ZONOS_ACCOUNTKEY` nel MERGE di `SEW_SPEDIZIONI_POSTE_EXTENDER` (entrambi i DAO), non sullo scarto; dal 09-12 (`5127751`) `ZONOS_PRODUCTID` su ogni riga articolo di `SEW_SPEDIZIONI_POSTE_INTER` (non sullo scarto inter) e `PRTN_ARTICOLO`, solo in `QueriesManagerDao` (PDW escluso, PA-21); main invariata |
 | 09 | `producer-sew-sped` | **sì**, sviluppato | Legge `zonos_accountkey` → collo e `zonos_productid` → `articolo[0]`, dietro `compliance-usa.lettura-zonos.abilitata` (spenta); usa `cli_dati_stampa_tf` invece di `_2`, anche per `flag_trasmesso_sew` |
-| — | Colonne SEW (`ddl-sew-146073.md`) | Informix | Create dal DBA con i nomi del cliente; la DDL 0.3 è superata. Restano da conoscere i tipi |
+| — | Colonne SEW (`ddl-sew-146073.md`) | Informix | Create dal DBA con i nomi del cliente; la DDL 0.3 è superata. Restano da conoscere i tipi e da creare o confermare `zonos_productid` su `sew_spedizioni_poste_inter` e `prtn_articolo` (PA-20) |
 
 **Rischi emersi oltre l'HLD**
 
@@ -333,9 +345,10 @@ rimosse). Orchestratore `9a96564`, smistatore `9289aeb`, bff `d2f5027` su `devel
 - **Il merge per indice.** Colli e articoli si fondono per indice nella lista, non per
   `posizione`: oggi non succede, ma se una lavorazione li riordina i Product ID si mescolano
   (ORC-05).
-- **Il Product ID nelle SEW è uno per riga.** Le tre tabelle hanno una riga per LDV: per ora si
-  scrive il primo Product ID valorizzato del collo e il producer lo rimette su `articolo[0]`; gli altri
-  si perdono finché la regola non è decisa (PA-15).
+- **Il Product ID nelle SEW SDA è uno per riga.** `sew_spedizioni_work` e `cli_dati_stampa_tf` hanno
+  una riga per LDV: per ora si scrive il primo Product ID valorizzato del collo e il producer lo rimette
+  su `articolo[0]`; gli altri si perdono finché la regola non è decisa (PA-15). Lato Poste, dal 09-12,
+  ogni articolo ha il suo valore su inter e `prtn_articolo`, ma non per il canale PDW (PA-21).
 - **Articoli multipli del PDW.** Il PRE_WEB ha un solo record per LDV: gli articoli nascono dalla
   divisione di `PRODUCT_ID`, il valore dichiarato resta sul primo; ordine e obbligatorietà da definire
   con Poste (PA-16).
@@ -421,7 +434,7 @@ Ci sono anche due punti da chiarire nel contenuto:
 | PA-02 | **Chiuso il 23-11 (Diego).** Regola R-01: niente condizione "business"; USA da `codice_nazione_iso_2` / `codice_nazione`; documenti da `tipo_merce` = `D`; prodotti `456,457,458,459,515,516` su `codice_prodotto` o `id_servizio` (resta PA-12) | `ce-dichiarato-ldv` (configurazione) |
 | PA-03 | **Chiuso il 23-11 (Diego)** per i nomi: `zonos_account_key`, `zonos_product_id`, `zonos_declaration_id`. Resta l'aggiornamento dell'ICD con il team del builder | Tutti |
 | PA-04 | **Chiuso il 23-11 (Diego).** Codici `1320`…`1323` con le descrizioni di AS-03, esito scarto | `ce-dichiarato-ldv`, scarti |
-| PA-05 | **Superato il 03-12**: le colonne le ha create il DBA con i nomi del cliente (`zonos_accountkey`, `zonos_productid` su `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender`; nessuna per il Declaration ID). Restano i tipi (PA-18) e la regola del Product ID (PA-15) | Int. 07, 08, 09 |
+| PA-05 | **Superato il 03-12**: le colonne le ha create il DBA con i nomi del cliente (`zonos_accountkey`, `zonos_productid` su `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender`; nessuna per il Declaration ID). Restano i tipi (PA-18), la regola del Product ID lato SDA (PA-15) e, dal 09-12, le colonne Poste su inter e `prtn_articolo` (PA-20) | Int. 07, 08, 09 |
 | PA-06 | Repo del batch producer dei preavvisi da portali e web service | Int. 09 |
 | PA-07 | **Chiuso il 2026-12-01.** I due campi verso BEP sono `accountKey` e `productId` (ICD canale file v2.6, web service v2.2), inviati da `ldv-pdb` e `ldv-pdb-sync` | Int. 06 |
 | PA-08 | Fase 2: contratto del microservizio comune Zonos (sincrono o su topic, chiave di idempotenza, formato di dazi e fee, codici di errore) e punto del processo in cui si avvia la lavorazione | Orchestratore fase 2 |
@@ -429,14 +442,15 @@ Ci sono anche due punti da chiarire nel contenuto:
 | PA-10 | `ce-dichiarato-ldv` e `ce-dichiarato-state-machine-handler` compaiono nella descrizione ma non nell'HLD: chi li fa? **Per il ldv deciso internamente il 25-11 (Diego)**: in fase 1 lo adegua Accenture (campi e verifica di R-01, `1bd3517`). Resta da allineare con Poste la stima, che nell'HLD è sull'intervento 01, e `-ldv-pdb`, `-ldv-pdb-sync` e la state machine | Perimetro, stima |
 | PA-11 | Palmari (`sew_sped_pre_adv_online_out_tot`), T&T-Repo e OneTracking: sono fuori perimetro? | Perimetro |
 | PA-12 | **Nuovo (23-11).** Diego ha elencato CRONO INTERNAZIONALE quattro volte, ma in `ce_prodotto` di ce-rules risultano solo `515` e `516` (516 = assicurato): l'elenco dei prodotti va confermato. Si cambia in configurazione | `ce-dichiarato-ldv` (configurazione) |
-| PA-13 | **In parte chiuso il 03-12**: PDB (ICD BEP) e PDW (tracciato InvioPreWeb) sviluppati nell'adapter, consumer Poste sviluppato sull'extender. Resta aperto **ILP**: nomi e livello dei campi non ricevuti (SF, Open Point 1) | Int. 05 |
+| PA-13 | **In parte chiuso il 03-12**: PDB (ICD BEP) e PDW (tracciato InvioPreWeb) sviluppati nell'adapter, consumer Poste sviluppato (Account Key sull'extender; dal 09-12 Product ID su inter e `PRTN_ARTICOLO`). Resta aperto **ILP**: nomi e livello dei campi non ricevuti (SF, Open Point 1) | Int. 05 |
 | PA-14 | **Chiuso il 2026-12-01 (Diego): la verifica sui flussi PDB la fa BEP** con gli errori 100/101; la catena propaga e invia i campi. Testo originale: regola di compliance per i flussi PDB (PDB, PDW, ILP, EUD): la verifica è nel processo normale di `ce-dichiarato-ldv` (flussi SDA) e sui flussi PDB non si fa; il validatore propaga i campi senza controlli. Servono da Poste le informazioni sui flussi PDB (quali spedizioni sono soggette, su quale campo prodotto, es. `id_servizio`) e il punto della catena dove verificarli (`ce-dichiarato-ldv-pdb`?). Va nel punto 2 della fase 1 | Punto 2 |
-
-| PA-15 | **Nuovo (03-12).** Regola del Product ID nelle tabelle SEW (una riga per LDV): oggi il primo `zonos_product_id` valorizzato del collo (assunzione); alternativa proposta a Diego, tutti i valori separati da `\|` (servirebbe una colonna più lunga) | Consumer SDA e Poste, producer (SF, Open Point 3) |
+| PA-15 | **Nuovo (03-12).** Regola del Product ID nelle tabelle SEW con una riga per LDV: oggi il primo `zonos_product_id` valorizzato del collo (assunzione); alternativa proposta a Diego, tutti i valori separati da `\|` (servirebbe una colonna più lunga). **Dal 09-12 non riguarda più il consumer Poste** (una riga per articolo su inter e `prtn_articolo`, Diego) | Consumer SDA, producer (SF, Open Point 3) |
 | PA-16 | **Nuovo (03-12).** PDW: obbligatorietà dei tre campi e ordine degli articoli in `PRODUCT_ID`; valore dichiarato solo sul primo articolo (da confermare con Diego) | Adapter (SF, Open Point 1) |
 | PA-17 | **Nuovo (03-12).** Testo di `1321`: contiene già `(attesi 52 caratteri)` e le occorrenze aggiungono una seconda parentesi; possibile correzione `lunghezza non valida, attesi 52 caratteri`, come `1323` (LDV-AS-07) | `ce-dichiarato-ldv` |
 | PA-18 | **Nuovo (03-12).** Tipi, lunghezze e default delle colonne create dal DBA (presunto `DEFAULT ''`) | Consumer SDA e Poste, producer |
 | PA-19 | **Nuovo (03-12).** Codici prodotto della regola: numerici (`456`…`516`) o di tre lettere? Va chiarito prima di accendere `COMPLIANCE_USA_ABILITATA` nel ldv (vedi anche PA-12) | `ce-dichiarato-ldv` (configurazione) |
+| PA-20 | **Nuovo (09-12).** Colonna `zonos_productid` su `sew_spedizioni_poste_inter` e `prtn_articolo`: nome assunto come gli altri del DBA, da creare o confermare dal DBA, tipo non noto (almeno 255). Senza la colonna l'INSERT di un articolo con Product ID va in errore: la DDL precede il rilascio. La colonna già creata sull'extender non è più scritta | Consumer Poste (SWP-12, SWP-13) |
+| PA-21 | **Nuovo (09-12).** Canale PDW: `QueriesManagerDao2` non scrive inter né `prtn_articolo`, quindi il Product ID dei preavvisi PDW non si storicizza nelle tabelle Poste (l'Account Key sì, sull'extender) | Consumer Poste (SWP-11) |
 
 ## Casi di test minimi (fase 1, dalla descrizione)
 

@@ -7,7 +7,7 @@ ticket: null
 compilato_da: "GDL ACN"
 verificato_da: ""
 approvato_da: ""
-versione: "0.5"
+versione: "0.6"
 distribuito_a: "DTO/IT/BASSPDCB/IT AS COR ESPR"
 revisioni:
   - {data: "25/11/2026", versione: "0.1", stato: "Bozza", descrizione: "Prima emissione, fase 1", autore: "ACN"}
@@ -15,6 +15,7 @@ revisioni:
   - {data: "26/11/2026", versione: "0.3", stato: "Bozza", descrizione: "Tolti la sezione Riferimenti e vincoli, assunzioni ed esclusioni: resta il solo Open Point sui flussi PDB (informazioni non ancora ricevute); builder non più indicato fuori perimetro", autore: "ACN"}
   - {data: "01/12/2026", versione: "0.4", stato: "Bozza", descrizione: "Nuova sezione Invio verso BEP (ICD BEP canale file v2.6 e web service v2.2, errori 100/101); verifica sui flussi PDB a carico di BEP, Open Point 1 riformulato; Account Key e Declaration ID sul collo; ce-dichiarato-ldv-pdb e ce-dichiarato-ldv-pdb-sync fra i sistemi impattati; ICD BEP negli allegati", autore: "ACN"}
   - {data: "03/12/2026", versione: "0.5", stato: "Bozza", descrizione: "Livelli dei campi (Account Key e Declaration ID sul collo, Product ID sull'articolo); acquisizione PDB da ANAG_LDV sviluppata, PDW secondo il nuovo tracciato InvioPreWeb, ILP aperto (Open Point 1); nuove colonne zonos_accountkey e zonos_productid su sew_spedizioni_work, cli_dati_stampa_tf e sew_spedizioni_poste_extender (Open Point 3); occorrenze degli errori 1320-1323; percorso productId verso BEP; nuovo HLD fase 1, ICD preadvising v13 e tracciato InvioPreWeb negli allegati", autore: "ACN"}
+  - {data: "09/12/2026", versione: "0.6", stato: "Bozza", descrizione: "Tabelle Poste: Account Key in sew_spedizioni_poste_extender, Product ID su ogni riga articolo di sew_spedizioni_poste_inter e prtn_articolo; Open Point 3 limitato alle tabelle SDA, nuovi Open Point 4 (colonne su sew_spedizioni_poste_inter e prtn_articolo) e 5 (Product ID dei preavvisi PDW nelle tabelle Poste)", autore: "ACN"}
 ---
 
 # Introduzione
@@ -46,7 +47,9 @@ Il presente documento contiene l'analisi degli impatti funzionali relativi all'I
 |---|---|---|---|
 | 1 | Open Point | Acquisizione da PDW e ILP. Per PDW il nuovo tracciato InvioPreWeb (allegato 9) definisce `DECLARATION_ID`, `ACCOUNT_KEY` e `PRODUCT_ID`, ma restano da definire l'obbligatorietà dei tre campi e il meccanismo di aggregazione e ordinamento degli articoli nel valore di `PRODUCT_ID` (più Product ID separati dal carattere barra verticale), da cui dipende l'associazione di ogni Product ID al proprio articolo. Per ILP non sono ancora stati ricevuti nomi e livello di Account Key e Product ID nel messaggio sorgente. L'acquisizione da BEP (canale PDB su `PACCHI.BEP.ALL.ANAG_LDV`) è già sviluppata. | Acquisizione; Poste (PDW, ILP) |
 | 2 | Vincolo | La verifica Compliance USA sui canali PDB (`PDB_*`, `EUD_*`) è a carico di BEP, con gli errori 100 e 101 degli ICD BEP aggiornati. La catena di preadvising non applica regole di compliance a questi canali: propaga i campi e li invia a BEP. | Verifica Compliance USA; Invio verso BEP |
-| 3 | Open Point | Regola di valorizzazione della colonna `zonos_productid` nelle tabelle SEW: il Product ID è un dato per articolo, mentre `sew_spedizioni_work`, `cli_dati_stampa_tf` e `sew_spedizioni_poste_extender` non hanno una riga per articolo. La regola con cui i Product ID degli articoli vengono riportati nella colonna, e letti dal processo periodico dei portali, è in definizione. | Storicizzazione nelle SEW; Acquisizione; Poste (DBA) |
+| 3 | Open Point | Regola di valorizzazione della colonna `zonos_productid` nelle tabelle SEW SDA: il Product ID è un dato per articolo, mentre `sew_spedizioni_work` e `cli_dati_stampa_tf` non hanno una riga per articolo. La regola con cui i Product ID degli articoli vengono riportati nella colonna, e letti dal processo periodico dei portali, è in definizione. Nelle tabelle Poste il Product ID viene scritto su ogni riga articolo e la regola non si applica. | Storicizzazione nelle SEW; Acquisizione; Poste (DBA) |
+| 4 | Open Point | Colonna `zonos_productid` sulle tabelle Poste `sew_spedizioni_poste_inter` e `prtn_articolo`: il nome è assunto uguale a quello delle colonne già create, tipo e lunghezza (almeno 255 caratteri) sono da definire. La colonna va creata, o confermata, dal DBA prima del rilascio del consumer `sew_spedizioni_poste`. La colonna `zonos_productid` già presente su `sew_spedizioni_poste_extender` non viene più valorizzata. | Storicizzazione nelle SEW; Poste (DBA) |
+| 5 | Open Point | Product ID dei preavvisi PDW nelle tabelle Poste: per il canale PDW il consumer `sew_spedizioni_poste` non scrive le righe articolo (`sew_spedizioni_poste_inter`, `prtn_articolo`), quindi il Product ID di questi preavvisi non viene storicizzato nelle tabelle Poste; l'Account Key viene scritta in `sew_spedizioni_poste_extender`. | Storicizzazione nelle SEW; Poste |
 
 # Obiettivo dell'iniziativa
 
@@ -300,20 +303,20 @@ Il consumer `sew_spedizioni` legge i preavvisi SDA completati e li scrive nelle 
 
 ### Tabelle Poste
 
-Il consumer `sew_spedizioni_poste` legge i preavvisi Poste completati e scrive l'Account Key e il Product ID nelle nuove colonne `zonos_accountkey` e `zonos_productid` della tabella `sew_spedizioni_poste_extender`, con la stessa regola di scrittura.
+Il consumer `sew_spedizioni_poste` legge i preavvisi Poste completati e scrive l'Account Key nella nuova colonna `zonos_accountkey` della tabella `sew_spedizioni_poste_extender`. Il Product ID viene scritto nella colonna `zonos_productid` di ogni riga articolo delle tabelle `sew_spedizioni_poste_inter` e `prtn_articolo`, con il valore dell'articolo della riga; la tabella di scarto degli articoli non riceve il campo. Le colonne vengono valorizzate solo quando il campo arriva valorizzato; altrimenti la scrittura resta quella di oggi. Per il canale PDW le righe articolo non vengono scritte e il Product ID non viene storicizzato (Open Point 5).
 
 ### Nuove colonne
 
-Le colonne sono state decise dal cliente con il DBA e sono già create; hanno lo stesso nome nelle tre tabelle. Per il Declaration ID non è prevista alcuna colonna.
+Le colonne di `sew_spedizioni_work`, `cli_dati_stampa_tf` e `sew_spedizioni_poste_extender` sono state decise dal cliente con il DBA e sono già create; la colonna `zonos_productid` di `sew_spedizioni_poste_inter` e `prtn_articolo` è da creare o confermare (Open Point 4). Per il Declaration ID non è prevista alcuna colonna.
 
 | Colonna | Campo del tracciato unico | Tabelle |
 |---|---|---|
 | `zonos_accountkey` | `spedizione[].collo[].zonos_account_key` | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` |
-| `zonos_productid` | `spedizione[].collo[].articolo[].zonos_product_id` | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` |
+| `zonos_productid` | `spedizione[].collo[].articolo[].zonos_product_id` | `sew_spedizioni_work`, `cli_dati_stampa_tf` (una riga per LDV); `sew_spedizioni_poste_inter`, `prtn_articolo` (una riga per articolo) |
 
 Tabella 10: Nuove colonne nelle tabelle SEW
 
-N.B. Il Product ID è un dato per articolo, mentre le tre tabelle non hanno una riga per articolo: la regola di valorizzazione di `zonos_productid` (quale Product ID, o quale composizione dei Product ID degli articoli, viene scritta nella riga) è in definizione (Open Point 3).
+N.B. Il Product ID è un dato per articolo, mentre `sew_spedizioni_work` e `cli_dati_stampa_tf` non hanno una riga per articolo: la regola di valorizzazione di `zonos_productid` in queste tabelle (quale Product ID, o quale composizione dei Product ID degli articoli, viene scritta nella riga) è in definizione (Open Point 3).
 
 Ulteriori dettagli: il consumer `consumer-sew_sped` del repository `sda-ldv-preadv-consumer` legge `preadvising.completed.sda` e scrive `sew_spedizioni_work`; il consumer `consumer-sew_sped_poste` del repository `poste-ldv-preadv-consumer` legge `preadvising.completed.poste` e scrive le tabelle SEW Poste.
 
@@ -333,8 +336,10 @@ Ulteriori dettagli: il consumer `consumer-sew_sped` del repository `sda-ldv-prea
 | Catena preadvising | `ce-dichiarato-adapter` | Acquisizione dei campi da PDB (sviluppata), PDW (in adeguamento al nuovo tracciato InvioPreWeb) e ILP (Open Point 1) | Esistente |
 | SDA | `consumer-sew_sped` | Scrittura dei nuovi campi in `sew_spedizioni_work` e `cli_dati_stampa_tf` | Esistente |
 | SDA | `producer-sew-sped` | Invio dei nuovi campi da portali e web service | Esistente |
-| Poste | `consumer-sew_sped_poste` | Scrittura dei nuovi campi in `sew_spedizioni_poste_extender` | Esistente |
-| Tabelle SEW | `sew_spedizioni_work`, `cli_dati_stampa_tf`, `sew_spedizioni_poste_extender` | Nuove colonne `zonos_accountkey` e `zonos_productid` (già create dal DBA) | Esistente |
+| Poste | `consumer-sew_sped_poste` | Scrittura dell'Account Key in `sew_spedizioni_poste_extender` e del Product ID in `sew_spedizioni_poste_inter` e `prtn_articolo` | Esistente |
+| Tabelle SEW | `sew_spedizioni_work`, `cli_dati_stampa_tf` | Nuove colonne `zonos_accountkey` e `zonos_productid` (già create dal DBA) | Esistente |
+| Tabelle SEW | `sew_spedizioni_poste_extender` | Nuova colonna `zonos_accountkey` (già creata dal DBA) | Esistente |
+| Tabelle SEW | `sew_spedizioni_poste_inter`, `prtn_articolo` | Nuova colonna `zonos_productid` (da creare o confermare, Open Point 4) | Esistente |
 
 Tabella 11: Sistemi impattati
 

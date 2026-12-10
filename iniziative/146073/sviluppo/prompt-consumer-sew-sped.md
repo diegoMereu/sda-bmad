@@ -28,7 +28,8 @@ Il "Contratto della fase 1" di `iniziative/146073/analisi.md` è **vincolante**.
 `documenti/` sono aggiornati e fanno da riferimento.
 
 **Colonne SEW**: le ha create il DBA con i nomi decisi dal cliente: `zonos_accountkey` e
-`zonos_productid` su `sew_spedizioni_work` e `cli_dati_stampa_tf` (e sull'extender Poste). Nessuna
+`zonos_productid` su `sew_spedizioni_work` e `cli_dati_stampa_tf` (il consumer Poste, dal 09-12, scrive
+solo l'Account Key sull'extender e il Product ID per articolo su inter e `PRTN_ARTICOLO`). Nessuna
 colonna per il Declaration ID. Tipi non noti (presunto `DEFAULT ''`). Le colonne entrano nello
 statement **solo se il campo arriva valorizzato**. Product ID: per ora il primo `zonos_product_id`
 valorizzato del collo della riga (assunzione; alternativa non decisa: tutti separati da `|`).
