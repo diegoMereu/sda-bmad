@@ -352,12 +352,12 @@ Tabella 11: Sistemi impattati
 
 | **ID Documento** | **Tipo Documento** | **Titolo e Contenuto** | **Allegato** |
 |---|---|---|---|
-| 1 | HLD | HLD "Compliance USA Entry Type 13", fase 1 (interventi 01-17; nel nome del file 146023 va letto 146073) | HLD_146023_Compliance_USA_Entry_Type_13_FASE_1.xlsx |
-| 2 | Descrizione | Descrizione generale dell'iniziativa Compliance USA Entry Type 13 | 20261116_descrizione_compliance_usa_entry_type_13 |
-| 3 | ICD | ICD del tracciato unico di preadvising, versione 13, con zonos_account_key e zonos_product_id; zonos_declaration_id non è incluso (fase 2) | ICD_PREADVISING_LDV_v13.xlsx |
+| 1 | HLD | HLD "Compliance USA Entry Type 13", fase 1 (interventi 01-17; nel nome del file 146023 va letto 146073) | [HLD_146023_Compliance_USA_Entry_Type_13_FASE_1.xlsx](allegati/HLD_146023_Compliance_USA_Entry_Type_13_FASE_1.xlsx) |
+| 2 | Descrizione | Descrizione generale dell'iniziativa Compliance USA Entry Type 13 | [20261116_descrizione_compliance_usa_entry_type_13.md](allegati/20261116_descrizione_compliance_usa_entry_type_13.md) |
+| 3 | ICD | ICD del tracciato unico di preadvising, versione 13, con zonos_account_key e zonos_product_id; zonos_declaration_id non è incluso (fase 2) | [ICD_PREADVISING_LDV_v13.xlsx](allegati/ICD_PREADVISING_LDV_v13.xlsx) |
 | 4 | DDL | Script DDL proposto in analisi (versione 0.3), superato: le colonne sono state decise dal cliente con il DBA e sono già create (Tabella 10) | non allegato |
-| 5 | Figura | Schema drawio della soluzione: catena di preadvising e punti di intervento (Figura 1) | fig-1-architettura.drawio |
-| 6 | Figura | Schema drawio dei flussi dati, con la numerazione del Documento di Progettazione | fig-2-flussi-dati.drawio |
-| 7 | ICD | ICD BEP Mediation, canale file su Kafka, versione 2.6 (accountKey, productId, errori 100 e 101) | ICD_BEP_MEDIATION_CanaleFile_KAFKA_v2.6 |
-| 8 | ICD | ICD BEP canale web service REST/JSON, versione 2.2 (accountKey, productId, errori 100 e 101) | ICD_BEP_ALL_CanaleWEBSERVICE_RESTJSON_v2.2 |
-| 9 | ICD | Tracciato InvioPreWeb di PDW per Entry Type 13, con i nuovi campi DECLARATION_ID, ACCOUNT_KEY e PRODUCT_ID (nel nome del file il codice 146023 va letto 146073) | tracciato-InvioPreWeb-146023-ENTRYTYPE_13_USA.xlsx |
+| 5 | Figura | Schema drawio della soluzione: catena di preadvising e punti di intervento (Figura 1) | [fig-1-architettura.drawio](allegati/fig-1-architettura.drawio) |
+| 6 | Figura | Schema drawio dei flussi dati, con la numerazione del Documento di Progettazione | [fig-2-flussi-dati.drawio](allegati/fig-2-flussi-dati.drawio) |
+| 7 | ICD | ICD BEP Mediation, canale file su Kafka, versione 2.6 (accountKey, productId, errori 100 e 101) | [ICD_BEP_MEDIATION_CanaleFile_KAFKA_v2.6.md](allegati/ICD_BEP_MEDIATION_CanaleFile_KAFKA_v2.6.md) |
+| 8 | ICD | ICD BEP canale web service REST/JSON, versione 2.2 (accountKey, productId, errori 100 e 101) | [ICD_BEP_ALL_CanaleWEBSERVICE_RESTJSON_v2.2.md](allegati/ICD_BEP_ALL_CanaleWEBSERVICE_RESTJSON_v2.2.md) |
+| 9 | ICD | Tracciato InvioPreWeb di PDW per Entry Type 13, con i nuovi campi DECLARATION_ID, ACCOUNT_KEY e PRODUCT_ID (nel nome del file il codice 146023 va letto 146073) | [tracciato-InvioPreWeb-146023-ENTRYTYPE_13_USA.xlsx](allegati/tracciato-InvioPreWeb-146023-ENTRYTYPE_13_USA.xlsx) |

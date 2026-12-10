@@ -107,7 +107,7 @@ def fig1():
     a = [
         arco("e1", "builder", "t_pre"),
         arco("e2", "producer", "t_pre"),
-        arco("e3", "adapter", "t_pre", extra=TRATTEGGIO),
+        arco("e3", "adapter", "t_pre"),
         arco("e4", "t_pre", "validatore"),
         arco("e5", "validatore", "t_enr"),
         arco("e6", "t_enr", "orchestratore"),
@@ -128,13 +128,25 @@ def fig1():
         arco("e21", "smistatore", "t_poste"),
         arco("e22", "t_sda", "consumer"),
         arco("e23", "consumer", "sew"),
-        arco("e24", "t_poste", "consumer_poste", extra=TRATTEGGIO),
-        arco("e25", "consumer_poste", "sew_poste", extra=TRATTEGGIO),
+        arco("e24", "t_poste", "consumer_poste"),
+        arco("e25", "consumer_poste", "sew_poste"),
         arco("e26", "sew", "producer", "lettura batch (portali e web service)", punti=PERCORSO_PRODUCER, extra=USCITA_SX),
         arco("e27", "smistatore", "palmari", "tracciato invariato"),
     ]
-    extra = {"palmari": ("<b>Palmari</b><br>senza i campi zonos_*", INV, 1440, 80, 180, 55)}
-    return figura("146073 - Compliance USA Entry Type 13, fase 1: catena di preadvising e punti di intervento", a, extra)
+    extra = {
+        "palmari": ("<b>Palmari</b><br>senza i campi zonos_*", INV, 1440, 80, 180, 55),
+        # stato al 10-12: adapter, ldv-pdb e consumer Poste sviluppati; colonne del DBA
+        "producer": ("<b>producer-sew-sped</b><br>batch portali e web service<br>invia zonos_account_key,<br>zonos_product_id", MOD, 20, 190, 170, 80),
+        "adapter": ("<b>ce-dichiarato-adapter</b><br>PDB sviluppato<br>PDW in adeguamento, ILP aperto", MOD, 20, 320, 170, 70),
+        "ldvpdb": ("<b>ce-dichiarato-ldv-pdb</b>,<br><b>-ldv-pdb-sync</b><br>inviano accountKey e productId<br>a BEP, che li verifica", MOD, 1040, 225, 190, 80),
+        "sew": ("Informix SDA<br><b>sew_spedizioni_work</b>,<br><b>cli_dati_stampa_tf</b><br>colonne zonos_accountkey, zonos_productid", DB_MOD, 1640, 270, 210, 100),
+        "consumer_poste": ("<b>consumer-sew_sped_poste</b><br>scrive i campi solo<br>se valorizzati", MOD, 1660, 400, 170, 70),
+        "sew_poste": ("Informix Poste<br><b>sew_spedizioni_poste_extender</b>: zonos_accountkey<br><b>sew_spedizioni_poste_inter</b>,<br><b>prtn_articolo</b>: zonos_productid", DB_MOD, 1640, 500, 210, 100),
+    }
+    legenda = ("Legenda: azzurro = componente modificato (propaga o scrive i campi); arancione = verifica Compliance USA; "
+               "grigio = invariato o fuori perimetro.")
+    return figura("146073 - Compliance USA Entry Type 13, fase 1: catena di preadvising e punti di intervento", a, extra,
+                  legenda=legenda)
 
 
 def attacchi(ex=None, ey=None, nx=None, ny=None):
@@ -163,7 +175,7 @@ NODI_FIG2 = {
     "bep": ("<b>BEP</b> - creazione LDV (canale file e web service)<br>verifica accountKey e productId, errori 100/101", INV, 1040, 510, 355, 60),
     "sew": ("Informix SDA<br><b>sew_spedizioni_work</b>,<br><b>cli_dati_stampa_tf</b><br>colonne zonos_accountkey, zonos_productid", DB_MOD, 1640, 270, 210, 100),
     "consumer_poste": ("<b>consumer-sew_sped_poste</b><br>scrive i campi solo<br>se valorizzati", MOD, 1660, 400, 170, 65),
-    "sew_poste": ("Informix Poste<br><b>sew_spedizioni_poste_extender</b><br>colonne zonos_accountkey, zonos_productid", DB_MOD, 1640, 490, 210, 90),
+    "sew_poste": ("Informix Poste<br><b>sew_spedizioni_poste_extender</b>: zonos_accountkey<br><b>sew_spedizioni_poste_inter</b>,<br><b>prtn_articolo</b>: zonos_productid", DB_MOD, 1640, 490, 210, 100),
 }
 
 LEGENDA_FIG2 = (
