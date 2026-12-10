@@ -29,6 +29,7 @@ iniziative:
     prj: PRJ0042840
     stato: in_corso
     owner_cliente: "Raimondo Malatesta"
+    sharepoint: "07.  Iniziative/2026/02.Documenti/138972 Normalizzatore Evoluto"
     perimetro: >-
       No-regression del processo Preadvising Fast: dichiarato via
       INVIOSYSTEM/INVIOFILE, catena ms-dichiarato (builder, validatore,

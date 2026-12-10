@@ -62,5 +62,7 @@ _bmad-output/          output dei workflow BMAD
 - SAL settimanale, TODO 2027 e comandi di John (regole R1-R10): `governance/README.md`.
   `iniziative/` è operativo, `governance/` è il portafoglio del PM: legge da `iniziative/`, non ci scrive.
 - Come lavora Diego con gli agenti (deleghe, autonomia, quando contattarlo): `contesto/modo-di-lavorare.md`
+- Stime: stimatore SDA di Paolo, progetto separato in `C:\Users\diego.mereu\estimator-sda`, stime su SharePoint
+  `<GoTo - titolo>\stima\` (da qui solo lettura); da qui si prepara `iniziative/<id>/stima-input.md`: `contesto/stima.md`
 - Storico, campagne di test e difetti della configurazione precedente:
   `C:\Users\diego.mereu\testfactory` (solo riferimento, non si lavora lì).
