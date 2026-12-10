@@ -70,6 +70,16 @@
   .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
   ul.clean{margin:0;padding-left:18px}
   .foot{margin-top:40px;color:var(--muted);font-size:13px}
+
+  pre.sql{background:#0f1720;color:#e6edf3;padding:12px 14px;border-radius:8px;overflow:auto;font:12.5px/1.45 Consolas,monospace;margin:6px 0}
+  table.cols td{padding:4px 10px;font-size:13px}
+  table.cols tr.grp td{background:#eef1f4;font-weight:600;color:#33404d}
+  details{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0}
+  summary{cursor:pointer}
+  .steps{display:flex;flex-direction:column;gap:10px}
+  .st{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13.5px}
+  .st .n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--nuovo);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .st > div:last-child{flex:1;min-width:0}
 </style>
 </head>
 <body>
@@ -246,39 +256,267 @@
 </table>
 
 <h2>5. La nuova tabella <code>sew_spedizioni_integrazioni</code></h2>
-<p style="margin-top:0">Una riga per LDV (madre e sticker di M sono righe separate). Indice unico su <code>id_ldv</code>. DDL completo al §9.1 del <code>.md</code>.</p>
-<div class="cards">
-  <div class="card">
-    <h3>1 · Colonne tecniche del flusso <span class="tag t-nuovo">NUOVE</span></h3>
-    <table>
-      <tr><th>Colonna</th><th>Contenuto</th></tr>
-      <tr><td><code>progressivo</code> SERIAL8</td><td>Chiave; watermark per chi leggerà a valle</td></tr>
-      <tr><td><code>id_preadvising</code></td><td>Collegamento alla storia in Mongo</td></tr>
-      <tr><td><code>fonte</code></td><td>B / C / M / N (come <code>proc</code> delle procedure)</td></tr>
-      <tr><td><code>chiave_sorgente</code></td><td>Chiave della riga di origine</td></tr>
-      <tr><td><code>data_rif_sorgente</code></td><td>Data della riga sorgente (il watermark)</td></tr>
-      <tr><td><code>data_ins_integr</code></td><td>Quando l'ha scritta il consumer</td></tr>
-      <tr><td><code>flag_trasmesso_sew</code>, <code>data_trasmesso_sew</code></td><td>Per la fase successiva verso SEW</td></tr>
-    </table>
-  </div>
-  <div class="card">
-    <h3>2 · Colonne di <code>sew_spedizioni</code> <span class="tag t-inv">STESSI NOMI E TIPI</span></h3>
-    <table>
-      <tr><th>Gruppo</th><th>Colonne</th></tr>
-      <tr><td>Spedizione</td><td><code>id_ldv</code>, <code>id_ldv_madre</code>, <code>id_canale</code>, <code>cod_servizio</code>, <code>id_prodotto</code>, date, stato…</td></tr>
-      <tr><td>Cliente</td><td><code>id_anagrafico_cen</code>, <code>id_cliente</code>, <code>id_postazione</code>, gruppo, utente…</td></tr>
-      <tr><td>Mittente</td><td><code>mitt_*</code> (14 colonne)</td></tr>
-      <tr><td>Destinatario</td><td><code>dest_*</code> (16 colonne)</td></tr>
-      <tr><td>Collo</td><td>colli, peso, dimensioni, contenuto, valore</td></tr>
-      <tr><td>Contrassegno</td><td><code>flag_contr</code>, <code>importo_contrass</code>, <code>cod_tipo_pagamento</code>, assicurata</td></tr>
-      <tr><td>Instradamento</td><td><code>cod_giro</code>, <code>id_fil_dest</code>, <code>barcode_servizio</code>, <code>note</code>…</td></tr>
-    </table>
-  </div>
-  <div class="card" style="grid-column:1 / span 2">
-    <h3>3 · Colonne di normalizzazione <span class="tag t-inv">COME sew_spedizioni_work</span></h3>
-    <p style="margin:0;font-size:13.5px">Esito della normalizzazione di mittente e destinatario (<code>*_descrizione_normalizzazione</code>) e tipo dei numeri di telefono (<code>*_telefono_tipo</code>, <code>*_cellulare_tipo</code>, originali e normalizzati): 10 colonne.</p>
-  </div>
-</div>
+<p style="margin-top:0">Una riga per LDV (madre e sticker di M sono righe separate). 109 colonne, in tre gruppi:
+tecniche del flusso, colonne di <code>sew_spedizioni</code> con stessi nomi e tipi, colonne di normalizzazione come
+<code>sew_spedizioni_work</code>. Da dove arriva il valore di ogni colonna, per fonte: sezione 6.</p>
+<table class="cols">
+<tr><th style="width:30%">Colonna</th><th style="width:24%">Tipo</th><th>Significato</th></tr>
+<tr class="grp"><td colspan="3">1. colonne tecniche del flusso</td></tr>
+<tr><td><code>progressivo</code></td><td><code>SERIAL8 NOT NULL</code></td><td>Chiave tecnica; watermark per chi leggerà a valle</td></tr>
+<tr><td><code>id_preadvising</code></td><td><code>VARCHAR(36)  NOT NULL</code></td><td>Id del preadvising: collega la riga alla storia in Mongo</td></tr>
+<tr><td><code>fonte</code></td><td><code>CHAR(1)      NOT NULL</code></td><td>B, C, M, N (come proc delle procedure)</td></tr>
+<tr><td><code>chiave_sorgente</code></td><td><code>VARCHAR(50)</code></td><td>Chiave della riga di origine (z_label, id_ldv_pa, ldv/sticker, id_ritiro)</td></tr>
+<tr><td><code>data_rif_sorgente</code></td><td><code>DATETIME YEAR TO SECOND</code></td><td>Data della riga sorgente usata come watermark</td></tr>
+<tr><td><code>data_ins_integr</code></td><td><code>DATETIME YEAR TO SECOND DEFAULT CURRENT YEAR TO SECOND NOT NULL</code></td><td>Istante di scrittura del consumer</td></tr>
+<tr><td><code>flag_trasmesso_sew</code></td><td><code>CHAR(1)      DEFAULT &#x27;N&#x27; NOT NULL</code></td><td>N = da trasmettere verso SEW (fase successiva)</td></tr>
+<tr><td><code>data_trasmesso_sew</code></td><td><code>DATETIME YEAR TO SECOND</code></td><td>Quando è stata trasmessa verso SEW</td></tr>
+<tr class="grp"><td colspan="3">2. colonne di sew_spedizioni</td></tr>
+<tr><td><code>id_ldv</code></td><td><code>VARCHAR(30)  NOT NULL</code></td><td>LDV (unica nella tabella)</td></tr>
+<tr><td><code>id_ldv_madre</code></td><td><code>VARCHAR(30)</code></td><td>LDV madre (multicollo UPS, sticker di M)</td></tr>
+<tr><td><code>id_canale</code></td><td><code>VARCHAR(3)   NOT NULL</code></td><td>UPS, RAM, PAE, PAC</td></tr>
+<tr><td><code>num_ordine</code></td><td><code>VARCHAR(25)</code></td><td>Riferimento spedizione del cliente</td></tr>
+<tr><td><code>cod_rif_collo</code></td><td><code>VARCHAR(25)</code></td><td>Riferimento collo</td></tr>
+<tr><td><code>id_prodotto</code></td><td><code>CHAR(3)</code></td><td>Codice prodotto</td></tr>
+<tr><td><code>id_servizio</code></td><td><code>CHAR(3)</code></td><td>Servizi della spedizione</td></tr>
+<tr><td><code>cod_servizio</code></td><td><code>VARCHAR(30)</code></td><td>&#x27;UPS&#x27;, &#x27;RITORNO AMMINISTRATIVO&#x27;, &#x27;PORTO ASSEGNATO&#x27;</td></tr>
+<tr><td><code>id_tipo_spedizione</code></td><td><code>VARCHAR(2)</code></td><td>Tipo spedizione</td></tr>
+<tr><td><code>id_tipo_fornitura</code></td><td><code>CHAR(4)</code></td><td>Tipo fornitura</td></tr>
+<tr><td><code>id_acc_base</code></td><td><code>VARCHAR(4)</code></td><td>Accessori base</td></tr>
+<tr><td><code>id_sotto_acc</code></td><td><code>VARCHAR(4)</code></td><td>Sotto-accessori</td></tr>
+<tr><td><code>cod_accessorio_ttc</code></td><td><code>CHAR(3)</code></td><td>Accessorio TTC</td></tr>
+<tr><td><code>descrizione_ttc</code></td><td><code>VARCHAR(255)</code></td><td>Descrizione TTC</td></tr>
+<tr><td><code>data_emissione</code></td><td><code>DATETIME YEAR TO SECOND</code></td><td>Data spedizione (oggi, se non arriva)</td></tr>
+<tr><td><code>data_ins</code></td><td><code>DATETIME YEAR TO SECOND</code></td><td>Istante di scrittura (come sew_spedizioni)</td></tr>
+<tr><td><code>ultimo_stato</code></td><td><code>VARCHAR(5)</code></td><td>&#x27;STA&#x27;</td></tr>
+<tr><td><code>flag_pread_new</code></td><td><code>VARCHAR(1)</code></td><td>&#x27;S&#x27;</td></tr>
+<tr class="grp"><td colspan="3">cliente</td></tr>
+<tr><td><code>id_cliente</code></td><td><code>VARCHAR(12)</code></td><td>Codice cliente</td></tr>
+<tr><td><code>id_anagrafico</code></td><td><code>CHAR(16)</code></td><td>Vuoto</td></tr>
+<tr><td><code>id_anagrafico_cen</code></td><td><code>VARCHAR(21)</code></td><td>Anagrafica CEN del cliente pagante (M, N)</td></tr>
+<tr><td><code>id_postazione</code></td><td><code>VARCHAR(21)</code></td><td>Postazione (se arricchimento P-3)</td></tr>
+<tr><td><code>id_centro_costo</code></td><td><code>CHAR(16)</code></td><td>Vuoto</td></tr>
+<tr><td><code>id_centro_costo_cen</code></td><td><code>VARCHAR(21)</code></td><td>Centro di costo</td></tr>
+<tr><td><code>id_gruppo</code></td><td><code>CHAR(16)</code></td><td>&#x27;GRP0610100000002&#x27;</td></tr>
+<tr><td><code>id_aggregazione</code></td><td><code>CHAR(10)</code></td><td>Vuoto</td></tr>
+<tr><td><code>id_utente</code></td><td><code>INTEGER</code></td><td>1</td></tr>
+<tr><td><code>casellapostale_cliente</code></td><td><code>VARCHAR(11)</code></td><td>Casella postale cliente</td></tr>
+<tr><td><code>cc_poste_cliente</code></td><td><code>CHAR(12)</code></td><td>Conto corrente Poste cliente</td></tr>
+<tr><td><code>cod_associazione</code></td><td><code>VARCHAR(30)</code></td><td>Codice associazione ritiro</td></tr>
+<tr><td><code>invoice_number</code></td><td><code>VARCHAR(20)</code></td><td>Vuoto</td></tr>
+<tr><td><code>ldv_partner_master</code></td><td><code>VARCHAR(30)</code></td><td>LDV partner</td></tr>
+<tr class="grp"><td colspan="3">mittente</td></tr>
+<tr><td><code>mitt_id</code></td><td><code>CHAR(16)</code></td><td>Id mittente</td></tr>
+<tr><td><code>mitt_intestatario</code></td><td><code>VARCHAR(50)</code></td><td>Ragione sociale mittente</td></tr>
+<tr><td><code>mitt_referente</code></td><td><code>VARCHAR(50)</code></td><td>Referente mittente</td></tr>
+<tr><td><code>mitt_indirizzo</code></td><td><code>VARCHAR(255)</code></td><td>Indirizzo mittente (normalizzato)</td></tr>
+<tr><td><code>mitt_cap</code></td><td><code>VARCHAR(10)</code></td><td>CAP mittente (normalizzato)</td></tr>
+<tr><td><code>mitt_citta</code></td><td><code>VARCHAR(50)</code></td><td>Località mittente (normalizzata)</td></tr>
+<tr><td><code>mitt_provincia</code></td><td><code>VARCHAR(3)</code></td><td>Provincia mittente</td></tr>
+<tr><td><code>mitt_nazione</code></td><td><code>VARCHAR(3)</code></td><td>Nazione mittente</td></tr>
+<tr><td><code>mitt_telefono</code></td><td><code>VARCHAR(30)</code></td><td>Telefono mittente (normalizzato)</td></tr>
+<tr><td><code>mitt_cellulare</code></td><td><code>VARCHAR(20)</code></td><td>Cellulare mittente (normalizzato)</td></tr>
+<tr><td><code>mitt_fax</code></td><td><code>VARCHAR(20)</code></td><td>Vuoto</td></tr>
+<tr><td><code>mitt_email</code></td><td><code>VARCHAR(50)</code></td><td>Vuoto</td></tr>
+<tr><td><code>mitt_info1</code></td><td><code>VARCHAR(50)</code></td><td>Note mittente 1</td></tr>
+<tr><td><code>mitt_info2</code></td><td><code>VARCHAR(50)</code></td><td>Note mittente 2</td></tr>
+<tr class="grp"><td colspan="3">destinatario</td></tr>
+<tr><td><code>dest_id</code></td><td><code>CHAR(16)</code></td><td>Id destinatario del cliente</td></tr>
+<tr><td><code>dest_intestatario</code></td><td><code>VARCHAR(80)</code></td><td>Ragione sociale destinatario</td></tr>
+<tr><td><code>dest_referente</code></td><td><code>VARCHAR(50)</code></td><td>Referente destinatario</td></tr>
+<tr><td><code>dest_indirizzo</code></td><td><code>VARCHAR(255)</code></td><td>Indirizzo destinatario (normalizzato + civico)</td></tr>
+<tr><td><code>dest_cap</code></td><td><code>VARCHAR(10)</code></td><td>CAP destinatario (normalizzato)</td></tr>
+<tr><td><code>dest_citta</code></td><td><code>VARCHAR(50)</code></td><td>Località destinatario (normalizzata)</td></tr>
+<tr><td><code>dest_provincia</code></td><td><code>VARCHAR(25)</code></td><td>Provincia destinatario</td></tr>
+<tr><td><code>dest_nazione</code></td><td><code>VARCHAR(3)</code></td><td>Nazione destinatario (&#x27;IT&#x27;)</td></tr>
+<tr><td><code>dest_telefono</code></td><td><code>VARCHAR(15)</code></td><td>Telefono destinatario (normalizzato)</td></tr>
+<tr><td><code>dest_cellulare</code></td><td><code>VARCHAR(20)</code></td><td>Cellulare destinatario (normalizzato)</td></tr>
+<tr><td><code>dest_fax</code></td><td><code>VARCHAR(20)</code></td><td>Vuoto</td></tr>
+<tr><td><code>dest_email</code></td><td><code>VARCHAR(50)</code></td><td>Email destinatario</td></tr>
+<tr><td><code>dest_id_fisc</code></td><td><code>VARCHAR(25)</code></td><td>Id fiscale destinatario</td></tr>
+<tr><td><code>dest_info1</code></td><td><code>VARCHAR(50)</code></td><td>Note destinatario 1</td></tr>
+<tr><td><code>dest_info2</code></td><td><code>VARCHAR(50)</code></td><td>Note destinatario 2</td></tr>
+<tr><td><code>dest_vicino</code></td><td><code>VARCHAR(80)</code></td><td>Nome del vicino</td></tr>
+<tr class="grp"><td colspan="3">collo</td></tr>
+<tr><td><code>numero_colli</code></td><td><code>VARCHAR(5)</code></td><td>Numero colli</td></tr>
+<tr><td><code>numero_colli_parz</code></td><td><code>VARCHAR(5)</code></td><td>Numero collo nel multicollo</td></tr>
+<tr><td><code>peso_colli</code></td><td><code>VARCHAR(10)</code></td><td>Peso (kg)</td></tr>
+<tr><td><code>dim_h</code></td><td><code>DECIMAL(5,2)</code></td><td>Altezza</td></tr>
+<tr><td><code>dim_l</code></td><td><code>DECIMAL(5,2)</code></td><td>Lunghezza</td></tr>
+<tr><td><code>dim_w</code></td><td><code>DECIMAL(5,2)</code></td><td>Profondità</td></tr>
+<tr><td><code>tipo_contenuto</code></td><td><code>CHAR(1)</code></td><td>Codice contenuto</td></tr>
+<tr><td><code>id_tipo_imballo</code></td><td><code>CHAR(2)</code></td><td>Codice imballo</td></tr>
+<tr><td><code>contenuto</code></td><td><code>VARCHAR(50)</code></td><td>Descrizione contenuto</td></tr>
+<tr><td><code>valore_dich</code></td><td><code>DECIMAL(8,3)</code></td><td>Valore dichiarato</td></tr>
+<tr><td><code>valuta</code></td><td><code>VARCHAR(3)</code></td><td>&#x27;EU&#x27; se assente</td></tr>
+<tr class="grp"><td colspan="3">contrassegno, assicurata, oneri</td></tr>
+<tr><td><code>flag_contr</code></td><td><code>CHAR(1)</code></td><td>S/N contrassegno</td></tr>
+<tr><td><code>cod_tipo_pagamento</code></td><td><code>CHAR(3)</code></td><td>Tipo pagamento contrassegno</td></tr>
+<tr><td><code>importo_contrass</code></td><td><code>DECIMAL(8,3)</code></td><td>Importo contrassegno (euro)</td></tr>
+<tr><td><code>importo_ass</code></td><td><code>DECIMAL(8,3)</code></td><td>Importo assicurato (0)</td></tr>
+<tr><td><code>is_ass_percentuale</code></td><td><code>CHAR(1)</code></td><td>&#x27;N&#x27;</td></tr>
+<tr><td><code>pag_oneri</code></td><td><code>CHAR(4)</code></td><td>Addebito oneri</td></tr>
+<tr class="grp"><td colspan="3">consegna e instradamento</td></tr>
+<tr><td><code>id_filiale</code></td><td><code>CHAR(2)</code></td><td>Filiale di ritiro (vuota)</td></tr>
+<tr><td><code>id_fil_dest</code></td><td><code>CHAR(2)</code></td><td>Filiale di destinazione (da matrice)</td></tr>
+<tr><td><code>cod_giro</code></td><td><code>CHAR(3)</code></td><td>Giro di consegna (da matrice)</td></tr>
+<tr><td><code>cod_ind_dest</code></td><td><code>VARCHAR(20)</code></td><td>Sortation</td></tr>
+<tr><td><code>cod_uff_frazionario</code></td><td><code>VARCHAR(11)</code></td><td>Frazionario</td></tr>
+<tr><td><code>barcode_servizio</code></td><td><code>CHAR(3)</code></td><td>&#x27;BLS&#x27; per cliente in blocco</td></tr>
+<tr><td><code>cod_bc_cliente</code></td><td><code>CHAR(3)</code></td><td>Codice BC cliente</td></tr>
+<tr><td><code>dettaglio_bs</code></td><td><code>CHAR(6)</code></td><td>Consegna programmata</td></tr>
+<tr><td><code>mancata_consegna</code></td><td><code>VARCHAR(1)</code></td><td>Azione in mancata consegna</td></tr>
+<tr><td><code>id_cons</code></td><td><code>CHAR(2)</code></td><td>Vuoto</td></tr>
+<tr><td><code>note</code></td><td><code>VARCHAR(80)</code></td><td>Note di consegna (&#x27;CCR - &#x27;, nota di blocco)</td></tr>
+<tr><td><code>note_ritiro</code></td><td><code>VARCHAR(30)</code></td><td>Note ritiro (vuote)</td></tr>
+<tr class="grp"><td colspan="3">3. colonne di normalizzazione (come sew_spedizioni_work)</td></tr>
+<tr><td><code>mitt_descrizione_normalizzazione</code></td><td><code>VARCHAR(255)</code></td><td>Esito normalizzazione indirizzo mittente</td></tr>
+<tr><td><code>dest_descrizione_normalizzazione</code></td><td><code>VARCHAR(255)</code></td><td>Esito normalizzazione indirizzo destinatario</td></tr>
+<tr><td><code>mitt_telefono_tipo</code></td><td><code>VARCHAR(20)</code></td><td>Tipo di numero rilevato dalla normalizzazione</td></tr>
+<tr><td><code>mitt_cellulare_tipo</code></td><td><code>VARCHAR(20)</code></td><td>Tipo di numero rilevato dalla normalizzazione</td></tr>
+<tr><td><code>mitt_telefono_normalizzato_tipo</code></td><td><code>VARCHAR(20)</code></td><td>Tipo di numero rilevato dalla normalizzazione</td></tr>
+<tr><td><code>mitt_cellulare_normalizzato_tipo</code></td><td><code>VARCHAR(20)</code></td><td>Tipo di numero rilevato dalla normalizzazione</td></tr>
+<tr><td><code>dest_telefono_tipo</code></td><td><code>VARCHAR(20)</code></td><td>Tipo di numero rilevato dalla normalizzazione</td></tr>
+<tr><td><code>dest_cellulare_tipo</code></td><td><code>VARCHAR(20)</code></td><td>Tipo di numero rilevato dalla normalizzazione</td></tr>
+<tr><td><code>dest_telefono_normalizzato_tipo</code></td><td><code>VARCHAR(20)</code></td><td>Tipo di numero rilevato dalla normalizzazione</td></tr>
+<tr><td><code>dest_cellulare_normalizzato_tipo</code></td><td><code>VARCHAR(20)</code></td><td>Tipo di numero rilevato dalla normalizzazione</td></tr>
+</table>
+<h3 style="margin:22px 0 8px">SQL di creazione</h3>
+<p style="margin:0 0 8px;font-size:13.5px">File da aggiungere: <code>ce-db-sync/sql/ddl/ddl_sew_spedizioni_integrazioni.sql</code>.
+I tipi vanno riallineati con <code>dbschema -t sew_spedizioni</code> e <code>dbschema -t sew_spedizioni_work</code> prima del rilascio.</p>
+<pre class="sql">CREATE TABLE sew_spedizioni_integrazioni (
+    -- 1. colonne tecniche del flusso
+    progressivo                       SERIAL8 NOT NULL,
+    id_preadvising                    VARCHAR(36)  NOT NULL,
+    fonte                             CHAR(1)      NOT NULL,   -- B, C, M, N
+    chiave_sorgente                   VARCHAR(50),             -- chiave del record sorgente (vedi 9.2)
+    data_rif_sorgente                 DATETIME YEAR TO SECOND, -- valore del watermark della riga sorgente
+    data_ins_integr                   DATETIME YEAR TO SECOND DEFAULT CURRENT YEAR TO SECOND NOT NULL,
+    flag_trasmesso_sew                CHAR(1)      DEFAULT &#x27;N&#x27; NOT NULL,
+    data_trasmesso_sew                DATETIME YEAR TO SECOND,
+
+    -- 2. colonne di sew_spedizioni
+    id_ldv                            VARCHAR(30)  NOT NULL,
+    id_ldv_madre                      VARCHAR(30),
+    id_canale                         VARCHAR(3)   NOT NULL,   -- UPS, RAM, PAE, PAC
+    num_ordine                        VARCHAR(25),
+    cod_rif_collo                     VARCHAR(25),
+    id_prodotto                       CHAR(3),
+    id_servizio                       CHAR(3),
+    cod_servizio                      VARCHAR(30),
+    id_tipo_spedizione                VARCHAR(2),
+    id_tipo_fornitura                 CHAR(4),
+    id_acc_base                       VARCHAR(4),
+    id_sotto_acc                      VARCHAR(4),
+    cod_accessorio_ttc                CHAR(3),
+    descrizione_ttc                   VARCHAR(255),
+    data_emissione                    DATETIME YEAR TO SECOND,
+    data_ins                          DATETIME YEAR TO SECOND,
+    ultimo_stato                      VARCHAR(5),
+    flag_pread_new                    VARCHAR(1),
+    -- cliente
+    id_cliente                        VARCHAR(12),
+    id_anagrafico                     CHAR(16),
+    id_anagrafico_cen                 VARCHAR(21),
+    id_postazione                     VARCHAR(21),
+    id_centro_costo                   CHAR(16),
+    id_centro_costo_cen               VARCHAR(21),
+    id_gruppo                         CHAR(16),
+    id_aggregazione                   CHAR(10),
+    id_utente                         INTEGER,
+    casellapostale_cliente            VARCHAR(11),
+    cc_poste_cliente                  CHAR(12),
+    cod_associazione                  VARCHAR(30),
+    invoice_number                    VARCHAR(20),
+    ldv_partner_master                VARCHAR(30),
+    -- mittente
+    mitt_id                           CHAR(16),
+    mitt_intestatario                 VARCHAR(50),
+    mitt_referente                    VARCHAR(50),
+    mitt_indirizzo                    VARCHAR(255),
+    mitt_cap                          VARCHAR(10),
+    mitt_citta                        VARCHAR(50),
+    mitt_provincia                    VARCHAR(3),
+    mitt_nazione                      VARCHAR(3),
+    mitt_telefono                     VARCHAR(30),
+    mitt_cellulare                    VARCHAR(20),
+    mitt_fax                          VARCHAR(20),
+    mitt_email                        VARCHAR(50),
+    mitt_info1                        VARCHAR(50),
+    mitt_info2                        VARCHAR(50),
+    -- destinatario
+    dest_id                           CHAR(16),
+    dest_intestatario                 VARCHAR(80),
+    dest_referente                    VARCHAR(50),
+    dest_indirizzo                    VARCHAR(255),
+    dest_cap                          VARCHAR(10),
+    dest_citta                        VARCHAR(50),
+    dest_provincia                    VARCHAR(25),
+    dest_nazione                      VARCHAR(3),
+    dest_telefono                     VARCHAR(15),
+    dest_cellulare                    VARCHAR(20),
+    dest_fax                          VARCHAR(20),
+    dest_email                        VARCHAR(50),
+    dest_id_fisc                      VARCHAR(25),
+    dest_info1                        VARCHAR(50),
+    dest_info2                        VARCHAR(50),
+    dest_vicino                       VARCHAR(80),
+    -- collo
+    numero_colli                      VARCHAR(5),
+    numero_colli_parz                 VARCHAR(5),
+    peso_colli                        VARCHAR(10),
+    dim_h                             DECIMAL(5,2),
+    dim_l                             DECIMAL(5,2),
+    dim_w                             DECIMAL(5,2),
+    tipo_contenuto                    CHAR(1),
+    id_tipo_imballo                   CHAR(2),
+    contenuto                         VARCHAR(50),
+    valore_dich                       DECIMAL(8,3),
+    valuta                            VARCHAR(3),
+    -- contrassegno, assicurata, oneri
+    flag_contr                        CHAR(1),
+    cod_tipo_pagamento                CHAR(3),
+    importo_contrass                  DECIMAL(8,3),
+    importo_ass                       DECIMAL(8,3),
+    is_ass_percentuale                CHAR(1),
+    pag_oneri                         CHAR(4),
+    -- consegna e instradamento
+    id_filiale                        CHAR(2),
+    id_fil_dest                       CHAR(2),
+    cod_giro                          CHAR(3),
+    cod_ind_dest                      VARCHAR(20),
+    cod_uff_frazionario               VARCHAR(11),
+    barcode_servizio                  CHAR(3),
+    cod_bc_cliente                    CHAR(3),
+    dettaglio_bs                      CHAR(6),
+    mancata_consegna                  VARCHAR(1),
+    id_cons                           CHAR(2),
+    note                              VARCHAR(80),
+    note_ritiro                       VARCHAR(30),
+
+    -- 3. colonne di normalizzazione (come sew_spedizioni_work)
+    mitt_descrizione_normalizzazione  VARCHAR(255),
+    dest_descrizione_normalizzazione  VARCHAR(255),
+    mitt_telefono_tipo                VARCHAR(20),
+    mitt_cellulare_tipo               VARCHAR(20),
+    mitt_telefono_normalizzato_tipo   VARCHAR(20),
+    mitt_cellulare_normalizzato_tipo  VARCHAR(20),
+    dest_telefono_tipo                VARCHAR(20),
+    dest_cellulare_tipo               VARCHAR(20),
+    dest_telefono_normalizzato_tipo   VARCHAR(20),
+    dest_cellulare_normalizzato_tipo  VARCHAR(20),
+
+    PRIMARY KEY (progressivo) CONSTRAINT pk_sew_sped_integr
+);
+
+CREATE UNIQUE INDEX ix_sew_sped_integr_ldv    ON sew_spedizioni_integrazioni (id_ldv);
+CREATE INDEX        ix_sew_sped_integr_trasm  ON sew_spedizioni_integrazioni (flag_trasmesso_sew, progressivo);
+CREATE INDEX        ix_sew_sped_integr_fonte  ON sew_spedizioni_integrazioni (fonte, data_ins_integr);
+CREATE INDEX        ix_sew_sped_integr_pread  ON sew_spedizioni_integrazioni (id_preadvising);
+
+CREATE UNIQUE INDEX ix_sew_sped_integr_ldv    ON sew_spedizioni_integrazioni (id_ldv);
+CREATE INDEX        ix_sew_sped_integr_trasm  ON sew_spedizioni_integrazioni (flag_trasmesso_sew, progressivo);
+CREATE INDEX        ix_sew_sped_integr_fonte  ON sew_spedizioni_integrazioni (fonte, data_ins_integr);
+CREATE INDEX        ix_sew_sped_integr_pread  ON sew_spedizioni_integrazioni (id_preadvising);</pre>
 
 <h2>6. Da dove prendo i campi</h2>
 <p style="margin-top:0">Percorso: <b>colonna sorgente → SELECT del producer → tracciato → catena (normalizzazione) → consumer → tabella</b>. Qui ci sono i campi principali; l'elenco completo è al §9.2 del <code>.md</code>.</p>
@@ -298,34 +536,300 @@
   <tr><td>fissi del consumer</td><td colspan="4"><code>flag_pread_new='S'</code>, <code>ultimo_stato='STA'</code>, <code>id_utente=1</code>, <code>valuta='EU'</code>, <code>data_ins</code> = istante di scrittura</td></tr>
 </table>
 
-<h2>7. Watermark: come lo salviamo e lo riprendiamo</h2>
-<div class="two">
-  <div class="card">
-    <h3>Dove sta</h3>
-    <p style="margin:4px 0;font-size:13.5px">Una riga per fonte in <code>properties_pt_online</code> (<code>area='preadvising'</code>, <code>chiave='data_ins'</code>), valore <code>yyyy-MM-dd HH:mm:ss</code>:</p>
-    <table>
-      <tr><th>classe</th><th>fonte</th></tr>
-      <tr><td><code>INT_UPS_BZ0_ARCH</code></td><td>B · ultimo <code>data_ins</code></td></tr>
-      <tr><td><code>INT_CCO_ANAGRAFICA</code></td><td>C · ultimo <code>data_stampa</code></td></tr>
-      <tr><td><code>INT_STAMPA_LDV_PA</code></td><td>M · ultimo <code>data_ins_dati</code></td></tr>
-      <tr><td><code>INT_RITIRI_PAC</code></td><td>N · ultimo giorno di ritiro</td></tr>
-    </table>
-    <p style="font-size:13px;color:var(--muted);margin:8px 0 0">Il valore iniziale si inserisce a mano al passaggio. Se la riga manca, la fonte non parte.</p>
-  </div>
-  <div class="card">
-    <h3>Ogni giro, per ogni fonte</h3>
-    <ol style="margin:4px 0 0;padding-left:20px;font-size:13.5px">
-      <li><b>Legge</b> il watermark</li>
-      <li><b>Estrae</b> le righe con data &gt; watermark (fino a 1 minuto fa), in ordine</li>
-      <li><b>Invia</b> su Kafka</li>
-      <li><b>Aspetta le conferme</b>. Anche un solo errore: <span class="warn">il watermark non si muove</span> e il lotto riparte al giro dopo (i doppioni li scarta il validatore, <code>099</code>)</li>
-      <li><b>Calcola</b> il nuovo valore: massimo del lotto; se il lotto è pieno, il valore subito prima dell'ultimo, così i pari merito si rileggono</li>
-      <li><b>Salva</b> con una UPDATE</li>
-      <li>Se c'è arretrato, <b>ripete</b> subito (fino a 20 lotti)</li>
-    </ol>
-    <p style="font-size:13px;color:var(--muted);margin:8px 0 0">Prima l'invio, poi il watermark: ogni riga arriva almeno una volta, nessuna si perde.</p>
-  </div>
+<h2>7. Il producer <code>producer-sew-sped-integr</code>: query e watermark</h2>
+<p style="margin-top:0">Modulo nuovo nel repository <code>sda-ldv-preadv-consumer</code>, accanto a <code>producer-sew-sped</code> (che non si tocca).
+È un batch schedulato con due file di properties: B, C e M ogni pochi minuti, N una volta al giorno. A ogni giro fa per ogni fonte i passi qui sotto.</p>
+
+<h3 style="margin:18px 0 8px">7.1 Il watermark: dove sta</h3>
+<p style="margin:0 0 8px;font-size:13.5px">Una riga per fonte in <code>properties_pt_online</code> (<code>area='preadvising'</code>, <code>chiave='data_ins'</code>), valore testo <code>yyyy-MM-dd HH:mm:ss</code>.
+Il valore iniziale si inserisce a mano al passaggio. <b>Se la riga manca, la fonte non parte</b>: non si crea mai con l'ora corrente.</p>
+<table>
+<tr><th>classe</th><th>fonte</th><th>contiene</th></tr>
+<tr><td><code>INT_UPS_BZ0_ARCH</code></td><td>B</td><td>ultimo <code>ups_bz0_arch.data_ins</code> pubblicato</td></tr>
+<tr><td><code>INT_CCO_ANAGRAFICA</code></td><td>C</td><td>ultimo <code>cco_anagrafica.data_stampa</code> pubblicato</td></tr>
+<tr><td><code>INT_STAMPA_LDV_PA</code></td><td>M</td><td>ultimo <code>stampa_ldv_pa.data_ins_dati</code> pubblicato</td></tr>
+<tr><td><code>INT_RITIRI_PAC</code></td><td>N</td><td>ultimo giorno di ritiro elaborato (<code>00:00:00</code>)</td></tr>
+</table>
+
+<h3 style="margin:22px 0 8px">7.2 Ogni giro, per ogni fonte</h3>
+<div class="steps">
+<div class="st"><div class="n">1</div><div><b>Legge il watermark</b>
+<pre class="sql">SELECT valore
+  FROM properties_pt_online
+ WHERE area   = &#x27;preadvising&#x27;
+   AND classe = ?            -- es. &#x27;INT_UPS_BZ0_ARCH&#x27;
+   AND chiave = &#x27;data_ins&#x27;</pre>
+Riga assente o valore illeggibile: errore nel log, si passa alla fonte successiva.</div></div>
+<div class="st"><div class="n">2</div><div><b>Estrae le righe</b> con la query della fonte (7.3): data &gt; watermark, fino a 1 minuto fa, in ordine di data, al massimo <code>limite</code> righe (N senza limite).</div></div>
+<div class="st"><div class="n">3</div><div><b>Invia su Kafka</b> (<code>preadvising.pre-enrichment</code>, chiave <code>id_ldv</code>, header <code>traceId</code>). Per M prima controlla il blocco cliente.</div></div>
+<div class="st"><div class="n">4</div><div><b>Aspetta le conferme</b> (<code>flush</code> + esiti delle callback). Anche un solo errore: <span class="warn">il watermark non si muove</span>, la fonte si ferma, il lotto riparte al giro dopo. I doppioni li scarta il validatore (<code>099</code>).</div></div>
+<div class="st"><div class="n">5</div><div><b>Calcola il nuovo valore</b>:
+<table style="margin-top:6px">
+<tr><th>Caso</th><th>Nuovo watermark</th></tr>
+<tr><td>nessuna riga</td><td>invariato</td></tr>
+<tr><td>lotto non pieno</td><td>data massima del lotto</td></tr>
+<tr><td>lotto pieno</td><td>la data più alta <b>strettamente minore</b> dell'ultima letta: i pari merito si rileggono</td></tr>
+<tr><td>lotto pieno, tutte le righe con la stessa data</td><td>rilegge senza limite le righe con quella data, le invia, poi watermark = quella data</td></tr>
+</table></div></div>
+<div class="st"><div class="n">6</div><div><b>Salva</b>
+<pre class="sql">UPDATE properties_pt_online
+   SET valore = ?            -- nuovo watermark &#x27;yyyy-MM-dd HH:mm:ss&#x27;
+ WHERE area   = &#x27;preadvising&#x27;
+   AND classe = ?
+   AND chiave = &#x27;data_ins&#x27;</pre>
+Se la UPDATE fallisce, il giro dopo rimanda lo stesso lotto (scarti <code>099</code>): non si perde nulla.</div></div>
+<div class="st"><div class="n">7</div><div><b>Arretrato</b>: se il lotto era pieno ripete subito i passi 2-6, fino a 20 lotti per giro (<code>fonte.&lt;nome&gt;.max-lotti</code>).</div></div>
 </div>
+<p style="font-size:13.5px"><b>Prima l'invio, poi il watermark</b>: ogni riga arriva almeno una volta e nessuna si perde. Due giri della stessa properties non devono mai girare insieme: è un vincolo dello schedulatore.</p>
+
+<h3 style="margin:22px 0 8px">7.3 Le query esatte, per fonte</h3>
+<details open><summary><b>B · UPS verso Italia</b> &nbsp;<span class="code">classe watermark INT_UPS_BZ0_ARCH</span> &nbsp;watermark su <code>ups_bz0_arch.data_ins</code></summary>
+<p style="font-size:13px;margin:8px 0">producer-sew-sped-integr.xml, fonte <code>ups</code>, limite 500, ogni pochi minuti. <code>${watermark}</code> diventa un parametro legato al valore letto; <code>${limite}</code> il numero di righe del lotto.</p>
+<pre class="sql">SELECT FIRST ${limite}
+       &#x27;SDA_INT&#x27;                                                AS canale,
+       &#x27;UPS&#x27;                                                    AS id_canale,
+       TRIM(a.z_label)                                          AS id_ldv,
+       CASE WHEN NVL(TRIM(a.shipment_package_ccl_quantity),&#x27;&#x27;) IN (&#x27;&#x27;,&#x27;0&#x27;,&#x27;1&#x27;)
+            THEN &#x27;&#x27; ELSE NVL(TRIM(a.z_label_iniziale),&#x27;&#x27;) END   AS id_ldv_madre,
+       CASE WHEN NVL(TRIM(a.z_label_iniziale),&#x27;&#x27;) &lt;&gt; &#x27;&#x27;
+            THEN &#x27;441&#x27; ELSE &#x27;328&#x27; END                           AS id_prodotto,
+       &#x27;UPS&#x27;                                                    AS cod_servizio,
+       CASE WHEN NVL(TRIM(a.shipment_package_ccl_quantity),&#x27;&#x27;) IN (&#x27;&#x27;,&#x27;0&#x27;)
+            THEN &#x27;1&#x27; ELSE TRIM(a.shipment_package_ccl_quantity) END AS numero_colli,
+       a.data_ins                                               AS data_ins,
+       -- contrassegno (euro)
+       CASE WHEN NVL(TRIM(b.id_mod_pagamento),&#x27;&#x27;) = &#x27;&#x27;
+             AND (SUBSTR(NVL(a.shipment_description_text,&#x27;&#x27;),1,3) = &#x27;C -&#x27; OR NVL(b.eur,0) &gt; 0)
+            THEN &#x27;VAR&#x27; ELSE NVL(TRIM(b.id_mod_pagamento),&#x27;&#x27;) END AS cod_tipo_pagamento,
+       CASE WHEN NVL(b.eur,0) &gt; 0 THEN &#x27;S&#x27; ELSE &#x27;N&#x27; END         AS flag_contr,
+       CASE WHEN NVL(b.eur,0) &gt; 0 THEN b.eur END                AS importo_contrass,
+       &#x27;N&#x27;                                                      AS is_ass_percentuale,
+       -- mittente
+       UPPER(REPLACE(TRIM(a.shipper_name),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))            AS mitt_intestatario,
+       UPPER(REPLACE(TRIM(NVL(a.address_line_1,&#x27;&#x27;))||&#x27; &#x27;||TRIM(NVL(a.address_line_2,&#x27;&#x27;))
+             ||&#x27; &#x27;||TRIM(NVL(a.address_line_3,&#x27;&#x27;)),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))   AS mitt_indirizzo,
+       UPPER(TRIM(a.postal_code))                               AS mitt_cap,
+       UPPER(REPLACE(TRIM(a.city),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))                    AS mitt_citta,
+       UPPER(REPLACE(TRIM(a.state_code),&#x27;XX&#x27;,&#x27;&#x27;))               AS mitt_provincia,
+       -- destinatario
+       UPPER(REPLACE(TRIM(a.consignee_name),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))          AS dest_intestatario,
+       UPPER(REPLACE(TRIM(NVL(a.consignee_address_line1,&#x27;&#x27;))||&#x27; &#x27;||TRIM(NVL(a.consignee_address_line2,&#x27;&#x27;))
+             ||&#x27; &#x27;||TRIM(NVL(a.consignee_address_line3,&#x27;&#x27;)),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;)) AS dest_indirizzo,
+       UPPER(TRIM(a.consignee_postal_code))                     AS dest_cap,
+       UPPER(REPLACE(TRIM(a.consignee_city),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))          AS dest_citta,
+       UPPER(REPLACE(TRIM(NVL(a.consignee_state_code,&#x27;&#x27;)),&#x27;XX&#x27;,&#x27;&#x27;)) AS dest_provincia,
+       &#x27;IT&#x27;                                                     AS dest_nazione,
+       &#x27;&#x27;                                                       AS note
+FROM ups_bz0_arch a
+LEFT OUTER JOIN cco_ups_carica_lista_arch b ON b.num_tracking = a.z_label
+WHERE a.data_ins &gt;  ${watermark}
+  AND a.data_ins &lt;= CURRENT - 1 UNITS MINUTE
+  AND a.shipment_destination_country_code = &#x27;IT&#x27;
+  AND NOT ( LENGTH(TRIM(a.z_label)) = 11
+            AND TRIM(a.z_label) NOT MATCHES &#x27;[A-Z][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]&#x27; )
+ORDER BY a.data_ins</pre></details>
+<details><summary><b>C · Ritorno amministrativo</b> &nbsp;<span class="code">classe watermark INT_CCO_ANAGRAFICA</span> &nbsp;watermark su <code>cco_anagrafica.data_stampa</code></summary>
+<p style="font-size:13px;margin:8px 0">producer-sew-sped-integr.xml, fonte <code>ram</code>, limite 500, ogni pochi minuti. <code>${watermark}</code> diventa un parametro legato al valore letto; <code>${limite}</code> il numero di righe del lotto.</p>
+<pre class="sql">SELECT FIRST ${limite}
+       &#x27;SDA_INT&#x27;                                     AS canale,
+       &#x27;RAM&#x27;                                         AS id_canale,
+       a.id_ldv_pa                                   AS id_ldv,
+       &#x27;RITORNO AMMINISTRATIVO&#x27;                      AS cod_servizio,
+       &#x27;1&#x27;                                           AS numero_colli,
+       a.data_stampa                                 AS data_ins,
+       &#x27;&#x27;                                            AS cod_tipo_pagamento,
+       &#x27;N&#x27;                                           AS is_ass_percentuale,
+       -- mittente: la filiale che ha incassato
+       &#x27;FILIALE DI &#x27; || TRIM(UPPER(c.nome_fil))      AS mitt_intestatario,
+       &#x27;FILIALE DI &#x27; || TRIM(UPPER(c.nome_fil))      AS mitt_referente,
+       TRIM(UPPER(c.dett_indirizzo))                 AS mitt_indirizzo,
+       TRIM(c.cap)                                   AS mitt_cap,
+       TRIM(UPPER(c.localita))                       AS mitt_citta,
+       REPLACE(TRIM(UPPER(c.prov)),&#x27;XX&#x27;,&#x27;&#x27;)          AS mitt_provincia,
+       &#x27;IT&#x27;                                          AS mitt_nazione,
+       -- destinatario: il cliente a cui torna l&#x27;incasso
+       UPPER(REPLACE(TRIM(a.ragione_sociale),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS dest_intestatario,
+       UPPER(REPLACE(TRIM(a.ragione_sociale),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS dest_referente,
+       UPPER(REPLACE(TRIM(a.indirizzo),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))        AS dest_indirizzo,
+       TRIM(a.cap)                                   AS dest_cap,
+       UPPER(REPLACE(TRIM(a.localita),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))     AS dest_citta,
+       CASE WHEN LENGTH(REPLACE(UPPER(TRIM(a.provincia)),&#x27;XX&#x27;,&#x27;&#x27;)) &gt; 2 THEN &#x27;&#x27;
+            ELSE REPLACE(UPPER(TRIM(a.provincia)),&#x27;XX&#x27;,&#x27;&#x27;) END AS dest_provincia,
+       &#x27;IT&#x27;                                          AS dest_nazione,
+       &#x27;&#x27;                                            AS note
+FROM cco_anagrafica a
+JOIN cco_incassato b ON b.id_incassato = a.id_incassato
+JOIN net_filiali  c ON c.cod_fil      = b.id_filiale
+WHERE a.data_stampa &gt;  ${watermark}
+  AND a.data_stampa &lt;= CURRENT - 1 UNITS MINUTE
+  AND a.id_ldv_pa IS NOT NULL
+  AND a.ROWID = ( SELECT MIN(a2.ROWID) FROM cco_anagrafica a2
+                   WHERE a2.id_ldv_pa  = a.id_ldv_pa
+                     AND a2.data_stampa &gt; ${watermark} )
+ORDER BY a.data_stampa</pre></details>
+<details><summary><b>M · Porto assegnato ERMES (madre + sticker)</b> &nbsp;<span class="code">classe watermark INT_STAMPA_LDV_PA</span> &nbsp;watermark su <code>stampa_ldv_pa.data_ins_dati</code></summary>
+<p style="font-size:13px;margin:8px 0">producer-sew-sped-integr.xml, fonte <code>pae</code>, limite 500, blocco cliente attivo. <code>${watermark}</code> diventa un parametro legato al valore letto; <code>${limite}</code> il numero di righe del lotto.</p>
+<pre class="sql">SELECT FIRST ${limite} * FROM (
+  SELECT &#x27;SDA_INT&#x27;                                   AS canale,
+         &#x27;PAE&#x27;                                       AS id_canale,
+         a.ldv                                       AS id_ldv,
+         &#x27;&#x27;                                          AS id_ldv_madre,
+         a.data_ins_dati                             AS data_ins,
+         &#x27;PORTO ASSEGNATO&#x27;                           AS cod_servizio,
+         CASE WHEN NVL(a.numero_colli,0) = 0 THEN 1 ELSE a.numero_colli END AS numero_colli,
+         NVL(a.peso,0)                               AS peso_colli,
+         &#x27;&#x27;                                          AS cod_tipo_pagamento,
+         &#x27;N&#x27;                                         AS is_ass_percentuale,
+         -- cliente pagante (ritiri.id_cliente_pa -&gt; clienti -&gt; cen_anagrafica)
+         d.id_anagrafico                             AS id_anagrafico_cen,
+         CASE WHEN LENGTH(TRIM(d.partita_iva))    = 11 THEN TRIM(d.partita_iva)    ELSE &#x27;&#x27; END AS partita_iva,
+         CASE WHEN LENGTH(TRIM(d.codice_fiscale)) = 16 THEN TRIM(d.codice_fiscale) ELSE &#x27;&#x27; END AS codice_fiscale,
+         -- mittente
+         UPPER(REPLACE(TRIM(a.ragione_sociale_mitt),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS mitt_intestatario,
+         UPPER(REPLACE(TRIM(a.ragione_sociale_mitt),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS mitt_referente,
+         UPPER(REPLACE(TRIM(a.tipo_via_mitt)||&#x27; &#x27;||TRIM(a.indirizzo_mitt)||&#x27; &#x27;||TRIM(a.civico_mitt),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;)) AS mitt_indirizzo,
+         TRIM(SUBSTR(a.cap_mitt,1,5))                AS mitt_cap,
+         UPPER(REPLACE(TRIM(a.localita_mitt),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))         AS mitt_citta,
+         UPPER(REPLACE(TRIM(a.provincia_mitt),&#x27;XX&#x27;,&#x27;&#x27;))         AS mitt_provincia,
+         &#x27;IT&#x27;                                        AS mitt_nazione,
+         -- destinatario
+         UPPER(REPLACE(TRIM(a.ragione_sociale_dest),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS dest_intestatario,
+         UPPER(REPLACE(TRIM(a.ragione_sociale_dest),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS dest_referente,
+         UPPER(REPLACE(TRIM(a.tipo_via_dest)||&#x27; &#x27;||TRIM(a.indirizzo_dest)||&#x27; &#x27;||TRIM(a.civico_dest),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;)) AS dest_indirizzo,
+         TRIM(SUBSTR(a.cap_dest,1,5))                AS dest_cap,
+         UPPER(REPLACE(TRIM(a.localita_dest),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))         AS dest_citta,
+         CASE WHEN LENGTH(REPLACE(TRIM(a.provincia_dest),&#x27;XX&#x27;,&#x27;&#x27;)) &gt; 2 THEN &#x27;&#x27;
+              ELSE UPPER(REPLACE(TRIM(a.provincia_dest),&#x27;XX&#x27;,&#x27;&#x27;)) END AS dest_provincia,
+         &#x27;IT&#x27;                                        AS dest_nazione,
+         &#x27;&#x27;                                          AS note
+  FROM stampa_ldv_pa a
+  JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
+  JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
+  JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
+  WHERE a.data_ins_dati &gt;  ${watermark}
+    AND a.data_ins_dati &lt;= CURRENT - 1 UNITS MINUTE
+    AND NVL(TRIM(a.id_ritiro),&#x27;&#x27;) &lt;&gt; &#x27;&#x27;
+    AND isnumber(TRIM(a.id_ritiro)) = 0
+
+  UNION ALL
+
+  -- sticker: un evento per ogni sticker, con la LDV madre in id_ldv_madre
+  SELECT &#x27;SDA_INT&#x27;                                   AS canale,
+         &#x27;PAE&#x27;                                       AS id_canale,
+         s.sticker                                   AS id_ldv,
+         a.ldv                                       AS id_ldv_madre,
+         a.data_ins_dati                             AS data_ins,
+         &#x27;PORTO ASSEGNATO&#x27;                           AS cod_servizio,
+         CASE WHEN NVL(a.numero_colli,0) = 0 THEN 1 ELSE a.numero_colli END AS numero_colli,
+         NVL(a.peso,0)                               AS peso_colli,
+         &#x27;&#x27;                                          AS cod_tipo_pagamento,
+         &#x27;N&#x27;                                         AS is_ass_percentuale,
+         -- cliente pagante (ritiri.id_cliente_pa -&gt; clienti -&gt; cen_anagrafica)
+         d.id_anagrafico                             AS id_anagrafico_cen,
+         CASE WHEN LENGTH(TRIM(d.partita_iva))    = 11 THEN TRIM(d.partita_iva)    ELSE &#x27;&#x27; END AS partita_iva,
+         CASE WHEN LENGTH(TRIM(d.codice_fiscale)) = 16 THEN TRIM(d.codice_fiscale) ELSE &#x27;&#x27; END AS codice_fiscale,
+         -- mittente
+         UPPER(REPLACE(TRIM(a.ragione_sociale_mitt),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS mitt_intestatario,
+         UPPER(REPLACE(TRIM(a.ragione_sociale_mitt),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS mitt_referente,
+         UPPER(REPLACE(TRIM(a.tipo_via_mitt)||&#x27; &#x27;||TRIM(a.indirizzo_mitt)||&#x27; &#x27;||TRIM(a.civico_mitt),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;)) AS mitt_indirizzo,
+         TRIM(SUBSTR(a.cap_mitt,1,5))                AS mitt_cap,
+         UPPER(REPLACE(TRIM(a.localita_mitt),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))         AS mitt_citta,
+         UPPER(REPLACE(TRIM(a.provincia_mitt),&#x27;XX&#x27;,&#x27;&#x27;))         AS mitt_provincia,
+         &#x27;IT&#x27;                                        AS mitt_nazione,
+         -- destinatario
+         UPPER(REPLACE(TRIM(a.ragione_sociale_dest),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS dest_intestatario,
+         UPPER(REPLACE(TRIM(a.ragione_sociale_dest),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))  AS dest_referente,
+         UPPER(REPLACE(TRIM(a.tipo_via_dest)||&#x27; &#x27;||TRIM(a.indirizzo_dest)||&#x27; &#x27;||TRIM(a.civico_dest),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;)) AS dest_indirizzo,
+         TRIM(SUBSTR(a.cap_dest,1,5))                AS dest_cap,
+         UPPER(REPLACE(TRIM(a.localita_dest),&#x27;`&#x27;,&#x27;&#x27;&#x27;&#x27;))         AS dest_citta,
+         CASE WHEN LENGTH(REPLACE(TRIM(a.provincia_dest),&#x27;XX&#x27;,&#x27;&#x27;)) &gt; 2 THEN &#x27;&#x27;
+              ELSE UPPER(REPLACE(TRIM(a.provincia_dest),&#x27;XX&#x27;,&#x27;&#x27;)) END AS dest_provincia,
+         &#x27;IT&#x27;                                        AS dest_nazione,
+         &#x27;&#x27;                                          AS note
+  FROM stampa_ldv_pa a
+  JOIN stampa_ldv_pa_sticker s ON s.ldv = a.ldv AND NVL(s.sticker,&#x27;&#x27;) &lt;&gt; &#x27;&#x27;
+  JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
+  JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
+  JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
+  WHERE a.data_ins_dati &gt;  ${watermark}
+    AND a.data_ins_dati &lt;= CURRENT - 1 UNITS MINUTE
+    AND NVL(TRIM(a.id_ritiro),&#x27;&#x27;) &lt;&gt; &#x27;&#x27;
+    AND isnumber(TRIM(a.id_ritiro)) = 0
+
+) t
+ORDER BY data_ins</pre></details>
+<details><summary><b>N · Porto assegnato cartaceo</b> &nbsp;<span class="code">classe watermark INT_RITIRI_PAC</span> &nbsp;watermark su <code>ritiri.data_ritiro (giorno)</code></summary>
+<p style="font-size:13px;margin:8px 0">producer-sew-sped-integr-pac.xml, fonte <code>pac</code>, nessun limite, una volta al giorno dalle 05:00. <code>${watermark}</code> diventa un parametro legato al valore letto; <code>${limite}</code> il numero di righe del lotto.</p>
+<pre class="sql">SELECT &#x27;SDA_INT&#x27;                                      AS canale,
+       &#x27;PAC&#x27;                                          AS id_canale,
+       sp.lettera_di_vettura                          AS id_ldv,
+       r.data_ritiro                                  AS data_ins,
+       &#x27;PORTO ASSEGNATO&#x27;                              AS cod_servizio,
+       CASE WHEN NVL(sp.numero_totale_colli,0) &lt;= 0 THEN 1
+            ELSE sp.numero_totale_colli END           AS numero_colli,
+       NVL(sp.peso,0)                                 AS peso_colli,
+       &#x27;&#x27;                                             AS cod_tipo_pagamento,
+       &#x27;N&#x27;                                            AS is_ass_percentuale,
+       -- cliente pagante: destinatario se trovato, altrimenti mittente
+       NVL(da.id_anagrafico, ma.id_anagrafico)        AS id_anagrafico_cen,
+       CASE WHEN LENGTH(TRIM(NVL(da.partita_iva, ma.partita_iva))) = 11
+            THEN TRIM(NVL(da.partita_iva, ma.partita_iva)) ELSE &#x27;&#x27; END       AS partita_iva,
+       CASE WHEN LENGTH(TRIM(NVL(da.codice_fiscale, ma.codice_fiscale))) = 16
+            THEN TRIM(NVL(da.codice_fiscale, ma.codice_fiscale)) ELSE &#x27;&#x27; END AS codice_fiscale,
+       -- mittente: cliente dell&#x27;indirizzo del ritiro (r.id_indirizzo)
+       UPPER(TRIM(mc.ragione_sociale))                AS mitt_intestatario,
+       UPPER(TRIM(mc.ragione_sociale))                AS mitt_referente,
+       UPPER(TRIM(mv.descrizione)||&#x27; &#x27;||TRIM(ms.indirizzo)||&#x27; &#x27;||TRIM(mi.numero)) AS mitt_indirizzo,
+       TRIM(SUBSTR(ms.cap,5,5))                       AS mitt_cap,
+       UPPER(TRIM(ms.localita))                       AS mitt_citta,
+       UPPER(REPLACE(TRIM(ms.provincia),&#x27;XX&#x27;,&#x27;&#x27;))     AS mitt_provincia,
+       &#x27;IT&#x27;                                           AS mitt_nazione,
+       -- destinatario: cliente dell&#x27;indirizzo pagante (r.id_indirizzo_p)
+       UPPER(TRIM(dc.ragione_sociale))                AS dest_intestatario,
+       UPPER(TRIM(dc.ragione_sociale))                AS dest_referente,
+       UPPER(TRIM(dv.descrizione)||&#x27; &#x27;||TRIM(ds.indirizzo)||&#x27; &#x27;||TRIM(di.numero)) AS dest_indirizzo,
+       TRIM(SUBSTR(ds.cap,5,5))                       AS dest_cap,
+       UPPER(TRIM(ds.localita))                       AS dest_citta,
+       CASE WHEN LENGTH(REPLACE(TRIM(ds.provincia),&#x27;XX&#x27;,&#x27;&#x27;)) &gt; 2 THEN &#x27;&#x27;
+            ELSE UPPER(REPLACE(TRIM(ds.provincia),&#x27;XX&#x27;,&#x27;&#x27;)) END AS dest_provincia,
+       &#x27;IT&#x27;                                           AS dest_nazione,
+       &#x27;&#x27;                                             AS note
+FROM ritiri r
+JOIN spedizioni sp ON sp.id_ritiro = r.id_ritiro_ch
+LEFT OUTER JOIN ( indirizzi mi
+                  JOIN strade ms         ON ms.id_strada      = mi.id_strada
+                  JOIN tipi_via mv       ON mv.id_tipo_via    = ms.id_tipo_via
+                  JOIN clienti mc        ON mc.id_cliente     = mi.id_cliente
+                  JOIN cen_anagrafica ma ON ma.codice_cliente = mc.codice_cliente )
+             ON mi.id_indirizzo = r.id_indirizzo
+LEFT OUTER JOIN ( indirizzi di
+                  JOIN strade ds         ON ds.id_strada      = di.id_strada
+                  JOIN tipi_via dv       ON dv.id_tipo_via    = ds.id_tipo_via
+                  JOIN clienti dc        ON dc.id_cliente     = di.id_cliente
+                  JOIN cen_anagrafica da ON da.codice_cliente = dc.codice_cliente )
+             ON di.id_indirizzo = r.id_indirizzo_p
+WHERE EXTEND(r.data_ritiro, YEAR TO SECOND) &gt; ${watermark}
+  AND r.data_ritiro &lt;= TODAY - 1 UNITS DAY
+  AND r.id_tipo_ritiro IN (&#x27;002&#x27;,&#x27;051&#x27;,&#x27;014&#x27;,&#x27;015&#x27;,&#x27;016&#x27;,&#x27;041&#x27;,&#x27;047&#x27;,&#x27;053&#x27;)
+  AND r.id_status   = &#x27;100&#x27;
+  AND r.flag_attivo = &#x27;S&#x27;
+  AND sp.lettera_di_vettura LIKE &#x27;C%&#x27;
+ORDER BY r.data_ritiro</pre></details>
+
+<h3 style="margin:22px 0 8px">7.4 Query di gestione del watermark</h3>
+<pre class="sql">-- valore iniziale al passaggio: l&#x27;istante da cui le procedure non girano più
+INSERT INTO properties_pt_online (id, area, classe, chiave, valore) VALUES (0, &#x27;preadvising&#x27;, &#x27;INT_UPS_BZ0_ARCH&#x27;,   &#x27;data_ins&#x27;, &#x27;2026-12-15 06:00:00&#x27;);
+INSERT INTO properties_pt_online (id, area, classe, chiave, valore) VALUES (0, &#x27;preadvising&#x27;, &#x27;INT_CCO_ANAGRAFICA&#x27;, &#x27;data_ins&#x27;, &#x27;2026-12-15 06:00:00&#x27;);
+INSERT INTO properties_pt_online (id, area, classe, chiave, valore) VALUES (0, &#x27;preadvising&#x27;, &#x27;INT_STAMPA_LDV_PA&#x27;,  &#x27;data_ins&#x27;, &#x27;2026-12-15 06:00:00&#x27;);
+INSERT INTO properties_pt_online (id, area, classe, chiave, valore) VALUES (0, &#x27;preadvising&#x27;, &#x27;INT_RITIRI_PAC&#x27;,     &#x27;data_ins&#x27;, &#x27;2026-12-14 00:00:00&#x27;);
+
+-- dove è arrivata ogni fonte
+SELECT classe, valore FROM properties_pt_online
+ WHERE area = &#x27;preadvising&#x27; AND classe LIKE &#x27;INT_%&#x27; ORDER BY classe;
+
+-- ripubblicare da un istante: le LDV già presenti vengono scartate come 099, arrivano solo quelle mancanti
+UPDATE properties_pt_online SET valore = &#x27;2026-12-15 08:00:00&#x27;
+ WHERE area = &#x27;preadvising&#x27; AND classe = &#x27;INT_STAMPA_LDV_PA&#x27; AND chiave = &#x27;data_ins&#x27;;</pre>
 
 <h2>8. Progressivo al posto delle date?</h2>
 <table>
