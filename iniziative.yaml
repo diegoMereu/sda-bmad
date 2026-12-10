@@ -34,7 +34,11 @@ iniziative:
       INVIOSYSTEM/INVIOFILE, catena ms-dichiarato (builder, validatore,
       orchestratore, normalizzatore, smistatore, state-machine-handler),
       output su SEW_SPEDIZIONI_WORK_2 e Kafka preadvising.completed.sda.
-      Include ILP inbound e palmari.
+      Include ILP inbound e palmari. Dicembre 2026: dichiarato non
+      standard (fonti UPS, ritorno amministrativo, porto assegnato ERMES e
+      cartaceo, ex procedure clicon_selez_dati_sew_pre_fil_sub_b/c/m/n)
+      portato sul nuovo processo, output su SEW_SPEDIZIONI_INTEGRAZIONI;
+      progetto in iniziative/138972/dichiarato-non-standard.md.
 
   - id: "138975"
     titolo: "Dashboard business LdV"
