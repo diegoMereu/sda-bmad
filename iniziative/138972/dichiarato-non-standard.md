@@ -1252,12 +1252,13 @@ e al passaggio basta spegnere il timer delle quattro procedure (DP-9).
    - configurazione e rilascio di validatore, `ce-dichiarato-ldv`, orchestratore, smistatore e monitoraggio per il
      canale `SDA_INT`;
    - consumer integrazioni.
-2. **Producer in prova:** con `producer.send.enabled=false` il producer scrive nel log il JSON che manderebbe, senza
-   inviarlo. Si controllano i payload delle quattro fonti, compreso un cliente in blocco per M.
-3. **Watermark iniziale:** inserire in `properties_pt_online` le quattro righe (`area='preadvising'`,
+2. **Watermark iniziale** (serve anche per la prova: senza la riga la fonte non parte): inserire in `properties_pt_online` le quattro righe (`area='preadvising'`,
    `classe='INT_...'`, `chiave='data_ins'`).
    - B, C e M: la fine dell'ultimo periodo di `clicon_sew_fil_log` elaborato dalle procedure.
    - N: il giorno dell'ultimo giro (mezzanotte).
+3. **Producer in prova:** con `producer.send.enabled=false` il producer scrive nel log il JSON che manderebbe, senza
+   inviarlo, non aggiorna il watermark, non scrive `ft_evento` e fa un solo lotto. Si controllano i payload delle
+   quattro fonti, compreso un cliente in blocco per M.
 4. **Spegnimento:** si spegne il timer delle quattro procedure e, nello stesso momento, si attivano
    `producer.send.enabled=true` e la schedulazione del producer.
 5. **Palmari:** con `SDA_INT` fuori da `CANALI_BS_PALMARI` le tracce vanno sui palmari reali dal primo giorno. Non c'è
