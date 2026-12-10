@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>138972 – Dichiarato non standard (vista)</title>
+<style>
+  :root{
+    --nuovo:#1f7a4d; --nuovo-bg:#e6f4ec;
+    --mod:#b26a00;  --mod-bg:#fff3e0;
+    --inv:#5b6470;  --inv-bg:#f1f3f5;
+    --old:#a33;     --old-bg:#fbeaea;
+    --ink:#1d2329;  --muted:#5b6470; --line:#d0d5db;
+  }
+  *{box-sizing:border-box}
+  body{font:15px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--ink);margin:0;background:#fafbfc}
+  main{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+  h1{font-size:26px;margin:0 0 4px}
+  h2{font-size:19px;margin:38px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+  .sub{color:var(--muted);margin:0 0 18px}
+  .lead{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 20px}
+  .lead p{margin:6px 0}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0 4px;font-size:13px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600}
+  .t-nuovo{background:var(--nuovo-bg);color:var(--nuovo)}
+  .t-mod{background:var(--mod-bg);color:var(--mod)}
+  .t-inv{background:var(--inv-bg);color:var(--inv)}
+  .t-old{background:var(--old-bg);color:var(--old)}
+
+  /* schema prima/dopo */
+  .pd{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .pd .box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+  .pd h3{margin:0 0 8px;font-size:15px}
+  .mini{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+  .mini span.n{padding:4px 9px;border-radius:6px;border:1px solid}
+  .arrow{color:var(--muted)}
+
+  /* flusso */
+  .flow{display:flex;flex-direction:column;align-items:center;gap:0}
+  .step{width:640px;max-width:100%;border:2px solid;border-radius:10px;padding:10px 14px;background:#fff;position:relative}
+  .step b{font-size:15px}
+  .step .what{font-size:13px;color:var(--muted);margin-top:2px}
+  .step .tag{position:absolute;right:10px;top:10px}
+  .s-nuovo{border-color:var(--nuovo);background:var(--nuovo-bg)}
+  .s-mod{border-color:var(--mod);background:var(--mod-bg)}
+  .s-inv{border-color:#aab2bb;background:#fff}
+  .s-topic{border-style:dashed}
+  .down{height:26px;width:2px;background:#8a939c;position:relative}
+  .down:after{content:"";position:absolute;bottom:-1px;left:-5px;border:6px solid transparent;border-top-color:#8a939c}
+  .fonti{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:900px;max-width:100%}
+  .fonte{border:2px solid #aab2bb;border-radius:10px;background:#fff;padding:8px 10px;font-size:13px;text-align:center}
+  .fonte .k{font-size:20px;font-weight:700}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:900px;max-width:100%}
+  .split .step{width:auto}
+
+  /* card fonti */
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card h3{margin:0 0 6px;font-size:16px}
+  .card .code{font-family:Consolas,monospace;background:#eef1f4;padding:1px 6px;border-radius:4px;font-size:13px}
+  .card dl{display:grid;grid-template-columns:120px 1fr;gap:3px 10px;margin:8px 0 0;font-size:13.5px}
+  .card dt{color:var(--muted)}
+  .card dd{margin:0}
+  .warn{color:var(--old)}
+
+  table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #e6e9ec;vertical-align:top}
+  th{background:#f1f3f5;font-weight:600}
+  tr:last-child td{border-bottom:none}
+  code{font-family:Consolas,monospace;font-size:12.5px;background:#eef1f4;padding:0 4px;border-radius:3px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  ul.clean{margin:0;padding-left:18px}
+  .foot{margin-top:40px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Dichiarato non standard sul nuovo processo preadvising</h1>
+<p class="sub">Iniziativa 138972 · vista sintetica · dettaglio completo (SELECT, DDL, righe di codice) in <code>dichiarato-non-standard.md</code></p>
+
+<div class="lead">
+  <p><b>Il problema.</b> Il preadvising è già sul nuovo processo, tranne quattro fonti. Le gestiscono ancora quattro procedure
+  Informix che leggono le tabelle sorgente e scrivono direttamente le tabelle di uscita.</p>
+  <p><b>La soluzione.</b> Un producer legge le stesse tabelle sorgente e manda gli eventi nella catena preadvising, su un
+  <b>canale dedicato <code>SDA_INT</code></b>. In fondo alla catena gli eventi tornano su un <b>topic nuovo</b>, e un
+  consumer li scrive in una <b>tabella nuova</b>, <code>sew_spedizioni_integrazioni</code>.</p>
+</div>
+
+<h2>1. Prima e dopo</h2>
+<div class="pd">
+  <div class="box">
+    <h3><span class="tag t-old">OGGI</span> procedure Informix</h3>
+    <div class="mini">
+      <span class="n" style="border-color:#aab2bb">tabelle sorgente</span><span class="arrow">→</span>
+      <span class="n" style="border-color:var(--old)">procedure sub_b / c / m / n<br><small>timer schedulato</small></span><span class="arrow">→</span>
+      <span class="n" style="border-color:#aab2bb">ana_ldv_online_out_tot<br><small>(palmari)</small></span>
+      <span class="n" style="border-color:#aab2bb">sew_spedizioni_fil_out_tot<br><small>(SEW)</small></span>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin:10px 0 0">Tutta la logica sta nelle procedure. Gran parte è codice morto, e ci sono errori (sezione 11).</p>
+  </div>
+  <div class="box">
+    <h3><span class="tag t-nuovo">DOPO</span> nuovo processo</h3>
+    <div class="mini">
+      <span class="n" style="border-color:#aab2bb">tabelle sorgente</span><span class="arrow">→</span>
+      <span class="n" style="border-color:var(--nuovo)">producer<br><small>schedulato</small></span><span class="arrow">→</span>
+      <span class="n" style="border-color:var(--mod)">catena preadvising</span><span class="arrow">→</span>
+      <span class="n" style="border-color:var(--inv)">palmari reali</span>
+      <span class="n" style="border-color:var(--nuovo)">sew_spedizioni_integrazioni</span>
+    </div>
+    <p style="font-size:13px;color:var(--muted);margin:10px 0 0">I palmari arrivano dal ramo palmari dello smistatore, al posto di <code>ana_ldv</code>. Chi legge la nuova tabella verso SEW si decide in una fase successiva.</p>
+  </div>
+</div>
+
+<h2>2. Il flusso, passo per passo</h2>
+<div class="legend">
+  <span><span class="tag t-nuovo">NUOVO</span> da costruire</span>
+  <span><span class="tag t-mod">MODIFICA</span> servizio esistente da toccare</span>
+  <span><span class="tag t-inv">INVARIATO</span> nessuna modifica</span>
+</div>
+
+<div class="flow" style="margin-top:14px">
+  <div class="fonti">
+    <div class="fonte"><div class="k">B</div>UPS verso Italia<br><code>ups_bz0_arch</code></div>
+    <div class="fonte"><div class="k">C</div>Ritorno amministrativo<br><code>cco_anagrafica</code></div>
+    <div class="fonte"><div class="k">M</div>Porto assegnato ERMES<br><code>stampa_ldv_pa</code> + sticker</div>
+    <div class="fonte"><div class="k">N</div>Porto assegnato cartaceo<br><code>ritiri</code> + <code>spedizioni</code></div>
+  </div>
+  <div class="down"></div>
+
+  <div class="step s-nuovo"><span class="tag t-nuovo">NUOVO MODULO</span>
+    <b>producer-sew-sped-integr</b> (modulo nuovo, schedulato)
+    <div class="what">Una SELECT per fonte. Ricorda dove è arrivato (watermark) e verifica il blocco cliente per M.
+    Imposta <code>canale = SDA_INT</code> e <code>id_canale</code> = UPS / RAM / PAE / PAC.</div>
+  </div>
+  <div class="down"></div>
+
+  <div class="step s-inv s-topic"><span class="tag t-inv">TOPIC ESISTENTE</span>
+    <b>preadvising.pre-enrichment</b>
+  </div>
+  <div class="down"></div>
+
+  <div class="step s-mod"><span class="tag t-mod">MODIFICA</span>
+    <b>validatore</b>
+    <div class="what">Manda <code>SDA_INT</code> sul flusso semplificato (come MYSDA): controlla solo LDV e duplicati, niente regole.
+    Aggiunge <code>SDA_INT</code> ai canali con peso in kg.</div>
+  </div>
+  <div class="down"></div>
+
+  <div class="step s-mod"><span class="tag t-mod">MODIFICA</span>
+    <b>orchestratore + ce-dichiarato-ldv</b>
+    <div class="what">Passi del canale come IS (check-ldv + normalizzazione). LDV già esistente: percorso semplificato.</div>
+  </div>
+  <div class="down"></div>
+
+  <div class="step s-inv s-topic"><span class="tag t-inv">TOPIC ESISTENTE</span>
+    <b>preadvising.completed</b>
+  </div>
+  <div class="down"></div>
+
+  <div class="step s-mod"><span class="tag t-mod">MODIFICA</span>
+    <b>smistatore</b>
+    <div class="what">Se il canale è <code>SDA_INT</code>, l'evento va sul topic nuovo (non su completed.sda) e sui palmari reali.</div>
+  </div>
+  <div class="down"></div>
+
+  <div class="split">
+    <div>
+      <div class="step s-nuovo s-topic"><span class="tag t-nuovo">NUOVO TOPIC</span>
+        <b>preadvising.completed.sda.integrazioni</b>
+      </div>
+      <div style="display:flex;justify-content:center"><div class="down"></div></div>
+      <div class="step s-nuovo"><span class="tag t-nuovo">NUOVO MODULO</span>
+        <b>consumer-sew_sped-integr</b> (modulo nuovo)
+        <div class="what">Riusa giro, filiale, multicollo e pulizie dei testi. Scrive solo nella tabella nuova.</div>
+      </div>
+      <div style="display:flex;justify-content:center"><div class="down"></div></div>
+      <div class="step s-nuovo"><span class="tag t-nuovo">NUOVA TABELLA</span>
+        <b>sew_spedizioni_integrazioni</b>
+        <div class="what">Colonne di <code>sew_spedizioni</code> + <code>id_preadvising</code>, data di scrittura, flag di trasmissione. Indice unico su <code>id_ldv</code>.</div>
+      </div>
+    </div>
+    <div>
+      <div class="step s-inv"><span class="tag t-inv">RAMO ESISTENTE</span>
+        <b>palmari reali</b>
+        <div class="what"><code>SDA_INT</code> non è nella lista della business simulation, quindi le LDV arrivano subito ai palmari veri.
+        Sostituisce <code>ana_ldv_online_out_tot</code>.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>3. Le quattro fonti</h2>
+<div class="cards">
+  <div class="card">
+    <h3>B · UPS verso Italia <span class="code">id_canale = UPS</span></h3>
+    <dl>
+      <dt>Legge</dt><dd><code>ups_bz0_arch</code> + contrassegno da <code>cco_ups_carica_lista_arch</code></dd>
+      <dt>LDV</dt><dd><code>z_label</code></dd>
+      <dt>Watermark</dt><dd><code>data_ins</code>, ogni pochi minuti</dd>
+      <dt>Particolarità</dt><dd>Unica fonte con <b>contrassegno</b> (euro). Prodotto 441 (con sticker) o 328.</dd>
+      <dt>Non fa più</dt><dd class="warn">Variazioni del contrassegno (V07): un secondo invio della stessa LDV è un duplicato</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h3>C · Ritorno amministrativo <span class="code">id_canale = RAM</span></h3>
+    <dl>
+      <dt>Legge</dt><dd><code>cco_anagrafica</code> + <code>cco_incassato</code> + <code>net_filiali</code></dd>
+      <dt>LDV</dt><dd><code>id_ldv_pa</code> (una sola riga per LDV di ritorno)</dd>
+      <dt>Watermark</dt><dd><code>data_stampa</code>, ogni pochi minuti</dd>
+      <dt>Chi è chi</dt><dd>Mittente = filiale che ha incassato · destinatario = cliente a cui torna l'incasso</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h3>M · Porto assegnato ERMES <span class="code">id_canale = PAE</span></h3>
+    <dl>
+      <dt>Legge</dt><dd><code>stampa_ldv_pa</code> + <code>ritiri</code> + <code>clienti</code> + <code>cen_anagrafica</code></dd>
+      <dt>LDV</dt><dd><code>ldv</code> + <b>ogni sticker come evento separato</b> (con <code>id_ldv_madre</code>)</dd>
+      <dt>Watermark</dt><dd><code>data_ins_dati</code>, ogni pochi minuti</dd>
+      <dt>Particolarità</dt><dd>Cliente pagante reale: prefisso <b>CCR</b> nelle note e <b>verifica del blocco cliente</b> prima dell'invio</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h3>N · Porto assegnato cartaceo <span class="code">id_canale = PAC</span></h3>
+    <dl>
+      <dt>Legge</dt><dd><code>ritiri</code> + <code>spedizioni</code> (LDV che iniziano per C) + indirizzi dei clienti</dd>
+      <dt>LDV</dt><dd><code>lettera_di_vettura</code></dd>
+      <dt>Watermark</dt><dd><code>data_ritiro</code>, <b>una volta al giorno</b>, istanza separata</dd>
+      <dt>Meglio di oggi</dt><dd>Recupera i giorni saltati (oggi la finestra 05-07 li perde per sempre)</dd>
+    </dl>
+  </div>
+</div>
+
+<h2>4. Chi tocca cosa</h2>
+<table>
+  <tr><th style="width:24%">Componente</th><th style="width:12%">Tipo</th><th>Cosa si fa</th></tr>
+  <tr><td><b>producer-sew-sped-integr</b></td><td><span class="tag t-nuovo">NUOVO MODULO</span></td>
+      <td>Nello stesso repository di <code>producer-sew-sped</code>, che resta intatto · 4 SELECT in properties (2 file: B/C/M e N) · watermark che avanza solo con invii confermati · blocco cliente (M) · note CCR</td></tr>
+  <tr><td><b>validatore</b></td><td><span class="tag t-mod">MODIFICA</span></td><td><code>SDA_INT</code> sul flusso semplificato TFI · <code>SDA_INT</code> nei canali con peso in kg</td></tr>
+  <tr><td><b>ce-dichiarato-ldv</b></td><td><span class="tag t-mod">MODIFICA</span></td><td><code>SDA_INT</code> nel percorso semplificato · tag delle metriche</td></tr>
+  <tr><td><b>orchestratore</b></td><td><span class="tag t-mod">CONFIG</span></td><td>Passi per <code>SDA_INT</code> = check-ldv + normalizzazione · tag delle metriche</td></tr>
+  <tr><td><b>smistatore</b></td><td><span class="tag t-mod">MODIFICA</span></td><td>Nuova azione verso il topic integrazioni · <code>SDA_INT</code> in <code>CANALI_SDA</code> (mappatura palmari) ma <b>non</b> in <code>CANALI_BS_PALMARI</code></td></tr>
+  <tr><td><b>monitoraggio</b></td><td><span class="tag t-mod">CONFIG</span></td><td><code>SDA_INT</code> nei canali ammessi</td></tr>
+  <tr><td><b>Kafka</b></td><td><span class="tag t-nuovo">NUOVO</span></td><td>Topic <code>preadvising.completed.sda.integrazioni</code> (svil, collaudo, produzione)</td></tr>
+  <tr><td><b>consumer-sew_sped-integr</b></td><td><span class="tag t-nuovo">NUOVO MODULO</span></td><td>Nello stesso repository di <code>consumer-sew_sped</code>, che resta intatto · scrive solo <code>sew_spedizioni_integrazioni</code> · riusa la logica di giro, filiale e pulizia dei testi</td></tr>
+  <tr><td><b>Informix</b></td><td><span class="tag t-nuovo">NUOVO</span></td><td>Tabella <code>sew_spedizioni_integrazioni</code> · 4 righe di watermark iniziale in <code>properties_pt_online</code></td></tr>
+</table>
+
+<h2>5. La nuova tabella <code>sew_spedizioni_integrazioni</code></h2>
+<p style="margin-top:0">Una riga per LDV (madre e sticker di M sono righe separate). Indice unico su <code>id_ldv</code>. DDL completo al §9.1 del <code>.md</code>.</p>
+<div class="cards">
+  <div class="card">
+    <h3>1 · Colonne tecniche del flusso <span class="tag t-nuovo">NUOVE</span></h3>
+    <table>
+      <tr><th>Colonna</th><th>Contenuto</th></tr>
+      <tr><td><code>progressivo</code> SERIAL8</td><td>Chiave; watermark per chi leggerà a valle</td></tr>
+      <tr><td><code>id_preadvising</code></td><td>Collegamento alla storia in Mongo</td></tr>
+      <tr><td><code>fonte</code></td><td>B / C / M / N (come <code>proc</code> delle procedure)</td></tr>
+      <tr><td><code>chiave_sorgente</code></td><td>Chiave della riga di origine</td></tr>
+      <tr><td><code>data_rif_sorgente</code></td><td>Data della riga sorgente (il watermark)</td></tr>
+      <tr><td><code>data_ins_integr</code></td><td>Quando l'ha scritta il consumer</td></tr>
+      <tr><td><code>flag_trasmesso_sew</code>, <code>data_trasmesso_sew</code></td><td>Per la fase successiva verso SEW</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h3>2 · Colonne di <code>sew_spedizioni</code> <span class="tag t-inv">STESSI NOMI E TIPI</span></h3>
+    <table>
+      <tr><th>Gruppo</th><th>Colonne</th></tr>
+      <tr><td>Spedizione</td><td><code>id_ldv</code>, <code>id_ldv_madre</code>, <code>id_canale</code>, <code>cod_servizio</code>, <code>id_prodotto</code>, date, stato…</td></tr>
+      <tr><td>Cliente</td><td><code>id_anagrafico_cen</code>, <code>id_cliente</code>, <code>id_postazione</code>, gruppo, utente…</td></tr>
+      <tr><td>Mittente</td><td><code>mitt_*</code> (14 colonne)</td></tr>
+      <tr><td>Destinatario</td><td><code>dest_*</code> (16 colonne)</td></tr>
+      <tr><td>Collo</td><td>colli, peso, dimensioni, contenuto, valore</td></tr>
+      <tr><td>Contrassegno</td><td><code>flag_contr</code>, <code>importo_contrass</code>, <code>cod_tipo_pagamento</code>, assicurata</td></tr>
+      <tr><td>Instradamento</td><td><code>cod_giro</code>, <code>id_fil_dest</code>, <code>barcode_servizio</code>, <code>note</code>…</td></tr>
+    </table>
+  </div>
+  <div class="card" style="grid-column:1 / span 2">
+    <h3>3 · Colonne di normalizzazione <span class="tag t-inv">COME sew_spedizioni_work</span></h3>
+    <p style="margin:0;font-size:13.5px">Esito della normalizzazione di mittente e destinatario (<code>*_descrizione_normalizzazione</code>) e tipo dei numeri di telefono (<code>*_telefono_tipo</code>, <code>*_cellulare_tipo</code>, originali e normalizzati): 10 colonne.</p>
+  </div>
+</div>
+
+<h2>6. Da dove prendo i campi</h2>
+<p style="margin-top:0">Percorso: <b>colonna sorgente → SELECT del producer → tracciato → catena (normalizzazione) → consumer → tabella</b>. Qui ci sono i campi principali; l'elenco completo è al §9.2 del <code>.md</code>.</p>
+<table>
+  <tr><th style="width:15%">Colonna</th><th style="width:21%">B · UPS</th><th style="width:21%">C · Ritorno amm.</th><th style="width:22%">M · PA ERMES</th><th>N · PA cartaceo</th></tr>
+  <tr><td><code>id_ldv</code></td><td><code>ups_bz0_arch.z_label</code></td><td><code>cco_anagrafica.id_ldv_pa</code></td><td><code>stampa_ldv_pa.ldv</code> / <code>stampa_ldv_pa_sticker.sticker</code></td><td><code>spedizioni.lettera_di_vettura</code></td></tr>
+  <tr><td><code>id_ldv_madre</code></td><td><code>z_label_iniziale</code> (multicollo)</td><td>—</td><td><code>ldv</code> (per lo sticker)</td><td>—</td></tr>
+  <tr><td><code>data_rif_sorgente</code></td><td><code>data_ins</code></td><td><code>data_stampa</code></td><td><code>data_ins_dati</code></td><td><code>ritiri.data_ritiro</code></td></tr>
+  <tr><td>mittente</td><td><code>shipper_name</code>, <code>address_line_1..3</code>, <code>postal_code</code>, <code>city</code></td><td>filiale da <code>net_filiali</code> ("FILIALE DI …")</td><td>colonne <code>*_mitt</code> di <code>stampa_ldv_pa</code></td><td>cliente di <code>ritiri.id_indirizzo</code> (<code>clienti</code>, <code>strade</code>, <code>tipi_via</code>)</td></tr>
+  <tr><td>destinatario</td><td><code>consignee_*</code></td><td><code>cco_anagrafica</code> (ragione sociale, indirizzo)</td><td>colonne <code>*_dest</code> di <code>stampa_ldv_pa</code></td><td>cliente di <code>ritiri.id_indirizzo_p</code></td></tr>
+  <tr><td>cliente pagante</td><td>—</td><td>—</td><td><code>ritiri.id_cliente_pa</code> → <code>clienti</code> → <code>cen_anagrafica</code></td><td><code>cen_anagrafica</code> del destinatario (o del mittente)</td></tr>
+  <tr><td><code>numero_colli</code> / <code>peso_colli</code></td><td><code>shipment_package_ccl_quantity</code> / —</td><td>1 / —</td><td><code>numero_colli</code> / <code>peso</code></td><td><code>numero_totale_colli</code> / <code>peso</code></td></tr>
+  <tr><td>contrassegno</td><td><code>cco_ups_carica_lista_arch.eur</code>, <code>id_mod_pagamento</code></td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td><code>cod_servizio</code></td><td>'UPS'</td><td>'RITORNO AMMINISTRATIVO'</td><td>'PORTO ASSEGNATO'</td><td>'PORTO ASSEGNATO'</td></tr>
+  <tr><td><code>note</code></td><td>—</td><td>—</td><td>'CCR - ' / nota di blocco</td><td>'CCR - '</td></tr>
+  <tr><td><code>cod_giro</code>, <code>id_fil_dest</code></td><td colspan="4">calcolati dal consumer da <code>matrice</code> su CAP e località normalizzati del destinatario</td></tr>
+  <tr><td>fissi del consumer</td><td colspan="4"><code>flag_pread_new='S'</code>, <code>ultimo_stato='STA'</code>, <code>id_utente=1</code>, <code>valuta='EU'</code>, <code>data_ins</code> = istante di scrittura</td></tr>
+</table>
+
+<h2>7. Watermark: come lo salviamo e lo riprendiamo</h2>
+<div class="two">
+  <div class="card">
+    <h3>Dove sta</h3>
+    <p style="margin:4px 0;font-size:13.5px">Una riga per fonte in <code>properties_pt_online</code> (<code>area='preadvising'</code>, <code>chiave='data_ins'</code>), valore <code>yyyy-MM-dd HH:mm:ss</code>:</p>
+    <table>
+      <tr><th>classe</th><th>fonte</th></tr>
+      <tr><td><code>INT_UPS_BZ0_ARCH</code></td><td>B · ultimo <code>data_ins</code></td></tr>
+      <tr><td><code>INT_CCO_ANAGRAFICA</code></td><td>C · ultimo <code>data_stampa</code></td></tr>
+      <tr><td><code>INT_STAMPA_LDV_PA</code></td><td>M · ultimo <code>data_ins_dati</code></td></tr>
+      <tr><td><code>INT_RITIRI_PAC</code></td><td>N · ultimo giorno di ritiro</td></tr>
+    </table>
+    <p style="font-size:13px;color:var(--muted);margin:8px 0 0">Il valore iniziale si inserisce a mano al passaggio. Se la riga manca, la fonte non parte.</p>
+  </div>
+  <div class="card">
+    <h3>Ogni giro, per ogni fonte</h3>
+    <ol style="margin:4px 0 0;padding-left:20px;font-size:13.5px">
+      <li><b>Legge</b> il watermark</li>
+      <li><b>Estrae</b> le righe con data &gt; watermark (fino a 1 minuto fa), in ordine</li>
+      <li><b>Invia</b> su Kafka</li>
+      <li><b>Aspetta le conferme</b>. Anche un solo errore: <span class="warn">il watermark non si muove</span> e il lotto riparte al giro dopo (i doppioni li scarta il validatore, <code>099</code>)</li>
+      <li><b>Calcola</b> il nuovo valore: massimo del lotto; se il lotto è pieno, il valore subito prima dell'ultimo, così i pari merito si rileggono</li>
+      <li><b>Salva</b> con una UPDATE</li>
+      <li>Se c'è arretrato, <b>ripete</b> subito (fino a 20 lotti)</li>
+    </ol>
+    <p style="font-size:13px;color:var(--muted);margin:8px 0 0">Prima l'invio, poi il watermark: ogni riga arriva almeno una volta, nessuna si perde.</p>
+  </div>
+</div>
+
+<h2>8. Progressivo al posto delle date?</h2>
+<table>
+  <tr><th style="width:12%">Fonte</th><th>Cosa si vede nel codice</th><th style="width:34%">Esito</th></tr>
+  <tr><td>B</td><td>Nessun seriale visibile su <code>ups_bz0_arch</code></td><td>Da verificare sul catalogo</td></tr>
+  <tr><td>C</td><td><code>cco_incassato.id_incassato</code> probabilmente seriale</td><td class="warn">No: nasce all'incasso, l'evento è la stampa</td></tr>
+  <tr><td>M</td><td>Nessun seriale visibile su <code>stampa_ldv_pa</code></td><td>Da verificare: se c'è, va bene</td></tr>
+  <tr><td>N</td><td><code>ritiri.id_ritiro</code> numerico (int8)</td><td class="warn">No: nasce alla prenotazione, l'evento è la chiusura del ritiro</td></tr>
+</table>
+<p style="font-size:13.5px">Il DDL non è nel repo: la verifica certa è una query sul catalogo (<code>syscolumns</code>, tipi SERIAL/SERIAL8/BIGSERIAL), al §4.0 del <code>.md</code>. Se trova un seriale per B, C o M, il producer è già predisposto per usarlo.</p>
+
+<h2>9. Dimensionamento</h2>
+<p style="margin-top:0;font-size:13.5px">Le query sono al §9.3 del <code>.md</code>. Sono di sola lettura, da lanciare su produzione fuori orario:</p>
+<ul class="clean" style="font-size:13.5px">
+  <li><b>LDV al giorno per fonte</b>, ultimi 90 giorni, con gli stessi filtri delle SELECT (per M anche gli sticker);</li>
+  <li><b>media, picco giornaliero e stima annua</b> per fonte;</li>
+  <li><b>confronto</b> con quanto le procedure scrivono oggi in <code>ana_ldv_online_out_tot</code> per <code>proc</code> B/C/M/N;</li>
+  <li><b>duplicati di join</b> per B;</li>
+  <li><b>byte medi per riga</b> di <code>sew_spedizioni_work</code> dal catalogo.</li>
+</ul>
+<p style="font-size:13.5px">Stima = righe/anno × byte medi per riga × 1,3 (indici). Extent iniziale per un anno, retention da concordare con il DBA.</p>
+
+<h2>10. Decisioni prese e cose da decidere</h2>
+<div class="two">
+  <div>
+    <table>
+      <tr><th>Deciso (10/12/2026)</th></tr>
+      <tr><td>Producer e consumer in <b>moduli dedicati</b>, nello stesso repository</td></tr>
+      <tr><td>Canale dedicato <code>SDA_INT</code>, così queste fonti si configurano da sole (es. palmari reali)</td></tr>
+      <tr><td>Il producer ha una schedulazione propria; al passaggio si spegne il timer delle procedure</td></tr>
+      <tr><td>Chi legge la nuova tabella verso SEW: fase successiva</td></tr>
+      <tr><td>Sticker di M: eventi separati</td></tr>
+      <tr><td>Blocco cliente: verificato dal producer prima dell'invio</td></tr>
+    </table>
+  </div>
+  <div>
+    <table>
+      <tr><th>Da decidere / verificare</th></tr>
+      <tr><td><b>Nomi</b> (proposta): canale <code>SDA_INT</code>; <code>UPS</code> / <code>RAM</code> / <code>PAE</code> / <code>PAC</code>; topic <code>preadvising.completed.sda.integrazioni</code>, da concordare con cliente ed ERMES</td></tr>
+      <tr><td><b>Evento 81</b> del cliente in blocco: proposta che lo scriva il producer, su madre e su ogni sticker</td></tr>
+      <tr><td><b>Prodotto, postazione e contratto</b> per B, C, M: verificare in svil se la catena li valorizza; se no, il producer chiama le procedure Informix</td></tr>
+      <tr><td><b>Variazioni del contrassegno UPS</b> (V07): fuori dalla prima fase?</td></tr>
+      <tr><td>Verifiche su DDL e dati: unità del peso, tipo di <code>data_stampa</code> e <code>data_ritiro</code>, volumi di N</td></tr>
+    </table>
+  </div>
+</div>
+
+<h2>11. Cosa NON portiamo dalle procedure</h2>
+<table>
+  <tr><th style="width:12%">Fonte</th><th>Comportamento lasciato fuori</th><th style="width:28%">Perché</th></tr>
+  <tr><td>B, C</td><td>Controlli CCR e blocco cliente</td><td>Il cliente è sempre vuoto: non scattavano mai</td></tr>
+  <tr><td>B</td><td><code>country_code</code> finito nel telefono del destinatario</td><td>Errore della procedura</td></tr>
+  <tr><td>B, C, M</td><td>Nazione del destinatario ereditata dal record precedente</td><td>Errore della procedura</td></tr>
+  <tr><td>M</td><td>Solo l'ultimo sticker al posto della madre</td><td>Errore della procedura</td></tr>
+  <tr><td>N</td><td>Finestra fissa 05-07 su D-1</td><td>Perde le LDV se il giro salta</td></tr>
+  <tr><td>Tutte</td><td>Filiale, giro, pulizia dei testi</td><td>Li fanno già normalizzatore e consumer</td></tr>
+</table>
+
+<p class="foot">Vista generata dal documento <code>iniziative/138972/dichiarato-non-standard.md</code>. Il dettaglio tecnico (SELECT complete, DDL, file e righe da toccare, test) sta lì.</p>
+</main>
+</body>
+</html>

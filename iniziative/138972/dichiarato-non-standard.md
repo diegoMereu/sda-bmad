@@ -72,7 +72,7 @@ Il nuovo processo non deve replicare quattro cose:
 
 ```
 Informix (tabelle sorgente B, C, M, N)
-   │  producer-sew-sped, istanza "integrazioni" (stesso jar, properties dedicate)
+   │  producer-sew-sped-integr (modulo NUOVO, schedulato)
    ▼
 preadvising.pre-enrichment        canale = SDA_INT (NUOVO), id_canale = UPS | RAM | PAE | PAC
    ▼
@@ -85,7 +85,7 @@ preadvising.completed
 ce-dichiarato-smistatore          canale SDA_INT → nuova azione "sda-integrazioni"
    ├──► preadvising.completed.sda.integrazioni  (NUOVO topic)
    │        ▼
-   │     consumer-sew_sped, istanza "integrazioni" (stesso jar, kafka.tabella dedicata)
+   │     consumer-sew_sped-integr (modulo NUOVO)
    │        ▼
    │     sew_spedizioni_integrazioni  (NUOVA tabella)
    └──► palmari REALI (SDA_INT non è in CANALI_BS_PALMARI; sostituisce ana_ldv_online_out_tot)
@@ -96,9 +96,9 @@ ce-dichiarato-smistatore          canale SDA_INT → nuova azione "sda-integrazi
 | # | Decisione | Motivo |
 |---|---|---|
 | DP-1 | **Canale dedicato `SDA_INT` + un `id_canale` per fonte**: `UPS` (B), `RAM` (C), `PAE` (M), `PAC` (N). Decisione di Diego, 10/12/2026 | Un canale proprio rende queste fonti configurabili da sole lungo tutta la catena. Il caso concreto sono i palmari: IS va sul topic della business simulation, `SDA_INT` può andare subito sui palmari reali. Il validatore le manda sul flusso TFI per canale, come MYSDA e SDA_WS: niente regole (queste fonti non hanno cliente né contratto), solo controllo di LDV e duplicati. L'`id_canale` distingue la fonte. È `varchar(3)` in `sew_spedizioni`, quindi i codici stanno in 3 caratteri |
-| DP-2 | **Stesso codice di producer e consumer, istanze nuove** | Il producer è già guidato da query in properties e mappa le colonne per nome. Il consumer sceglie già la tabella da `kafka.tabella`. Un modulo copiato duplicherebbe circa 7.000 righe, con le relative segnalazioni Sonar |
+| DP-2 | **Producer e consumer dedicati, in moduli nuovi**: `producer-sew-sped-integr` e `consumer-sew_sped-integr`, nel repository `sda-ldv-preadv-consumer` accanto agli altri. Decisione di Diego, 10/12/2026 | `producer-sew-sped` e `consumer-sew_sped` sono in uso e restano intatti: nessun rischio di regressione sui flussi attuali. I moduli nuovi contengono solo la logica delle integrazioni. Il costo sono le parti in comune (DTO, instradamento), da controllare con Sonar (§3.2, §8.2) |
 | DP-3 | **Una SELECT per fonte, che restituisce le colonne con gli alias del producer** | La logica viva delle procedure (§1.2) si esprime in SQL. Il resto lo fanno la catena e il consumer |
-| DP-4 | **Watermark per fonte in `properties_pt_online`**, come per `cli_dati_stampa_tf` | Meccanismo già presente nel producer (`${data_ins}`). Sostituisce il periodo di `clicon_sew_fil_log` |
+| DP-4 | **Watermark per fonte in `properties_pt_online`**, come per `cli_dati_stampa_tf` | Meccanismo già presente nel producer (`${watermark}`). Sostituisce il periodo di `clicon_sew_fil_log` |
 | DP-5 | **Un messaggio per LDV.** I duplicati li ferma il validatore (`099 Ldv presente`). La tabella ha un indice unico su `id_ldv` | Oggi la protezione è il `NOT EXISTS` su `ana`. Nel nuovo processo la protezione è il controllo duplicati del flusso TFI (`TfiFlussoHandler.isDuplicato`: stesso `id_ldv` su un `id_preadvising` diverso, con stato diverso da 2) |
 | DP-6 | **Nuovo topic dedicato** invece di `preadvising.completed.sda` | Su `completed.sda` il consumer attuale tratta i messaggi senza `id_file` come dati nati su ERMES: aggiorna `sew_spedizioni_work` o `sew_spedizioni`, oppure li inserisce lì. Le integrazioni invece devono finire solo in `sew_spedizioni_integrazioni` |
 | DP-7 | **Blocco cliente verificato dal producer prima dell'invio** (M). Decisione di Diego, 10/12/2026 | Nella catena nessun passo controlla il blocco per queste fonti. La procedura M lo faceva prima di scrivere. Dettaglio al §3.5 |
@@ -107,76 +107,97 @@ ce-dichiarato-smistatore          canale SDA_INT → nuova azione "sda-integrazi
 
 ---
 
-## 3. Producer (`producer-sew-sped`)
+## 3. Producer dedicato (`producer-sew-sped-integr`)
 
-### 3.1 Come funziona oggi (punti che servono)
+**Modulo nuovo** nel repository `sda-ldv-preadv-consumer`, accanto a `producer-sew-sped`, che resta com'è (DP-2). La
+struttura di progetto è la stessa degli altri moduli:
+- progetto Eclipse/Maven, Java 8, pacchetto `com.kafka`;
+- librerie nel `.classpath`: `ifxjdbc`, `kafka-clients 2.2.0`, `jackson 2.9.5`, `connect-json`, `log4j`;
+- `sdaKafkaLibrary.jar`, da cui arrivano `SdaProducer`, `Utility`, la connessione Informix (`conn`), `props` e
+  `commonProps` (broker).
 
-- **Query e watermark** (`App.runProducer`): legge ogni `select.query.<nome>` delle properties. Il watermark della fonte
-  sta in `properties_pt_online` (`area='preadvising'`, `classe=<select.query.<nome>.table>`, `chiave='data_ins'`).
-  Sostituisce `${data_ins}` con il watermark tra apici. Lega l'eventuale `?` a `batch.size`. Dopo l'invio porta il
-  watermark al massimo `data_ins` del lotto.
-- **Mappatura** (`QueriesManagerDao.mapRowToTopic`):
-  - `canale = IS` e `flag_autoproduttore = S` per ogni tabella diversa da `CLI_DATI_STAMPA_TF`;
-  - `id_canale` è letto dalla colonna omonima del ResultSet;
-  - `id_preadvising` è un UUID nuovo, `id_file` è null;
-  - mittente, destinatario, consegna, collo e contrassegno sono mappati per nome di colonna. Un blocco è assente se
-    nel ResultSet non c'è nessuna delle sue colonne.
-- **Note di consegna** (`componiNoteConsegna`): mette già il prefisso `CCR - ` se `id_anagrafico_cen` è un cliente
-  CCR attivo. Per M e N basta esporre `id_anagrafico_cen` e `note`.
-- **Esecuzione**: batch che termina (`System.exit`) e va schedulato da fuori.
+Batch che termina: si lancia con il percorso delle properties ed è schedulato da fuori, come oggi `producer-sew-sped`.
 
-### 3.2 Modifiche al codice
+### 3.1 Cosa riprende da `producer-sew-sped` e cosa fa diversamente
 
-| # | Modifica | Dove | Perché |
-|---|---|---|---|
-| P-1 | Il ripiego "colonna mancante" sostituisce `data_ins` con `data_ins_dt` in tutto il testo SQL. Va limitato alla parola intera (regex `\bdata_ins\b`, e viceversa), oppure reso disattivabile (`query.fallback.enabled`, default `true`) | `QueriesManagerDao.getRecordsToSend`, r.113-123 | Su M trasformerebbe `data_ins_dati` in `data_ins_dtati` |
-| P-2 | Pari merito sul watermark: se il lotto è pieno (righe = `batch.size`), il watermark va portato al massimo `data_ins` **strettamente minore** dell'ultimo letto, non all'ultimo | `App.runProducer` + `RecordsToSend` | Con `FIRST n` e `> ${data_ins}`, le righe con lo stesso timestamp oltre il lotto si perderebbero. Le righe rilette verrebbero scartate dal validatore come `099` |
-| P-3 | (Solo se serve, vedi PA-4) Arricchimento per record con le procedure Informix, tramite `CallableStatement`. Si attiva per fonte con `select.query.<nome>.arricchimento=prodotto,vendita`. `prodotto` chiama `Db_Id_Prodotto(id_ldv,'','')` e valorizza `codice_prodotto`. `vendita` chiama `db_CercaVendita_6007415_CENV(id_ldv,'','','01','CLICON_SEW')` e valorizza `cliente.id_postazione` e `cliente.codice_contratto` | `QueriesManagerDao.mapRowToTopic` | Replica prodotto, postazione e contratto delle procedure senza riscriverne la logica. Le posizioni delle uscite vanno prese dal sorgente delle procedure, che non è nel repo |
-| P-4 | Nel log `Topic inviato` aggiungere `canale` e `id_canale` | `App.runProducer` | Rende rintracciabile la fonte nei log |
-| P-5 | **Canale dalla SELECT**: se il ResultSet ha la colonna `canale`, il suo valore sostituisce il default (`IS`, oppure `IF` per `CLI_DATI_STAMPA_TF`). Va applicato prima della regola su `WS`/`MYS`/`IWN`, che resta com'è. `flag_autoproduttore` resta `S` | `QueriesManagerDao.mapRowToTopic` r.309-331 | Le SELECT del §4 espongono `'SDA_INT' AS canale`. Le query esistenti non hanno quella colonna, quindi il loro comportamento non cambia |
-| P-6 | **Controllo del blocco cliente prima dell'invio**, attivabile per fonte con `select.query.<nome>.blocco-cliente=true` (attivo per M). Nel ciclo che cerca le query, le chiavi di supporto (`.blocco-cliente`, `.arricchimento`) vanno saltate come già si fa per `.table`. Oggi verrebbero lette come query e scartate con un WARN | `QueriesManagerDao.mapRowToTopic` + nuova costante SQL in `AppConstants`; ciclo delle sorgenti in `App.runProducer` r.65-70 | Vedi §3.5 |
+| Tema | `producer-sew-sped` (oggi) | `producer-sew-sped-integr` |
+|---|---|---|
+| Sorgenti | Chiavi `select.query.*`, casi speciali per `CLI_DATI_STAMPA_TF` e `SEW_SPEDIZIONI_WORK` | Elenco esplicito `fonti=ups,ram,pae` e chiavi `fonte.<nome>.*`. Nessun caso speciale |
+| Canale | `IS`/`IF` cablati in base alla tabella | Colonne `canale` e `id_canale` della SELECT (`'SDA_INT'`, `'UPS'`…). Una riga senza `canale = SDA_INT` è scartata con log |
+| Watermark | `${data_ins}` sostituito nel testo; se manca, la riga viene creata con l'ora corrente | `${watermark}` diventa un parametro `?` legato come `Timestamp`. **Se la riga di watermark manca, la fonte non parte** (errore nel log): il valore iniziale si inserisce sempre a mano (§10) |
+| Pari merito | Watermark = massimo del lotto (le righe con lo stesso timestamp oltre il lotto si perdono) | Se il lotto è pieno, il watermark si ferma al massimo **strettamente minore** dell'ultimo valore letto (§3.6) |
+| Invio fallito | Il watermark avanza comunque | Il watermark avanza solo se **tutti** gli invii del lotto sono confermati (callback senza errori dopo `flush`). Altrimenti il lotto si rilegge al giro dopo e i doppioni vengono scartati come `099` |
+| Ripiego "colonna mancante" | Sostituisce `data_ins` ↔ `data_ins_dt` nel testo SQL | Assente: serviva solo per le query di `producer-sew-sped` |
+| Mappatura | Generica, molte colonne alternative | Solo gli alias usati dalle quattro SELECT (§4), elencati al §9.2 |
+| Note CCR | `componiNoteConsegna` | Stessa regola (`|` → spazio, prefisso `CCR - ` se `id_anagrafico_cen` è in `ctra_elecliccr_arch` attivo), con cache per esecuzione |
+| Blocco cliente | — | P-6, §3.5 |
+| Arricchimento con procedure | — | P-3, attivabile per fonte (PA-4) |
 
-**Cosa non serve modificare:**
-- **`id_canale`**: arriva dalla SELECT (`'UPS' AS id_canale`) e il producer lo legge già.
-- **Mappatura di mittente, destinatario, collo e contrassegno**: basta usare gli alias giusti.
+### 3.2 Classi
 
-Le SELECT del §4 rispettano due vincoli del consumer:
-- espongono sempre almeno una colonna di consegna (`note`) e una di contrassegno (`cod_tipo_pagamento`);
-- il consumer scarta un messaggio senza consegna e va in NPE se manca il contrassegno (§8.3).
+| Classe | Compito |
+|---|---|
+| `App extends SdaProducer` | `main(args[0])`; per ogni fonte: legge il watermark, esegue la SELECT, mappa, controlla il blocco, invia, aggiorna il watermark |
+| `config/FonteConfig` | Configurazione di una fonte, letta da `fonte.<nome>.*`: query, classe watermark, limite, `blocco-cliente`, `arricchimento` |
+| `dao/WatermarkDao` | Lettura e aggiornamento di `properties_pt_online` (`area='preadvising'`, `classe=<classe-watermark>`, `chiave='data_ins'`). Un solo formato: `yyyy-MM-dd HH:mm:ss` |
+| `dao/SorgenteDao` | Prepara la SELECT: `${limite}` → numero da configurazione, ogni `${watermark}` → `?` legato al watermark. Restituisce le righe e il massimo di `data_ins` |
+| `mapper/TracciatoMapper` | ResultSet → `TopicDTO` (alias del §9.2). Valori fissi del §3.4 |
+| `service/NoteCcrService` | Prefisso `CCR - ` nelle note di consegna |
+| `service/BloccoClienteService` | Controllo e trasformazione del §3.5, evento 81 dopo l'invio |
+| `service/ArricchimentoService` | (P-3, opzionale) `Db_Id_Prodotto` e `db_CercaVendita_6007415_CENV` via `CallableStatement` |
+| `kafka/TracciatoSender` | Invio su `preadvising.pre-enrichment` con chiave `id_ldv`, header `traceId = id_preadvising` e `fileId` vuoto. Raccoglie gli esiti delle callback |
+| `dto/*` | DTO del tracciato (`TopicDTO`, `SpedizioneDTO`, `MittenteDTO`, …), uguali a quelli di `producer-sew-sped`. Il JSON deve essere identico |
+
+**P-3, arricchimento con le procedure Informix** (opzionale, PA-4). Si attiva per fonte con
+`fonte.<nome>.arricchimento=prodotto,vendita`:
+- `prodotto` chiama `Db_Id_Prodotto(id_ldv,'','')` e valorizza `spedizione.codice_prodotto`;
+- `vendita` chiama `db_CercaVendita_6007415_CENV(id_ldv,'','','01','CLICON_SEW')` e valorizza `cliente.id_postazione`
+  e `cliente.codice_contratto`.
+
+Le posizioni delle uscite vanno prese dal sorgente delle due procedure, che non è nel repo.
+
+**P-6, blocco cliente**: §3.5.
+
+**Sonar e duplicazioni:** i DTO sono necessariamente uguali a quelli di `producer-sew-sped`, e Sonar segnala i blocchi
+duplicati fra moduli dello stesso progetto. Prima del push va fatta la scansione dei duplicati (prassi del repo). Se i
+DTO risultano duplicati, si possono escludere dal controllo duplicazioni, oppure in un secondo momento portarli in
+`sdaKafkaLibrary`.
 
 ### 3.3 Configurazione e schedulazione
 
-Le istanze sono due, con lo stesso jar e properties diverse:
+Un jar, due file di properties:
 
-| Istanza | Fonti | Properties | Schedulazione |
-|---|---|---|---|
-| `producer-sew-integrazioni` | B, C, M | `select.query.ups`, `.ram`, `.pae` | Ogni pochi minuti, con la cadenza attuale del ciclo `clicon_sew_fil` |
-| `producer-sew-integrazioni-pac` | N | `select.query.pac` | Una volta al giorno dalle 05:00. La finestra 05:00-07:00 non serve più: il watermark recupera i giorni saltati |
-
-Esempio per la prima istanza:
+| File | Fonti | Schedulazione |
+|---|---|---|
+| `producer-sew-sped-integr.xml` | B, C, M | Ogni pochi minuti, con la cadenza attuale del ciclo `clicon_sew_fil` |
+| `producer-sew-sped-integr-pac.xml` | N | Una volta al giorno dalle 05:00. La finestra 05:00-07:00 non serve più: il watermark recupera i giorni saltati |
 
 ```xml
 <entry key="kafka.topic">preadvising.pre-enrichment</entry>
-<entry key="kafka.client-id">producer-sew-integrazioni</entry>
-<entry key="batch.size">500</entry>
-<entry key="update.enabled">false</entry>
-<entry key="watermark.upsert.enabled">true</entry>
-<entry key="producer.send.enabled">true</entry>
+<entry key="kafka.client-id">producer-sew-sped-integr</entry>
+<entry key="producer.send.enabled">true</entry>   <!-- false = prova: JSON nel log, niente invio -->
 
-<entry key="select.query.ups">SELECT FIRST ? ... (§4.1)</entry>
-<entry key="select.query.ups.table">INT_UPS_BZ0_ARCH</entry>
-<entry key="select.query.ram">SELECT FIRST ? ... (§4.2)</entry>
-<entry key="select.query.ram.table">INT_CCO_ANAGRAFICA</entry>
-<entry key="select.query.pae">SELECT FIRST ? * FROM ( ... ) (§4.3)</entry>
-<entry key="select.query.pae.table">INT_STAMPA_LDV_PA</entry>
-<entry key="select.query.pae.blocco-cliente">true</entry>
+<entry key="fonti">ups,ram,pae</entry>
+
+<entry key="fonte.ups.query">SELECT FIRST ${limite} ... WHERE a.data_ins > ${watermark} ... (§4.1)</entry>
+<entry key="fonte.ups.classe-watermark">INT_UPS_BZ0_ARCH</entry>
+<entry key="fonte.ups.limite">500</entry>
+
+<entry key="fonte.ram.query">... (§4.2)</entry>
+<entry key="fonte.ram.classe-watermark">INT_CCO_ANAGRAFICA</entry>
+<entry key="fonte.ram.limite">500</entry>
+
+<entry key="fonte.pae.query">... (§4.3)</entry>
+<entry key="fonte.pae.classe-watermark">INT_STAMPA_LDV_PA</entry>
+<entry key="fonte.pae.limite">500</entry>
+<entry key="fonte.pae.blocco-cliente">true</entry>
+<entry key="fonte.pae.arricchimento"></entry>     <!-- prodotto,vendita se serve (PA-4) -->
 ```
 
-Le classi del watermark hanno il prefisso `INT_`. Così non si confondono con eventuali altre istanze e non attivano i
-casi speciali che il DAO riserva a `SEW_SPEDIZIONI_WORK` e `CLI_DATI_STAMPA_TF`.
+Le SELECT del §4 usano i segnaposto `${watermark}` e `${limite}`. La SELECT di N non ha `FIRST` (§4.4).
 
-**Watermark iniziale:** se la riga manca, il producer la crea con l'ora corrente. Al passaggio (§10) le quattro righe
-vanno quindi inserite a mano, con l'istante dal quale le procedure smettono di girare.
+**Watermark iniziale:** le quattro righe di `properties_pt_online` si inseriscono a mano al passaggio (§10). Se una
+manca, la fonte non parte.
 
 ### 3.4 Messaggio prodotto (valori fissi per tutte le fonti)
 
@@ -246,12 +267,128 @@ ciclo, che con gli sticker era l'ultimo sticker.
 consumer non trovano filiale e giro. È lo stesso effetto della procedura, ma va verificato che la catena non scarti il
 messaggio (T-11).
 
+### 3.6 Watermark: come si salva e come si riprende
+
+Il watermark è il segno di "fin qui ho già pubblicato" di ogni fonte. Il producer lo legge all'inizio del giro, lo usa
+come limite inferiore della SELECT e lo aggiorna alla fine, **solo dopo** che Kafka ha confermato tutti gli invii.
+
+#### Dove sta
+
+Una riga per fonte nella tabella `properties_pt_online`, che `producer-sew-sped` usa già per `cli_dati_stampa_tf` e
+`sew_spedizioni_work`:
+
+| `area` | `classe` | `chiave` | `valore` (testo) | Fonte |
+|---|---|---|---|---|
+| `preadvising` | `INT_UPS_BZ0_ARCH` | `data_ins` | `2026-12-15 06:00:00` | B, ultimo `ups_bz0_arch.data_ins` pubblicato |
+| `preadvising` | `INT_CCO_ANAGRAFICA` | `data_ins` | `2026-12-15 06:00:00` | C, ultimo `cco_anagrafica.data_stampa` |
+| `preadvising` | `INT_STAMPA_LDV_PA` | `data_ins` | `2026-12-15 06:00:00` | M, ultimo `stampa_ldv_pa.data_ins_dati` |
+| `preadvising` | `INT_RITIRI_PAC` | `data_ins` | `2026-12-14 00:00:00` | N, ultimo giorno di ritiro elaborato |
+
+- **Formato**: sempre `yyyy-MM-dd HH:mm:ss`, ora locale del DB.
+- **Nome della chiave**: resta `data_ins` anche se la colonna sorgente si chiama diversamente. Nella SELECT la colonna
+  è sempre esposta come `data_ins`.
+- **Progressivo** (se il §4.0 lo trova): `chiave = 'progressivo'` e `valore` numerico.
+
+#### Ciclo di un giro, per ogni fonte
+
+1. **Lettura**
+   ```sql
+   SELECT valore FROM properties_pt_online
+    WHERE area = 'preadvising' AND classe = ? AND chiave = 'data_ins'
+   ```
+   Se la riga non c'è o il valore non è leggibile: errore nel log, la fonte **non parte** e il giro passa alla fonte
+   successiva. Non si crea mai una riga con l'ora corrente: è quello che fa oggi `producer-sew-sped`, e farebbe perdere
+   tutto quello che c'è prima.
+2. **Estrazione.** La SELECT della fonte, con `${watermark}` legato al valore letto (`data_ins > watermark`), il
+   limite superiore `<= CURRENT - 1 UNITS MINUTE`, `ORDER BY data_ins` e al massimo `${limite}` righe. N non ha limite
+   di righe.
+3. **Invio.** Per ogni riga: mappatura, eventuale controllo del blocco cliente, invio asincrono su Kafka. Il producer
+   tiene l'esito di ogni callback.
+4. **Conferma.** `flush()` del producer Kafka, poi controllo degli esiti.
+   - **Anche un solo invio fallito:** il watermark **non si aggiorna**, errore nel log, la fonte si ferma per questo
+     giro. Il giro successivo riparte dallo stesso watermark e rimanda il lotto. I messaggi già arrivati vengono
+     scartati dal validatore come `099`, quelli persi arrivano.
+5. **Calcolo del nuovo watermark**, solo se tutti gli invii sono confermati:
+
+   | Caso | Nuovo watermark |
+   |---|---|
+   | Nessuna riga | Invariato |
+   | Righe lette < `limite` | `data_ins` massimo del lotto |
+   | Righe lette = `limite` (lotto pieno) | Il `data_ins` più alto **strettamente minore** dell'ultimo letto. Le righe con l'ultimo timestamp si rileggono al giro dopo, così nessuna resta fuori. Quelle già inviate vengono scartate come `099` |
+   | Lotto pieno e **tutte le righe con lo stesso `data_ins`** | Il producer rilegge senza limite le righe con `data_ins = quel valore`, le invia tutte e solo allora porta il watermark a quel valore. Evita di rileggere all'infinito lo stesso lotto |
+
+6. **Salvataggio**
+   ```sql
+   UPDATE properties_pt_online SET valore = ?
+    WHERE area = 'preadvising' AND classe = ? AND chiave = 'data_ins'
+   ```
+   In autocommit, una UPDATE per fonte a fine lotto. Se la UPDATE fallisce: errore nel log, il giro dopo rimanda lo
+   stesso lotto e i doppioni vengono scartati come `099`. Non si perde nulla.
+7. **Arretrati.** Se il lotto era pieno, la fonte ripete subito i passi 2-6, fino a un lotto non pieno oppure a
+   `fonte.<nome>.max-lotti` lotti per giro (default 20). Così un arretrato si smaltisce senza aspettare i giri
+   successivi.
+8. **Evento 81** (solo M, cliente in blocco): si scrive dopo il passo 4, per le sole righe confermate.
+
+L'ordine "prima invio, poi watermark" garantisce che **ogni riga sia pubblicata almeno una volta**. Un doppione è
+possibile solo dopo un errore, e lo ferma il validatore. Il contrario (prima il watermark, poi l'invio) perderebbe le
+righe di un invio fallito.
+
+#### Esempio (B, `limite = 3`)
+
+| Giro | Watermark letto | Righe estratte (`data_ins`) | Esito | Watermark salvato |
+|---|---|---|---|---|
+| 1 | `10:00:00` | `10:01`, `10:02`, `10:02` | lotto pieno; l'ultimo valore è `10:02`, il più alto minore è `10:01` | `10:01:00` |
+| 1 (arretrato) | `10:01:00` | `10:02`, `10:02`, `10:03` | lotto pieno: i due `10:02` vanno di nuovo (`099` sul validatore), più alto minore `10:02` | `10:02:00` |
+| 1 (arretrato) | `10:02:00` | `10:03` | lotto non pieno | `10:03:00` |
+| 2 | `10:03:00` | — | nessuna riga | `10:03:00` |
+| 3 | `10:03:00` | `10:05`, `10:06` | **un invio fallito** | `10:03:00` (invariato) |
+| 4 | `10:03:00` | `10:05`, `10:06` | tutto confermato (`10:05` era già arrivato: `099`) | `10:06:00` |
+
+#### N: watermark per giorno
+
+Per N il valore è il giorno di ritiro (`yyyy-MM-dd 00:00:00`). La SELECT prende `data_ritiro > watermark` fino a
+`TODAY - 1`, senza limite di righe. A fine giro il watermark diventa l'ultimo giorno estratto. Se il giro del 16
+salta, il giro del 17 prende sia il 15 sia il 16.
+
+#### Esecuzioni sovrapposte
+
+Due giri della stessa properties non devono girare insieme, altrimenti leggerebbero lo stesso watermark e invierebbero
+due volte (con scarti `099`). La schedulazione non deve permettere una nuova esecuzione finché la precedente non è
+finita: è la stessa regola di `producer-sew-sped`, ed è un vincolo dello schedulatore, non del codice.
+
+#### Operazioni manuali
+
+```sql
+-- valore iniziale al passaggio (§10): una riga per fonte
+INSERT INTO properties_pt_online (id, area, classe, chiave, valore)
+VALUES (0, 'preadvising', 'INT_UPS_BZ0_ARCH', 'data_ins', '2026-12-15 06:00:00');
+
+-- dove è arrivata ogni fonte
+SELECT classe, chiave, valore FROM properties_pt_online
+ WHERE area = 'preadvising' AND classe LIKE 'INT_%' ORDER BY classe;
+
+-- ripubblicare da un istante (es. dopo un incidente): le LDV già presenti vengono scartate come 099,
+-- arrivano solo quelle mancanti
+UPDATE properties_pt_online SET valore = '2026-12-15 08:00:00'
+ WHERE area = 'preadvising' AND classe = 'INT_STAMPA_LDV_PA' AND chiave = 'data_ins';
+
+-- ritardo di una fonte rispetto alla sorgente (esempio B)
+SELECT MAX(a.data_ins) AS ultimo_in_sorgente,
+       (SELECT valore FROM properties_pt_online
+         WHERE area='preadvising' AND classe='INT_UPS_BZ0_ARCH' AND chiave='data_ins') AS watermark
+  FROM ups_bz0_arch a WHERE a.shipment_destination_country_code = 'IT';
+```
+
+Ogni giro scrive nel log, per ogni fonte: watermark letto, righe estratte, inviate e confermate, lotti, watermark
+salvato.
+
+
 ---
 
 ## 4. Le quattro SELECT
 
-Le SELECT sono scritte per il producer: alias del ResultSet = nomi riconosciuti da `QueriesManagerDao`, `${data_ins}`
-senza apici (li mette il producer), `?` = `batch.size`.
+Le SELECT sono scritte per `producer-sew-sped-integr`: gli alias del ResultSet sono i nomi che il mapper riconosce
+(§9.2), `${watermark}` diventa un parametro legato dal producer, `${limite}` il numero di righe del lotto.
 
 Su tutte le fonti si applicano queste regole:
 - la colonna usata come watermark si espone come `data_ins`;
@@ -260,10 +397,52 @@ Su tutte le fonti si applicano queste regole:
 - maiuscolo e `` ` `` → `'` si replicano come facevano le procedure;
 - `db_pul_*` non si replica (§1.2).
 
+### 4.0 Watermark: date o progressivo?
+
+Un progressivo (colonna `SERIAL`, `SERIAL8` o `BIGSERIAL`) è un watermark migliore di una data, ma solo se il numero
+viene assegnato **quando nasce l'evento che vogliamo pubblicare**. In quel caso evita i pari merito e le righe inserite
+in ritardo con una data vecchia.
+
+Il DDL delle tabelle sorgente non è nel repo. Dal codice delle procedure risulta questo:
+
+| Fonte | Candidato | Che cosa si vede | Utilizzabile? |
+|---|---|---|---|
+| B | nessuno visibile | `shipment_id` è l'identificativo UPS (stringa), `z_label` è la LDV | Da verificare sul catalogo |
+| C | `cco_incassato.id_incassato` | Chiave di join, probabilmente seriale | **No**: nasce all'incasso, mentre l'evento è la stampa della LDV di ritorno (`data_stampa`). Un incasso vecchio può essere stampato dopo uno nuovo |
+| C | seriale su `cco_anagrafica` | Non visibile | Sì, se esiste e la riga nasce alla stampa |
+| M | seriale su `stampa_ldv_pa` | Non visibile; `id_ritiro` è `char` e viene da `ritiri` | Sì, se esiste: la riga nasce alla stampa |
+| N | `ritiri.id_ritiro` (`int8`) | Numerico, probabilmente seriale; `id_ritiro_ch` è la stringa `FN`+data+sequenza | **No**: nasce alla prenotazione del ritiro, mentre l'evento è la chiusura (`id_status = '100'`) su D-1. Un ritiro prenotato prima può chiudersi dopo |
+
+**Verifica certa sul catalogo Informix** (sola lettura, va eseguita sul DB di produzione o collaudo):
+
+```sql
+-- colonne seriali delle tabelle sorgente (6 = SERIAL, 18 = SERIAL8, 53 = BIGSERIAL)
+SELECT t.tabname, c.colname, MOD(c.coltype,256) AS tipo
+  FROM systables t
+  JOIN syscolumns c ON c.tabid = t.tabid
+ WHERE t.tabname IN ('ups_bz0_arch','cco_ups_carica_lista_arch','cco_anagrafica','cco_incassato',
+                     'stampa_ldv_pa','stampa_ldv_pa_sticker','ritiri','spedizioni')
+   AND MOD(c.coltype,256) IN (6,18,53)
+ ORDER BY 1, 2;
+
+-- tipi delle colonne usate come watermark oggi (10 = DATETIME, 7 = DATE)
+SELECT t.tabname, c.colname, MOD(c.coltype,256) AS tipo, c.collength
+  FROM systables t
+  JOIN syscolumns c ON c.tabid = t.tabid
+ WHERE (t.tabname = 'ups_bz0_arch'   AND c.colname = 'data_ins')
+    OR (t.tabname = 'cco_anagrafica' AND c.colname = 'data_stampa')
+    OR (t.tabname = 'stampa_ldv_pa'  AND c.colname = 'data_ins_dati')
+    OR (t.tabname = 'ritiri'         AND c.colname = 'data_ritiro');
+```
+
+**Regola:** se la prima query trova un seriale su `ups_bz0_arch`, `cco_anagrafica` o `stampa_ldv_pa`, quella fonte usa
+il seriale come watermark. Il producer è predisposto: `fonte.<nome>.tipo-watermark=progressivo`, con la stessa riga in
+`properties_pt_online` e `chiave='progressivo'`. Altrimenti resta la data. N resta comunque sulla data.
+
 ### 4.1 B – UPS con destinazione Italia (`id_canale = UPS`)
 
 ```sql
-SELECT FIRST ?
+SELECT FIRST ${limite}
        'SDA_INT'                                                AS canale,
        'UPS'                                                    AS id_canale,
        TRIM(a.z_label)                                          AS id_ldv,
@@ -300,7 +479,7 @@ SELECT FIRST ?
        ''                                                       AS note
 FROM ups_bz0_arch a
 LEFT OUTER JOIN cco_ups_carica_lista_arch b ON b.num_tracking = a.z_label
-WHERE a.data_ins >  ${data_ins}
+WHERE a.data_ins >  ${watermark}
   AND a.data_ins <= CURRENT - 1 UNITS MINUTE
   AND a.shipment_destination_country_code = 'IT'
   AND NOT ( LENGTH(TRIM(a.z_label)) = 11
@@ -328,7 +507,7 @@ ORDER BY a.data_ins
 ### 4.2 C – Ritorno amministrativo (`id_canale = RAM`)
 
 ```sql
-SELECT FIRST ?
+SELECT FIRST ${limite}
        'SDA_INT'                                     AS canale,
        'RAM'                                         AS id_canale,
        a.id_ldv_pa                                   AS id_ldv,
@@ -358,12 +537,12 @@ SELECT FIRST ?
 FROM cco_anagrafica a
 JOIN cco_incassato b ON b.id_incassato = a.id_incassato
 JOIN net_filiali  c ON c.cod_fil      = b.id_filiale
-WHERE a.data_stampa >  ${data_ins}
+WHERE a.data_stampa >  ${watermark}
   AND a.data_stampa <= CURRENT - 1 UNITS MINUTE
   AND a.id_ldv_pa IS NOT NULL
   AND a.ROWID = ( SELECT MIN(a2.ROWID) FROM cco_anagrafica a2
                    WHERE a2.id_ldv_pa  = a.id_ldv_pa
-                     AND a2.data_stampa > ${data_ins} )
+                     AND a2.data_stampa > ${watermark} )
 ORDER BY a.data_stampa
 ```
 
@@ -372,7 +551,7 @@ ORDER BY a.data_stampa
   ogni LDV originale con contrassegno incassato.
   - La sottoquery su `ROWID` prende una sola riga per LDV di ritorno e sostituisce il `FIRST 1` senza ordinamento
     della procedura (r.465).
-  - Il producer sostituisce tutte le occorrenze di `${data_ins}`, quindi anche quella nella sottoquery.
+  - Il producer sostituisce tutte le occorrenze di `${watermark}`, quindi anche quella nella sottoquery.
   - Se `cco_anagrafica` è frammentata, `ROWID` non c'è e va usata la chiave di riga reale (PA-15).
 - **Riga aggiunta più tardi:** se arriva una nuova riga per un `id_ldv_pa` già inviato, il messaggio parte di nuovo e
   il validatore lo scarta come `099`. È corretto: un messaggio per LDV.
@@ -382,7 +561,7 @@ ORDER BY a.data_stampa
 ### 4.3 M – Porto assegnato stampato da ERMES (`id_canale = PAE`)
 
 ```sql
-SELECT FIRST ? * FROM (
+SELECT FIRST ${limite} * FROM (
   SELECT 'SDA_INT'                                   AS canale,
          'PAE'                                       AS id_canale,
          a.ldv                                       AS id_ldv,
@@ -419,7 +598,7 @@ SELECT FIRST ? * FROM (
   JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
   JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
   JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
-  WHERE a.data_ins_dati >  ${data_ins}
+  WHERE a.data_ins_dati >  ${watermark}
     AND a.data_ins_dati <= CURRENT - 1 UNITS MINUTE
     AND NVL(TRIM(a.id_ritiro),'') <> ''
     AND isnumber(TRIM(a.id_ritiro)) = 0
@@ -503,7 +682,7 @@ LEFT OUTER JOIN ( indirizzi di
                   JOIN clienti dc        ON dc.id_cliente     = di.id_cliente
                   JOIN cen_anagrafica da ON da.codice_cliente = dc.codice_cliente )
              ON di.id_indirizzo = r.id_indirizzo_p
-WHERE EXTEND(r.data_ritiro, YEAR TO SECOND) > ${data_ins}
+WHERE EXTEND(r.data_ritiro, YEAR TO SECOND) > ${watermark}
   AND r.data_ritiro <= TODAY - 1 UNITS DAY
   AND r.id_tipo_ritiro IN ('002','051','014','015','016','041','047','053')
   AND r.id_status   = '100'
@@ -514,7 +693,7 @@ ORDER BY r.data_ritiro
 
 **Note:**
 - **Niente `FIRST`.** Tutte le righe di un giorno hanno lo stesso `data_ritiro`. Con un limite, le righe oltre il lotto
-  si perderebbero anche con la correzione P-2, perché il pari merito copre l'intero giorno. I volumi giornalieri vanno
+  si perderebbero anche con la regola del lotto pieno (§3.6), perché il pari merito copre l'intero giorno. I volumi giornalieri vanno
   verificati (PA-10).
 - **Watermark** = ultimo giorno elaborato (mezzanotte). Il giro del giorno D prende D-1 e anche i giorni saltati.
 - **Ritiro che passa in `id_status = '100'` dopo il giro**: viene perso, come oggi. Rimedio possibile in PA-10.
@@ -618,179 +797,413 @@ Il ramo palmari (`palmariMapperService.mapFrom` + `inviaEventoPalmari`) parte pe
 
   L'instradamento verso `completed.sda` non scatta, perché il controllo di §7.1 viene prima.
 
-## 8. Consumer (`consumer-sew_sped`, istanza integrazioni)
+## 8. Consumer dedicato (`consumer-sew_sped-integr`)
 
-### 8.1 Configurazione della nuova istanza
+**Modulo nuovo** nel repository `sda-ldv-preadv-consumer`, accanto a `consumer-sew_sped`, che resta com'è (DP-2).
+Stessa struttura di progetto: Eclipse/Maven, Java 8, `sdaKafkaLibrary.jar` (`SdaConsumer`, `Utility`, connessione,
+`commonProps`).
+
+### 8.1 Cosa fa
+
+Legge `preadvising.completed.sda.integrazioni` e scrive **solo** in `sew_spedizioni_integrazioni`. Non contiene niente
+di quello che il consumer attuale fa per gli altri flussi:
+- aggiornamento di `sew_spedizioni_work`, `sew_spedizioni` e `cli_dati_stampa_tf`;
+- `temp_ritiri_clienti`;
+- deviazione dei clienti business simulation (`BsClientCache`);
+- calcolo del multicollo su work.
+
+### 8.2 Classi
+
+| Classe | Compito | Origine |
+|---|---|---|
+| `App extends SdaConsumer` | Ciclo di poll. Commit del DB una volta per lotto, poi commit Kafka. Savepoint e retry per record, riconnessione su errore di connessione | Stessa struttura del ciclo di `consumer-sew_sped.App.runConsumer`, senza i rami work e `cli_dati_stampa` |
+| `dao/IntegrazioniDao` | INSERT in `sew_spedizioni_integrazioni` (§9). Chiave duplicata su `id_ldv` → record saltato con log, senza retry | Nuova |
+| `service/InstradamentoService` | Giro e filiale di destinazione da `matrice` su CAP e località normalizzati (`cliRecgiro`); provincia (`getProvincia`) | Logica di `consumer-sew_sped.QueriesManagerDao` |
+| `util/StringCleaner`, `util/FilialeCache`, `util/BatchMetrics` | Pulizia dei testi, cache delle filiali, metriche di lotto | Copie da `consumer-sew_sped/util` |
+| `dto/*` | DTO del tracciato in ingresso | Come in `consumer-sew_sped` |
+
+Regole del consumer:
+- **Canale**: un messaggio con `canale` diverso da `SDA_INT` viene scartato con log (difesa in caso di
+  instradamento sbagliato).
+- **Contrassegno e assicurata assenti**: valori di default senza eccezioni (nel consumer attuale il contrassegno
+  assente dà NPE).
+- **Ritiro**: nessuna scrittura (`flag_attivazione_ritiro = N` per tutte le fonti).
+
+**Sonar e duplicazioni:** `InstradamentoService` e le classi di `util` sono copie di codice di `consumer-sew_sped`.
+Prima del push va fatta la scansione dei duplicati. La soluzione stabile è portare quelle classi in `sdaKafkaLibrary`
+e usarle da entrambi i consumer; si può fare in un secondo passo.
+
+### 8.3 Configurazione
 
 ```xml
 <entry key="kafka.topic">preadvising.completed.sda.integrazioni</entry>
-<entry key="kafka.tabella">sew_spedizioni_integrazioni</entry>
-<entry key="kafka.group-id">consumer-sew-sped-integrazioni</entry>
-<entry key="kafka.client-id">consumer-sew-sped-integrazioni</entry>
+<entry key="kafka.group-id">consumer-sew_sped-integr</entry>
+<entry key="kafka.client-id">consumer-sew_sped-integr</entry>
+<entry key="kafka.autocommit">false</entry>
+<entry key="kafka.max-poll-records">300</entry>
+<entry key="record.retry.max-attempts">3</entry>
+<entry key="record.retry.interval-ms">5000</entry>
+<entry key="filiale.cache.ttl-minutes">30</entry>
 ```
-
-Il resto della configurazione (retry, cache delle filiali, pool) è come nell'istanza attuale.
-
-### 8.2 Modifiche al codice
-
-| # | Modifica | Dove |
-|---|---|---|
-| C-1 | In testa a `processRecord`: se `tabella` è `sew_spedizioni_integrazioni`, chiamare `queryManager.insertSewSpedizioni(conn, dto, tabella)` e uscire. Non va mai nei rami `gestisciAutoproduttore` o `gestisciNonAutoproduttore`, che lavorano su work, `cli_dati_stampa_tf` e `sew_spedizioni`, e non chiama `inserTempRitiri` | `App.processRecord` |
-| C-2 | In `insertSewSpedizioni`: ramo `query.equals("sew_spedizioni_integrazioni")` → `AppConstants.queryInsertSewSpedizioniIntegrazioni` | `QueriesManagerDao.insertSewSpedizioni` r.108-115 |
-| C-3 | Per la tabella integrazioni va saltata la deviazione `BsClientCache`, che oggi porta il cliente BS su `sew_spedizioni_work` | `QueriesManagerDao.insertSewSpedizioni` r.117-123 |
-| C-4 | Nuova costante `queryInsertSewSpedizioniIntegrazioni`: le stesse 91 colonne di `queryInsertSewSpedizioni`, più `id_preadvising` (parametro 92, valorizzato solo per questa tabella). `data_ins_integr` e `flag_trasmesso_sew` prendono i default del DDL | `AppConstants` |
-| C-5 | Null-guard su `getContrassegno()` (parametro 11, oggi NPE se il blocco manca) | `QueriesManagerDao.insertSewSpedizioni` |
-| C-6 | Chiave duplicata su `id_ldv` (indice unico) → record saltato con log, senza retry. Va verificato che il percorso usi `isDuplicateKeyException` come gli altri insert | `QueriesManagerDao` r.1238 |
-
-Il consumer riusa così, senza copie, tutta la logica attuale:
-- multicollo (parametri 84 e 85);
-- giro e filiale da `cliRecgiro` sui dati normalizzati;
-- provincia del mittente;
-- pulizia dei testi;
-- commit a lotti con savepoint.
-
-Il valore di `id_canale` nell'insert va verificato: deve arrivare da `dto.getId_canale()`, perché è l'unico modo per
-distinguere la fonte nella tabella.
-
-### 8.3 Vincoli che il producer rispetta
-
-`insertSewSpedizioni` scarta in silenzio un messaggio senza collo, destinatario, consegna o mittente. Va inoltre in NPE
-se manca il contrassegno, finché C-5 non è fatta. Per questo ogni SELECT del §4 espone `note` (consegna) e
-`cod_tipo_pagamento` (contrassegno).
 
 ---
 
 ## 9. Tabella `sew_spedizioni_integrazioni`
 
-Le colonne sono le stesse di `sew_spedizioni`, con gli stessi nomi e tipi, così la tabella si può leggere o copiare a
-valle senza trascodifiche. A queste si aggiungono le colonne tecniche del flusso.
+### 9.1 Struttura
 
-I tipi vengono dalle variabili `SEW_S_*` di `ce-db-sync/sql/procedure/cli_allinea_stampa_tf_prod.sql`, che rispecchiano
-`sew_spedizioni`. Prima del rilascio vanno riallineati con `dbschema -t sew_spedizioni` (PA-14).
+La tabella è pensata per essere letta a valle come le tabelle di passaggio verso SEW (fase successiva, DP-9). Ha tre
+gruppi di colonne:
+
+1. **Colonne tecniche del flusso**: chiave, collegamento al preadvising, fonte e stato di trasmissione.
+2. **Colonne di `sew_spedizioni`**: stessi nomi e tipi, così la riga si può copiare in SEW senza trascodifiche.
+3. **Colonne di normalizzazione** di `sew_spedizioni_work`: esito della normalizzazione e tipo dei numeri di telefono.
+
+I tipi del gruppo 2 vengono dalle variabili `SEW_S_*` di `ce-db-sync/sql/procedure/cli_allinea_stampa_tf_prod.sql`,
+che rispecchiano `sew_spedizioni`. I tipi del gruppo 3 sono proposti. Prima del rilascio vanno riallineati entrambi con
+`dbschema -t sew_spedizioni` e `dbschema -t sew_spedizioni_work` (PA-14).
 
 ```sql
 CREATE TABLE sew_spedizioni_integrazioni (
-    -- colonne tecniche del flusso
-    progressivo            SERIAL NOT NULL,
-    id_preadvising         VARCHAR(36),
-    data_ins_integr        DATETIME YEAR TO SECOND DEFAULT CURRENT YEAR TO SECOND NOT NULL,
-    flag_trasmesso_sew     CHAR(1) DEFAULT 'N' NOT NULL,
-    data_trasmesso_sew     DATETIME YEAR TO SECOND,
+    -- 1. colonne tecniche del flusso
+    progressivo                       SERIAL8 NOT NULL,
+    id_preadvising                    VARCHAR(36)  NOT NULL,
+    fonte                             CHAR(1)      NOT NULL,   -- B, C, M, N
+    chiave_sorgente                   VARCHAR(50),             -- chiave del record sorgente (vedi 9.2)
+    data_rif_sorgente                 DATETIME YEAR TO SECOND, -- valore del watermark della riga sorgente
+    data_ins_integr                   DATETIME YEAR TO SECOND DEFAULT CURRENT YEAR TO SECOND NOT NULL,
+    flag_trasmesso_sew                CHAR(1)      DEFAULT 'N' NOT NULL,
+    data_trasmesso_sew                DATETIME YEAR TO SECOND,
 
-    -- colonne di sew_spedizioni (stesso ordine della insert del consumer)
-    barcode_servizio       CHAR(3),
-    casellapostale_cliente VARCHAR(11),
-    cc_poste_cliente       CHAR(12),
-    cod_accessorio_ttc     CHAR(3),
-    cod_associazione       VARCHAR(30),
-    cod_bc_cliente         CHAR(3),
-    cod_giro               CHAR(3),
-    cod_ind_dest           VARCHAR(20),
-    cod_rif_collo          VARCHAR(25),
-    cod_servizio           VARCHAR(30),
-    cod_tipo_pagamento     CHAR(3),
-    cod_uff_frazionario    VARCHAR(11),
-    contenuto              VARCHAR(50),
-    data_emissione         DATETIME YEAR TO SECOND,
-    data_ins               DATETIME YEAR TO SECOND,
-    descrizione_ttc        VARCHAR(255),
-    dest_cap               VARCHAR(10),
-    dest_cellulare         VARCHAR(20),
-    dest_citta             VARCHAR(50),
-    dest_email             VARCHAR(50),
-    dest_fax               VARCHAR(20),
-    dest_id                CHAR(16),
-    dest_id_fisc           VARCHAR(25),
-    dest_indirizzo         VARCHAR(255),
-    dest_info1             VARCHAR(50),
-    dest_info2             VARCHAR(50),
-    dest_intestatario      VARCHAR(80),
-    dest_nazione           VARCHAR(3),
-    dest_provincia         VARCHAR(25),
-    dest_referente         VARCHAR(50),
-    dest_telefono          VARCHAR(15),
-    dest_vicino            VARCHAR(80),
-    dettaglio_bs           CHAR(6),
-    dim_h                  DECIMAL(5,2),
-    dim_l                  DECIMAL(5,2),
-    dim_w                  DECIMAL(5,2),
-    flag_contr             CHAR(1),
-    flag_pread_new         VARCHAR(1),
-    id_acc_base            VARCHAR(4),
-    id_aggregazione        CHAR(10),
-    id_anagrafico          CHAR(16),
-    id_anagrafico_cen      VARCHAR(21),
-    id_canale              VARCHAR(3),
-    id_centro_costo        CHAR(16),
-    id_centro_costo_cen    VARCHAR(21),
-    id_cliente             VARCHAR(12),
-    id_cons                CHAR(2),
-    id_fil_dest            CHAR(2),
-    id_filiale             CHAR(2),
-    id_gruppo              CHAR(16),
-    id_ldv                 VARCHAR(30) NOT NULL,
-    id_ldv_madre           VARCHAR(30),
-    id_postazione          VARCHAR(21),
-    id_prodotto            CHAR(3),
-    id_servizio            CHAR(3),
-    id_sotto_acc           VARCHAR(4),
-    id_tipo_fornitura      CHAR(4),
-    id_tipo_imballo        CHAR(2),
-    id_tipo_spedizione     VARCHAR(2),
-    id_utente              INTEGER,
-    importo_ass            DECIMAL(8,3),
-    importo_contrass       DECIMAL(8,3),
-    invoice_number         VARCHAR(20),
-    is_ass_percentuale     CHAR(1),
-    ldv_partner_master     VARCHAR(30),
-    mancata_consegna       VARCHAR(1),
-    mitt_cap               VARCHAR(10),
-    mitt_cellulare         VARCHAR(20),
-    mitt_citta             VARCHAR(50),
-    mitt_email             VARCHAR(50),
-    mitt_fax               VARCHAR(20),
-    mitt_id                CHAR(16),
-    mitt_indirizzo         VARCHAR(255),
-    mitt_info1             VARCHAR(50),
-    mitt_info2             VARCHAR(50),
-    mitt_intestatario      VARCHAR(50),
-    mitt_nazione           VARCHAR(3),
-    mitt_provincia         VARCHAR(3),
-    mitt_referente         VARCHAR(50),
-    mitt_telefono          VARCHAR(30),
-    note                   VARCHAR(80),
-    note_ritiro            VARCHAR(30),
-    num_ordine             VARCHAR(25),
-    numero_colli           VARCHAR(5),
-    numero_colli_parz      VARCHAR(5),
-    pag_oneri              CHAR(4),
-    peso_colli             VARCHAR(10),
-    tipo_contenuto         CHAR(1),
-    ultimo_stato           VARCHAR(5),
-    valore_dich            DECIMAL(8,3),
-    valuta                 VARCHAR(3),
+    -- 2. colonne di sew_spedizioni
+    id_ldv                            VARCHAR(30)  NOT NULL,
+    id_ldv_madre                      VARCHAR(30),
+    id_canale                         VARCHAR(3)   NOT NULL,   -- UPS, RAM, PAE, PAC
+    num_ordine                        VARCHAR(25),
+    cod_rif_collo                     VARCHAR(25),
+    id_prodotto                       CHAR(3),
+    id_servizio                       CHAR(3),
+    cod_servizio                      VARCHAR(30),
+    id_tipo_spedizione                VARCHAR(2),
+    id_tipo_fornitura                 CHAR(4),
+    id_acc_base                       VARCHAR(4),
+    id_sotto_acc                      VARCHAR(4),
+    cod_accessorio_ttc                CHAR(3),
+    descrizione_ttc                   VARCHAR(255),
+    data_emissione                    DATETIME YEAR TO SECOND,
+    data_ins                          DATETIME YEAR TO SECOND,
+    ultimo_stato                      VARCHAR(5),
+    flag_pread_new                    VARCHAR(1),
+    -- cliente
+    id_cliente                        VARCHAR(12),
+    id_anagrafico                     CHAR(16),
+    id_anagrafico_cen                 VARCHAR(21),
+    id_postazione                     VARCHAR(21),
+    id_centro_costo                   CHAR(16),
+    id_centro_costo_cen               VARCHAR(21),
+    id_gruppo                         CHAR(16),
+    id_aggregazione                   CHAR(10),
+    id_utente                         INTEGER,
+    casellapostale_cliente            VARCHAR(11),
+    cc_poste_cliente                  CHAR(12),
+    cod_associazione                  VARCHAR(30),
+    invoice_number                    VARCHAR(20),
+    ldv_partner_master                VARCHAR(30),
+    -- mittente
+    mitt_id                           CHAR(16),
+    mitt_intestatario                 VARCHAR(50),
+    mitt_referente                    VARCHAR(50),
+    mitt_indirizzo                    VARCHAR(255),
+    mitt_cap                          VARCHAR(10),
+    mitt_citta                        VARCHAR(50),
+    mitt_provincia                    VARCHAR(3),
+    mitt_nazione                      VARCHAR(3),
+    mitt_telefono                     VARCHAR(30),
+    mitt_cellulare                    VARCHAR(20),
+    mitt_fax                          VARCHAR(20),
+    mitt_email                        VARCHAR(50),
+    mitt_info1                        VARCHAR(50),
+    mitt_info2                        VARCHAR(50),
+    -- destinatario
+    dest_id                           CHAR(16),
+    dest_intestatario                 VARCHAR(80),
+    dest_referente                    VARCHAR(50),
+    dest_indirizzo                    VARCHAR(255),
+    dest_cap                          VARCHAR(10),
+    dest_citta                        VARCHAR(50),
+    dest_provincia                    VARCHAR(25),
+    dest_nazione                      VARCHAR(3),
+    dest_telefono                     VARCHAR(15),
+    dest_cellulare                    VARCHAR(20),
+    dest_fax                          VARCHAR(20),
+    dest_email                        VARCHAR(50),
+    dest_id_fisc                      VARCHAR(25),
+    dest_info1                        VARCHAR(50),
+    dest_info2                        VARCHAR(50),
+    dest_vicino                       VARCHAR(80),
+    -- collo
+    numero_colli                      VARCHAR(5),
+    numero_colli_parz                 VARCHAR(5),
+    peso_colli                        VARCHAR(10),
+    dim_h                             DECIMAL(5,2),
+    dim_l                             DECIMAL(5,2),
+    dim_w                             DECIMAL(5,2),
+    tipo_contenuto                    CHAR(1),
+    id_tipo_imballo                   CHAR(2),
+    contenuto                         VARCHAR(50),
+    valore_dich                       DECIMAL(8,3),
+    valuta                            VARCHAR(3),
+    -- contrassegno, assicurata, oneri
+    flag_contr                        CHAR(1),
+    cod_tipo_pagamento                CHAR(3),
+    importo_contrass                  DECIMAL(8,3),
+    importo_ass                       DECIMAL(8,3),
+    is_ass_percentuale                CHAR(1),
+    pag_oneri                         CHAR(4),
+    -- consegna e instradamento
+    id_filiale                        CHAR(2),
+    id_fil_dest                       CHAR(2),
+    cod_giro                          CHAR(3),
+    cod_ind_dest                      VARCHAR(20),
+    cod_uff_frazionario               VARCHAR(11),
+    barcode_servizio                  CHAR(3),
+    cod_bc_cliente                    CHAR(3),
+    dettaglio_bs                      CHAR(6),
+    mancata_consegna                  VARCHAR(1),
+    id_cons                           CHAR(2),
+    note                              VARCHAR(80),
+    note_ritiro                       VARCHAR(30),
+
+    -- 3. colonne di normalizzazione (come sew_spedizioni_work)
+    mitt_descrizione_normalizzazione  VARCHAR(255),
+    dest_descrizione_normalizzazione  VARCHAR(255),
+    mitt_telefono_tipo                VARCHAR(20),
+    mitt_cellulare_tipo               VARCHAR(20),
+    mitt_telefono_normalizzato_tipo   VARCHAR(20),
+    mitt_cellulare_normalizzato_tipo  VARCHAR(20),
+    dest_telefono_tipo                VARCHAR(20),
+    dest_cellulare_tipo               VARCHAR(20),
+    dest_telefono_normalizzato_tipo   VARCHAR(20),
+    dest_cellulare_normalizzato_tipo  VARCHAR(20),
 
     PRIMARY KEY (progressivo) CONSTRAINT pk_sew_sped_integr
 );
 
-CREATE UNIQUE INDEX ix_sew_sped_integr_ldv   ON sew_spedizioni_integrazioni (id_ldv);
-CREATE INDEX        ix_sew_sped_integr_trasm ON sew_spedizioni_integrazioni (flag_trasmesso_sew, data_ins_integr);
-CREATE INDEX        ix_sew_sped_integr_canale ON sew_spedizioni_integrazioni (id_canale, data_ins_integr);
+CREATE UNIQUE INDEX ix_sew_sped_integr_ldv    ON sew_spedizioni_integrazioni (id_ldv);
+CREATE INDEX        ix_sew_sped_integr_trasm  ON sew_spedizioni_integrazioni (flag_trasmesso_sew, progressivo);
+CREATE INDEX        ix_sew_sped_integr_fonte  ON sew_spedizioni_integrazioni (fonte, data_ins_integr);
+CREATE INDEX        ix_sew_sped_integr_pread  ON sew_spedizioni_integrazioni (id_preadvising);
 ```
 
 | Colonna tecnica | Uso |
 |---|---|
-| `progressivo` | Chiave tecnica. Serve anche come watermark per chi legge a valle |
-| `id_preadvising` | Collega la riga alla storia del preadvising in Mongo (eventi, stati) |
-| `data_ins_integr` | Istante di scrittura del consumer. `data_ins` resta la data della fonte, come in `sew_spedizioni` |
-| `flag_trasmesso_sew`, `data_trasmesso_sew` | Per il processo che porterà le righe verso SEW (fase successiva, DP-9), con lo stesso schema di `sew_spedizioni_work` |
-| `id_canale` | Fonte: `UPS` = B, `RAM` = C, `PAE` = M, `PAC` = N |
+| `progressivo` | Chiave tecnica `SERIAL8`. È anche il watermark naturale per chi leggerà la tabella a valle |
+| `id_preadvising` | Collega la riga alla storia del preadvising in Mongo (eventi, stati, errori) |
+| `fonte` | `B`, `C`, `M`, `N`, ricavata da `id_canale` (`UPS`→B, `RAM`→C, `PAE`→M, `PAC`→N). È la sigla `proc` delle procedure, comoda per confronti con lo storico di `ana_ldv_online_out_tot` |
+| `chiave_sorgente` | Chiave del record di origine, per risalire alla riga sorgente (§9.2) |
+| `data_rif_sorgente` | Data della riga sorgente usata come watermark. Serve perché `data_ins` la scrive il consumer con l'ora corrente, come in `sew_spedizioni` |
+| `data_ins_integr` | Istante di scrittura del consumer |
+| `flag_trasmesso_sew`, `data_trasmesso_sew` | Per il processo che porterà le righe verso SEW (fase successiva), come in `sew_spedizioni_work` |
 
-Il DDL va aggiunto in `ce-db-sync/sql/ddl/ddl_sew_spedizioni_integrazioni.sql`, ed eseguito su svil, collaudo e
-produzione dal DBA Informix.
+`chiave_sorgente` e `data_rif_sorgente` devono viaggiare nel tracciato. Il producer le mette in due campi tecnici del
+messaggio, che la catena porta fino al consumer senza modificarli. La proposta è `spedizione.rif_prodotto_cliente` per
+la chiave e `spedizione.data_inserimento` per la data; da verificare in T-5 che arrivino intatti a valle.
 
-**Indice unico su `id_ldv` e sticker:** l'indice è corretto anche per M, perché madre e sticker hanno LDV diverse.
-Se in futuro una fonte dovesse portare più righe per la stessa LDV, l'indice andrebbe esteso a `(id_ldv, id_canale)`.
+**Indice unico su `id_ldv`:** è corretto anche per M, perché madre e sticker hanno LDV diverse. Se in futuro una fonte
+portasse più righe per la stessa LDV, l'indice andrebbe esteso a `(id_ldv, id_canale)`.
+
+Il DDL va in `ce-db-sync/sql/ddl/ddl_sew_spedizioni_integrazioni.sql` e lo esegue il DBA Informix su svil, collaudo e
+produzione.
+
+### 9.2 Da dove arriva ogni campo
+
+Il percorso di ogni campo è: **colonna sorgente → alias della SELECT (§4) → campo del tracciato → (catena: normalizzazione)
+→ colonna della tabella**. Nella tabella che segue:
+- "consumer" indica un valore che il consumer calcola o mette fisso, come fa oggi `consumer-sew_sped`;
+- "norm." indica che il consumer scrive il valore normalizzato dalla catena, se c'è, altrimenti quello originale;
+- `—` indica una colonna vuota per quella fonte.
+
+**Identificativi e spedizione**
+
+| Colonna | Campo del tracciato | B (UPS) | C (RAM) | M (PAE) | N (PAC) |
+|---|---|---|---|---|---|
+| `id_ldv` | `collo.id_ldv` | `ups_bz0_arch.z_label` | `cco_anagrafica.id_ldv_pa` | `stampa_ldv_pa.ldv`; per lo sticker `stampa_ldv_pa_sticker.sticker` | `spedizioni.lettera_di_vettura` |
+| `id_ldv_madre` | `collo.id_ldv_madre` | `z_label_iniziale` se i colli sono più di 1 | — | per lo sticker `stampa_ldv_pa.ldv` | — |
+| `id_canale` | `id_canale` | `'UPS'` | `'RAM'` | `'PAE'` | `'PAC'` |
+| `fonte` | (da `id_canale`, consumer) | `B` | `C` | `M` | `N` |
+| `chiave_sorgente` | campo tecnico (§9.1) | `z_label` | `id_ldv_pa` | `ldv` (+ `sticker`) | `ritiri.id_ritiro` |
+| `data_rif_sorgente` | campo tecnico (§9.1) | `ups_bz0_arch.data_ins` | `cco_anagrafica.data_stampa` | `stampa_ldv_pa.data_ins_dati` | `ritiri.data_ritiro` |
+| `id_preadvising` | `id_preadvising` | UUID generato dal producer | ← | ← | ← |
+| `cod_servizio` | `spedizione.codice_servizio` | `'UPS'` | `'RITORNO AMMINISTRATIVO'` | `'PORTO ASSEGNATO'` | `'PORTO ASSEGNATO'` |
+| `id_prodotto` | `spedizione.codice_prodotto` | `'441'` (con sticker) / `'328'` | — (o `Db_Id_Prodotto`, P-3) | — (o `Db_Id_Prodotto`, P-3) | — |
+| `numero_colli` | `spedizione.numero_colli` | `shipment_package_ccl_quantity` (vuoto/0 → 1) | `'1'` | `stampa_ldv_pa.numero_colli` (0 → 1) | `spedizioni.numero_totale_colli` (0 → 1) |
+| `peso_colli` | `collo.peso` | — | — | `stampa_ldv_pa.peso` | `spedizioni.peso` |
+| `data_emissione` | `spedizione.data_spedizione` | consumer: data odierna (la SELECT non la manda) | ← | ← | ← |
+| `data_ins` | — | consumer: istante di scrittura | ← | ← | ← |
+| `note` | `consegna.note` | `''` | `''` | `'CCR - '` se cliente CCR; nota di blocco (§3.5) | `'CCR - '` se cliente CCR |
+| `num_ordine`, `cod_rif_collo`, `contenuto`, `dim_*`, `valore_dich` | `rif_spedizione`, `collo.id_collo`, `descrizione_contenuto`, `collo.*`, `valore` | — | — | — | — |
+
+**Contrassegno e assicurata**
+
+| Colonna | Campo del tracciato | B | C | M | N |
+|---|---|---|---|---|---|
+| `flag_contr` | `contrassegno.flag` | `'S'` se `cco_ups_carica_lista_arch.eur` > 0, altrimenti `'N'` | `'N'` (consumer) | `'N'` | `'N'` |
+| `importo_contrass` | `contrassegno.importo_contrassegno` | `cco_ups_carica_lista_arch.eur` (euro) | 0 (consumer) | 0 | 0 |
+| `cod_tipo_pagamento` | `contrassegno.tipo_pagamento_contrassegno` | `cco_ups_carica_lista_arch.id_mod_pagamento`; vuoto con contrassegno → `'VAR'` | `''` | `''` | `''` |
+| `importo_ass`, `is_ass_percentuale` | `assicurata.*` | consumer: 0 e `'N'` | ← | ← | ← |
+| `valuta` | `internazionale.valuta` | consumer: `'EU'` | ← | ← | ← |
+
+**Cliente pagante**
+
+| Colonna | Campo del tracciato | B | C | M | N |
+|---|---|---|---|---|---|
+| `id_anagrafico_cen` | `cliente.id_anagrafico_cen` | — | — | `cen_anagrafica.id_anagrafico` (via `ritiri.id_cliente_pa` → `clienti`) | `cen_anagrafica.id_anagrafico` del destinatario, altrimenti del mittente |
+| `id_cliente` | `cliente.id_cliente` | — | — | — (PA-17) | — |
+| `id_postazione` | `cliente.id_postazione` | — (o `db_CercaVendita`, P-3) | — (P-3) | — (P-3) | — |
+| P.IVA e CF (solo nel tracciato, nessuna colonna in tabella) | `cliente.partita_iva`, `codice_fiscale` | — | — | `cen_anagrafica`, solo se di 11 / 16 caratteri | idem |
+
+**Mittente**
+
+| Colonna | Campo del tracciato | B | C | M | N |
+|---|---|---|---|---|---|
+| `mitt_intestatario` | `mittente.ragione_sociale` | `shipper_name` | `'FILIALE DI ' ‖ net_filiali.nome_fil` | `stampa_ldv_pa.ragione_sociale_mitt` | `clienti.ragione_sociale` dell'indirizzo `ritiri.id_indirizzo` |
+| `mitt_referente` | `mittente.referente` | — | come intestatario | come intestatario | come intestatario |
+| `mitt_indirizzo` | `mittente.indirizzo` (norm.) | `address_line_1..3` | `net_filiali.dett_indirizzo` | `tipo_via_mitt ‖ indirizzo_mitt ‖ civico_mitt` | `tipi_via.descrizione ‖ strade.indirizzo ‖ indirizzi.numero` |
+| `mitt_cap` | `mittente.cap` (norm.) | `postal_code` | `net_filiali.cap` | `SUBSTR(cap_mitt,1,5)` | `SUBSTR(strade.cap,5,5)` |
+| `mitt_citta` | `mittente.localita` (norm.) | `city` | `net_filiali.localita` | `localita_mitt` | `strade.localita` |
+| `mitt_provincia` | `mittente.provincia` (norm.) | `state_code` | `net_filiali.prov` | `provincia_mitt` | `strade.provincia` |
+| `mitt_nazione` | `mittente.codice_nazione` | — (PA-13) | `'IT'` | `'IT'` | `'IT'` |
+| `mitt_telefono`, `mitt_cellulare`, `mitt_email`, `mitt_info*` | `mittente.*` | — | — | — | — |
+
+**Destinatario**
+
+| Colonna | Campo del tracciato | B | C | M | N |
+|---|---|---|---|---|---|
+| `dest_intestatario` | `destinatario.ragione_sociale` | `consignee_name` | `cco_anagrafica.ragione_sociale` | `ragione_sociale_dest` | `clienti.ragione_sociale` dell'indirizzo `ritiri.id_indirizzo_p` |
+| `dest_referente` | `destinatario.referente` | — | come intestatario | come intestatario | come intestatario |
+| `dest_indirizzo` | `destinatario.indirizzo` (norm. + civico) | `consignee_address_line1..3` | `cco_anagrafica.indirizzo` | `tipo_via_dest ‖ indirizzo_dest ‖ civico_dest` | `tipi_via ‖ strade ‖ indirizzi.numero` |
+| `dest_cap` | `destinatario.cap_normalizzato` | `consignee_postal_code` | `cco_anagrafica.cap` | `SUBSTR(cap_dest,1,5)` | `SUBSTR(strade.cap,5,5)` |
+| `dest_citta` | `destinatario.localita` (norm.) | `consignee_city` | `cco_anagrafica.localita` | `localita_dest` | `strade.localita` |
+| `dest_provincia` | `destinatario.provincia` (norm.) | `consignee_state_code` | `cco_anagrafica.provincia` | `provincia_dest` | `strade.provincia` |
+| `dest_nazione` | `destinatario.codice_nazione` | `'IT'` | `'IT'` | `'IT'` | `'IT'` |
+| `dest_telefono`, `dest_cellulare`, `dest_email`, `dest_info*`, `dest_vicino`, `dest_id*` | `destinatario.*` | — | — | — | — |
+
+**Instradamento e valori fissi del consumer**
+
+| Colonna | Origine (uguale per tutte le fonti) |
+|---|---|
+| `cod_giro`, `id_fil_dest` | Consumer: `matrice` su CAP e località normalizzati del destinatario (`cliRecgiro`) |
+| `id_filiale` | `consegna.filiale_ritiro`, vuota per queste fonti |
+| `barcode_servizio` | `consegna.codice_servizio_accessorio`: `'BLS'` per il cliente in blocco (M), altrimenti vuoto |
+| `flag_pread_new` | `'S'` |
+| `id_gruppo` | `'GRP0610100000002'`, come `consumer-sew_sped` (da confermare per queste fonti) |
+| `id_utente` | `1`, come `consumer-sew_sped` |
+| `ultimo_stato` | `'STA'` |
+| `mitt_email`, `mitt_fax`, `dest_fax`, `id_aggregazione`, `id_anagrafico`, `id_centro_costo`, `id_cons`, `invoice_number` | `' '`, come `consumer-sew_sped` |
+| colonne del gruppo 3 | Esiti della normalizzazione della catena (`descrizione_normalizzazione`, `*_tipo`) |
+
+### 9.3 Dimensionamento
+
+Le righe della nuova tabella sono tante quante le LDV pubblicate dalle quattro SELECT. Per M si aggiungono gli sticker,
+per B si tolgono i duplicati di join. Le query seguenti contano i volumi alla fonte con gli stessi filtri del §4.
+Sono di sola lettura e vanno eseguite su produzione: se le tabelle sono grandi, conviene lanciarle fuori orario.
+
+**Righe al giorno, ultimi 90 giorni, per fonte:**
+
+```sql
+-- B: UPS verso Italia (LDV distinte al giorno)
+SELECT DATE(a.data_ins) AS giorno, COUNT(DISTINCT TRIM(a.z_label)) AS ldv
+  FROM ups_bz0_arch a
+ WHERE a.data_ins >= TODAY - 90 UNITS DAY
+   AND a.shipment_destination_country_code = 'IT'
+ GROUP BY 1 ORDER BY 1;
+
+-- C: ritorno amministrativo (LDV di ritorno distinte al giorno)
+SELECT DATE(a.data_stampa) AS giorno, COUNT(DISTINCT a.id_ldv_pa) AS ldv
+  FROM cco_anagrafica a
+ WHERE a.data_stampa >= TODAY - 90 UNITS DAY
+   AND a.id_ldv_pa IS NOT NULL
+ GROUP BY 1 ORDER BY 1;
+
+-- M: porto assegnato ERMES, LDV madri
+SELECT DATE(a.data_ins_dati) AS giorno, COUNT(DISTINCT a.ldv) AS ldv
+  FROM stampa_ldv_pa a
+ WHERE a.data_ins_dati >= TODAY - 90 UNITS DAY
+   AND NVL(TRIM(a.id_ritiro),'') <> ''
+ GROUP BY 1 ORDER BY 1;
+
+-- M: sticker (righe in più rispetto alle madri)
+SELECT DATE(a.data_ins_dati) AS giorno, COUNT(DISTINCT s.sticker) AS sticker
+  FROM stampa_ldv_pa a
+  JOIN stampa_ldv_pa_sticker s ON s.ldv = a.ldv AND NVL(s.sticker,'') <> ''
+ WHERE a.data_ins_dati >= TODAY - 90 UNITS DAY
+ GROUP BY 1 ORDER BY 1;
+
+-- N: porto assegnato cartaceo (LDV al giorno di ritiro)
+SELECT r.data_ritiro AS giorno, COUNT(DISTINCT sp.lettera_di_vettura) AS ldv
+  FROM ritiri r
+  JOIN spedizioni sp ON sp.id_ritiro = r.id_ritiro_ch
+ WHERE r.data_ritiro >= TODAY - 90 UNITS DAY
+   AND r.id_tipo_ritiro IN ('002','051','014','015','016','041','047','053')
+   AND r.id_status   = '100'
+   AND r.flag_attivo = 'S'
+   AND sp.lettera_di_vettura LIKE 'C%'
+ GROUP BY 1 ORDER BY 1;
+```
+
+**Sintesi per fonte: media, picco giornaliero e totale annuo** (esempio su B, le altre si ottengono cambiando la
+sottoquery con quella della fonte):
+
+```sql
+SELECT 'B' AS fonte,
+       ROUND(AVG(ldv),0) AS media_giorno,
+       MAX(ldv)          AS picco_giorno,
+       SUM(ldv)          AS totale_periodo,
+       ROUND(SUM(ldv) * 365 / COUNT(*),0) AS stima_anno
+  FROM ( SELECT DATE(a.data_ins) AS giorno, COUNT(DISTINCT TRIM(a.z_label)) AS ldv
+           FROM ups_bz0_arch a
+          WHERE a.data_ins >= TODAY - 365 UNITS DAY
+            AND a.shipment_destination_country_code = 'IT'
+          GROUP BY 1 ) t;
+```
+
+**Confronto con quanto le procedure scrivono oggi** (verifica incrociata dei conteggi):
+
+```sql
+SELECT proc, DATE(data_insert_tab) AS giorno, COUNT(*) AS righe
+  FROM ana_ldv_online_out_tot
+ WHERE proc IN ('B','C','M','N')
+   AND data_insert_tab >= TODAY - 90 UNITS DAY
+ GROUP BY 1, 2 ORDER BY 2, 1;
+```
+
+**Duplicati di join per B** (righe che il validatore scarterebbe come `099`):
+
+```sql
+SELECT COUNT(*) AS z_label_con_piu_righe
+  FROM ( SELECT a.z_label
+           FROM ups_bz0_arch a
+           LEFT OUTER JOIN cco_ups_carica_lista_arch b ON b.num_tracking = a.z_label
+          WHERE a.data_ins >= TODAY - 90 UNITS DAY
+            AND a.shipment_destination_country_code = 'IT'
+          GROUP BY a.z_label HAVING COUNT(*) > 1 ) t;
+```
+
+**Dimensione della riga:** il riferimento è la riga reale di `sew_spedizioni_work`, che ha quasi le stesse colonne.
+
+```sql
+SELECT tabname, rowsize, nrows, npused,
+       ROUND(npused * 2048 / NULLIF(nrows,0), 0) AS byte_medi_per_riga   -- pagina da 2 KB: verificare
+  FROM systables
+ WHERE tabname IN ('sew_spedizioni_work','sew_spedizioni','ana_ldv_online_out_tot');
+```
+
+`rowsize` è la dimensione massima della riga. Con le colonne VARCHAR l'occupazione reale è quella media
+(`byte_medi_per_riga`), aggiornata all'ultimo `UPDATE STATISTICS`.
+
+**Stima:** righe all'anno (somma delle `stima_anno` delle quattro fonti) × byte medi per riga × 1,3 per gli indici
+(5 indici, di cui uno unico su `id_ldv`). Per l'extent iniziale conviene prevedere un anno di righe e decidere con il
+DBA se servono una retention o una storicizzazione dopo la trasmissione verso SEW (fase successiva).
 
 ---
 
@@ -833,7 +1246,7 @@ inserisce una riga di prova nelle tabelle sorgente di svil (dati sintetici) e si
 | T-6 | Secondo invio della stessa LDV → `099` sul validatore, nessuna seconda riga | log, Informix |
 | T-7 | M con sticker: un evento e una riga per la madre e per ogni sticker, `id_ldv_madre` corretto | Informix, Mongo |
 | T-8 | B con contrassegno: `flag_contr='S'`, `importo_contrass` in euro, `cod_tipo_pagamento` corretto | Informix |
-| T-9 | Watermark: avanzamento corretto in `properties_pt_online`; lotto pieno con pari merito (P-2) | Informix |
+| T-9 | Watermark: avanzamento corretto in `properties_pt_online`; lotto pieno con pari merito, invio fallito che non fa avanzare il watermark (§3.6) | Informix |
 | T-10 | N: giro dopo un giorno saltato, che recupera entrambi i giorni | Informix |
 | T-11 | M con cliente in blocco (`cen_blocchi_cliente_attivi` livello 001 attivo): indirizzi e località a `CLIENTE IN BLOCCO SERVIZIO`, nota di non consegnabilità, `BLS`, evento 81 su `ft_evento` una sola volta. Il messaggio arriva in fondo alla catena senza scarti | log, Informix, topic palmari |
 | T-12 | Monitoraggio: gli eventi `SDA_INT` compaiono | monitoraggio |
@@ -867,8 +1280,8 @@ inserisce una riga di prova nelle tabelle sorgente di svil (dati sintetici) e si
 | `id_canale` M | `PAE` | **P**orto **A**ssegnato **E**RMES |
 | `id_canale` N | `PAC` | **P**orto **A**ssegnato **C**artaceo |
 | Topic | `preadvising.completed.sda.integrazioni` | Segue `preadvising.completed.sda` e `.poste`: si capisce subito che è un'uscita dello smistatore |
-| Consumer | `consumer-sew-sped-integrazioni` (group-id e client-id) | Stesso jar di `consumer-sew_sped`, istanza riconoscibile |
-| Producer | `producer-sew-integrazioni` (B, C, M), `producer-sew-integrazioni-pac` (N) | Due schedulazioni diverse |
+| Consumer | `consumer-sew_sped-integr` (modulo, group-id e client-id) | Modulo dedicato (DP-2) |
+| Producer | `producer-sew-sped-integr` (modulo); properties `producer-sew-sped-integr.xml` (B, C, M) e `producer-sew-sped-integr-pac.xml` (N) | Modulo dedicato (DP-2), due schedulazioni |
 | Classi watermark | `INT_UPS_BZ0_ARCH`, `INT_CCO_ANAGRAFICA`, `INT_STAMPA_LDV_PA`, `INT_RITIRI_PAC` | Prefisso comune, nome della tabella sorgente |
 
 Vincoli rispettati: gli `id_canale` stanno nei 3 caratteri di `sew_spedizioni.id_canale` e non collidono con quelli in
@@ -901,6 +1314,9 @@ uso (`TFI`, `TWS`, `BNC`, `WS`, `MYS`, `IWN`). Il canale non collide con i canal
 | PA-15 | C: `cco_anagrafica` frammentata (senza `ROWID`) e tipo di `data_stampa` | Verificare la DDL. In alternativa a `ROWID`, usare la chiave di riga reale | sviluppo |
 | PA-16 | N: tipo di `ritiri.data_ritiro` e formato di `strade.cap` (prefisso di 4 caratteri) | Verificare la DDL e i dati | sviluppo |
 | PA-17 | M: `id_cliente` (la procedura scriveva `''`) | `b.id_cliente_pa`, se serve a valle | Diego |
+| PA-19 | Trasporto di `chiave_sorgente` e `data_rif_sorgente` nel tracciato fino al consumer | Proposta del §9.1 (`rif_prodotto_cliente`, `data_inserimento`), da verificare in T-5 | sviluppo |
+| PA-20 | Progressivo al posto delle date per B, C, M | Eseguire la query sul catalogo del §4.0 | DBA / sviluppo |
+| PA-21 | Dimensionamento della tabella | Eseguire le query del §9.3 e concordare extent e retention con il DBA | DBA / Diego |
 | PA-18 | Orchestratore: usi di `isSda(canale)` (`IS`/`IF`) | Controllare se qualche comportamento deve valere anche per `SDA_INT` | sviluppo |
 
 ## 14. Riferimenti
