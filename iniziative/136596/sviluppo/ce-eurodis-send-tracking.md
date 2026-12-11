@@ -13,6 +13,11 @@ Etichette usate nel documento:
 - **[DECISO]**: decisione presa, con data e riferimento.
 - **[DA DECIDERE]**: scelta aperta, con proposta e default provvisorio.
 
+> **Stato 11-12**: client ridotto all'unica operazione usata, l'evento di collo singolo
+> (`POST /event/parcel/v1`). Tolti l'evento di spedizione e gli invii a lotti, mai usati dal flusso:
+> i codici della tabella sono tutti di collo (3.4) e gli invii sono uno alla volta (RF-18). Aggiornati
+> RF-02, RF-04, RF-06, RF-08, RF-09, RF-18, AC-01, AC-04, AC-08…AC-10, ST-06, sezioni 3.1, 7.1, 8, 9, 14.
+>
 > **Stato 05-11**: client implementato da Amelia (`4cba024` su `feature/eurodis-base-implementation`, 34 test verdi), conforme a RF-01…RF-12 e AC-01…AC-13.
 >
 > **Cosa si sviluppa adesso** (Diego, 05-11): solo il **client verso EURODIS**, cioè le sezioni 3.1, 5 (RF-01…RF-12), 7.1, 8, 9 e 11.1.
@@ -60,7 +65,7 @@ In pratica:
 
 1. riceve gli eventi di tracciatura SDA delle spedizioni EURODIS (sorgente DA DECIDERE, 3.2);
 2. li traduce in eventi EURODIS: codice evento, riferimento della spedizione o del collo, data e luogo;
-3. li invia a EURODIS, singolarmente o a lotti;
+3. li invia a EURODIS, un evento di collo alla volta;
 4. registra l'esito di ogni evento (creato, rifiutato, da riprovare) e lo rende recuperabile.
 
 **Non fa**:
@@ -106,16 +111,18 @@ Per risalire da una LDV SDA a `edReference` e barcode serve una correlazione (3.
 
 | Endpoint | Cosa crea | Si usa |
 |---|---|---|
-| `POST /event/shipment/v1` | un evento di spedizione | **sì** |
-| `POST /events/shipment/v1` | più eventi di spedizione (lotto) | **sì** |
+| `POST /event/shipment/v1` | un evento di spedizione | no |
+| `POST /events/shipment/v1` | più eventi di spedizione (lotto) | no |
 | `POST /event/parcel/v1` | un evento di collo | **sì** |
-| `POST /events/parcel/v1` | più eventi di collo (lotto) | **sì** |
+| `POST /events/parcel/v1` | più eventi di collo (lotto) | no |
 | `POST /event(s)/transit/v1` | eventi su transit unit | no (sezione 1) |
 | `POST /event(s)/pickup-order/v1` | eventi su ordini di ritiro | no (sezione 1) |
 
-Quale livello usare (spedizione, collo o entrambi) dipende dai codici evento (ST-01). Il client li offre tutti e quattro.
+Il livello dipendeva dai codici evento (ST-01): i codici della tabella sono tutti di collo (3.4) e gli
+invii sono uno alla volta (RF-18), quindi il client usa solo `POST /event/parcel/v1` [11-12]. Le
+descrizioni qui sotto dell'evento di spedizione e delle risposte a lotti restano come riferimento dello swagger.
 
-**Richiesta: evento di spedizione** (`AddShipmentEventRequest`) [FATTO]:
+**Richiesta: evento di spedizione** (`AddShipmentEventRequest`) [FATTO, non usato]:
 
 | Campo | Tipo e vincoli | Obbligatorio | Note |
 |---|---|---|---|
@@ -324,7 +331,7 @@ Eurodis IN-BOUND"** (righe 3-78). Gli altri fogli ("Decodifica Eurodis OUT-BOUND
   più status SDA vanno sullo stesso codice (per esempio `000`, `CP0`, `CNP`, `083`, `085` →
   `1100`). La traduzione è quindi a senso unico, da SDA a EURODIS.
 - Tutti i codici EURODIS hanno **4 cifre**: sono codici di **collo**. Gli eventi si inviano con
-  `POST /events/parcel/v1` (o `/parcels/v1` a lotti), non con gli eventi di spedizione a 3 cifre.
+  `POST /event/parcel/v1`, non con gli eventi di spedizione a 3 cifre.
   Questo risolve il livello degli eventi (ST-01, ex domanda 4).
 - Il codice `1100` (consegnata) richiede `acceptorName`, il nome di chi ha ritirato (RF della
   sezione 3.1): la sorgente SDA deve fornirlo. È un **dato personale**: si invia ma non si logga
@@ -518,7 +525,7 @@ con `canale = EUD_INVIOSYSTEM`, `rif_spedizione = 9900000000001`, `id_ldv_itz =
   "payload": { "canale": "PDT", "status": "000", "ldv": "990000000000101",
                "dataTrack": "2026-11-12 15:30:55", "idFrazionarioEvento": "77001", "numTentativiDiConsegna": "1" } }
 ```
-Evento EURODIS (`POST /events/parcel/v1`, un elemento del lotto):
+Evento EURODIS (`POST /event/parcel/v1`):
 ```json
 { "eventCode": "1100", "edReference": 9900000000001, "deliveryPartnerBarcode": "990000000000101",
   "europlateBarcode": "123459000003770904301099", "eventTimestamp": "2026-11-12T14:30:55.000Z",
@@ -588,14 +595,14 @@ sequenceDiagram
 | # | Regola |
 |---|---|
 | RF-01 | Ogni chiamata porta l'header `X-API-Key` con la chiave letta dalla configurazione (secret). La chiave non compare mai nei log |
-| RF-02 | Il client espone quattro operazioni: evento di spedizione singolo e a lotto, evento di collo singolo e a lotto |
+| RF-02 | Il client espone una sola operazione: l'invio di un evento di collo (`POST /event/parcel/v1`). Evento di spedizione e invii a lotti, previsti fino al 10-12, sono stati tolti l'11-12 perché nessun flusso li usa |
 | RF-03 | Il client non solleva eccezioni sugli stati HTTP: restituisce un esito per evento. Gli errori di rete (timeout, connessione rifiutata) diventano anch'essi un esito, `ERRORE_TEMPORANEO`, non un'eccezione verso il chiamante |
-| RF-04 | Classificazione degli esiti: `201` senza `errors` → **CREATO** (con eventuali warning); `400` o `errors` non vuoto nel lotto → **RIFIUTATO** (definitivo, non si riprova); `401`/`424` → **ERRORE_CONFIGURAZIONE** (chiave o partner: si riprova solo dopo l'intervento); `500`, `5xx` non documentati, timeout, I/O → **ERRORE_TEMPORANEO** (si può riprovare); altri codici → **ERRORE_TEMPORANEO** con log del codice |
+| RF-04 | Classificazione degli esiti: `201` senza `errors` → **CREATO** (con eventuali warning); `400` o `errors` non vuoto nella risposta → **RIFIUTATO** (definitivo, non si riprova); `401`/`424` → **ERRORE_CONFIGURAZIONE** (chiave o partner: si riprova solo dopo l'intervento); `500`, `5xx` non documentati, timeout, I/O → **ERRORE_TEMPORANEO** (si può riprovare); altri codici → **ERRORE_TEMPORANEO** con log del codice |
 | RF-05 | `eventTimestamp` si invia in UTC nel formato `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'` (24 caratteri). Il pattern con offset numerico (`+0100`) è lungo 28 caratteri e supera il massimo di 26. Il fuso atteso da EURODIS è una domanda (ST-09) |
-| RF-06 | Prima dell'invio il client verifica i vincoli dello swagger che EURODIS rifiuterebbe comunque: lunghezza di `eventCode` (3 spedizione, 4 collo), obbligatori, `countryCode` ≤ 2, `locationCode` 1..10, `numberOfParcels`/`numberOfPallets` 0..999, almeno un riferimento del collo, `acceptorName` per 100/101 (spedizione) e 1100 (collo). Un evento non valido diventa **RIFIUTATO** con motivo locale, senza chiamata |
+| RF-06 | Prima dell'invio il client verifica i vincoli dello swagger che EURODIS rifiuterebbe comunque: lunghezza di `eventCode` (4 caratteri), obbligatori, `countryCode` ≤ 2, `locationCode` 1..10, `numberOfParcels`/`numberOfPallets` 0..999, almeno un riferimento del collo, `acceptorName` per 1100. Un evento non valido diventa **RIFIUTATO** con motivo locale, senza chiamata |
 | RF-07 | I campi testuali oltre la lunghezza massima **non si troncano** (regola di progetto PA-16): l'evento è rifiutato localmente (RF-06). Fa eccezione `alternateShipmentReference`, che EURODIS tronca da sé con un warning |
-| RF-08 | Lotti: un lotto oltre `lotto-max` elementi si divide in più chiamate. Gli esiti si restituiscono nell'ordine della richiesta. Se una risposta ha un numero di elementi diverso dalla richiesta, tutti gli eventi di quella chiamata diventano **ERRORE_TEMPORANEO** con motivo "risposta non correlabile" |
-| RF-09 | Correlazione nel lotto: l'esito i-esimo corrisponde all'evento i-esimo. Se `edReference` o `eventCode` dell'esito non coincidono con l'evento, l'esito si accetta lo stesso ma si registra un warning (metrica e log senza dati personali) |
+| RF-08 | [TOLTA 11-12] Divisione dei lotti oltre `lotto-max`: il client non invia più a lotti (RF-02) |
+| RF-09 | [TOLTA 11-12] Correlazione degli esiti nel lotto: il client non invia più a lotti (RF-02) |
 | RF-10 | Nessun retry automatico nel client HTTP. La politica di retry sta nel chiamante, che decide sugli `ERRORE_TEMPORANEO` (sezione 7.2). Così il client resta prevedibile e una POST non si ripete di nascosto (rischio di doppioni, 3.1) |
 | RF-11 | I warning EURODIS (per esempio `02050E`) non bloccano: si registra il codice nei log e nelle metriche |
 | RF-12 | Log senza dati personali: si registrano `edReference`, `eventCode`, codici di errore e warning, esito, durata. Mai `acceptorName`, `freeTextInformation`, `bilateralInformation*` né i barcode completi |
@@ -609,7 +616,7 @@ sequenceDiagram
 | RF-15 | Primo filtro: si scartano gli eventi con `payload.status` non presente o non abilitato nella tabella (TR-01, TR-03). Status e applicativo si controllano in memoria, senza accessi esterni |
 | RF-16 | Filtro 3 (oggi): l'evento passa se `payload.ldv` è in `dichiarato_events.spedizione.collo.id_ldv` di un documento con `canale = EUD_INVIOSYSTEM`. L'esito della ricerca (trovata con i dati della spedizione, oppure non trovata) va in **cache in memoria** per LDV, con TTL configurabile (default 30 minuti per "trovata", 10 minuti per "non trovata", dimensione massima 500.000) — cache Caffeine dietro l'interfaccia `RiconoscitoreSpedizioneEurodis` (oggi `RiconoscitoreSuMongo`); un errore di Mongo non va in cache |
 | RF-17 | Se Mongo non risponde, l'evento non si scarta: il consumer si ferma su quell'evento e riprova con il backoff di RF-23, così nessuna traccia EURODIS si perde. Metrica `eurodis_tracking_mongo_errori_total` e log di errore |
-| RF-18 | Ogni evento che supera i filtri si traduce e **si invia subito** a EURODIS, uno alla volta (`POST /events/parcel/v1` con un elemento, client RF-01…RF-12). Nessuno storico [DECISO 12-11]. L'offset Kafka si conferma **dopo l'esito** (creato, rifiutato o abbandonato): una riconsegna è possibile solo dopo un riavvio a metà, e produce un doppione (ST-07) |
+| RF-18 | Ogni evento che supera i filtri si traduce e **si invia subito** a EURODIS, uno alla volta (`POST /event/parcel/v1`, client RF-01…RF-12). Nessuno storico [DECISO 12-11]. L'offset Kafka si conferma **dopo l'esito** (creato, rifiutato o abbandonato): una riconsegna è possibile solo dopo un riavvio a metà, e produce un doppione (ST-07) |
 | RF-19 | L'esito di ogni invio va nei log (JSON, MDC `ldv` mascherata, `status_sda`, `codice_eurodis`, `esito`) e nelle metriche `eurodis_tracking_tracce_total{esito}` ed `eurodis_tracking_eventi_total{esito}` |
 | RF-20 | Gli eventi si inviano nell'ordine in cui arrivano dalla partizione. L'ordine per collo dipende dalla chiave di `PACCHI.TRACKING` (V-03): senza storico non si riordinano |
 | RF-21 | Valori dell'evento EURODIS: `eventCode` dalla tabella; `edReference` = `rif_spedizione`; `deliveryPartnerBarcode` = `payload.ldv`; `europlateBarcode` = `id_ldv_itz` se valorizzato e diverso da `0`; `eventTimestamp` = `dataTrack` (ora italiana) convertita in UTC (RF-05); `locationCode` = `idFrazionarioEvento` se lungo 1..10, altrimenti `eurodis.tracking.location-code-default` (ST-04); `countryCode` = `eurodis.tracking.country-code` (default `IT`); `numberOfParcels` = `numero_colli` se valorizzato |
@@ -631,7 +638,6 @@ stesso evento (RF-23) fino a `CREATO`, `RIFIUTATO` o abbandono dopo 24 ore. Si v
 | Scenario | Esito | Note |
 |---|---|---|
 | `400` con `errors` | RIFIUTATO, con codici EURODIS | non si riprova; il codice va nei log e nella metrica |
-| Lotto `201` con alcuni `errors` | quegli eventi RIFIUTATO, gli altri CREATO | successo parziale |
 | `401` (corpo testo, non JSON) | ERRORE_CONFIGURAZIONE | il corpo non si interpreta come JSON |
 | `424` | ERRORE_CONFIGURAZIONE | |
 | `500` | ERRORE_TEMPORANEO | |
@@ -673,7 +679,6 @@ Se EURODIS risponde che i doppioni sono un problema, gli esiti incerti vanno a v
 | `api-key` | `EURODIS_API_KEY` | vuoto | dal secret `ce-eurodis-send-tracking-secret`, chiave `api-key` |
 | `timeout.connect` | `EURODIS_TIMEOUT_CONNECT` | `10s` | |
 | `timeout.read` | `EURODIS_TIMEOUT_READ` | `30s` | |
-| `lotto-max` | `EURODIS_TRACKING_LOTTO_MAX` | `100` | massimo EURODIS non dichiarato (ST-06) |
 | `stati.risorsa` | — | `classpath:eurodis/stati-inbound.csv` | tabella della sezione 3.4 (TR-01), usata se `stati.file` non è configurato |
 | `stati.file` | `EURODIS_TRACKING_STATI_FILE` | vuoto | percorso del CSV montato da ConfigMap (TR-01) |
 | `stati.override` | `EURODIS_TRACKING_STATI_OVERRIDE` | vuoto | `status=codice` separati da virgola (TR-01) |
@@ -711,14 +716,12 @@ Metriche (Micrometer/Prometheus, tag comune `service=ce-eurodis-send-tracking`),
 
 | Metrica | Tipo | Tag |
 |---|---|---|
-| `eurodis_tracking_chiamata_total` | counter | `endpoint` (shipment, shipments, parcel, parcels), `esito` (codice HTTP o `io`) |
+| `eurodis_tracking_chiamata_total` | counter | `endpoint` (`parcel`), `esito` (codice HTTP o `io`) |
 | `eurodis_tracking_chiamata_durata` | timer | `endpoint` |
-| `eurodis_tracking_eventi_total` | counter | `livello` (spedizione, collo), `esito` (CREATO, RIFIUTATO, ERRORE_CONFIGURAZIONE, ERRORE_TEMPORANEO) |
+| `eurodis_tracking_eventi_total` | counter | `livello` (`parcel`), `esito` (CREATO, RIFIUTATO, ERRORE_CONFIGURAZIONE, ERRORE_TEMPORANEO) |
 | `eurodis_tracking_errori_eurodis_total` | counter | `codice` (codice errore EURODIS, `locale` per RF-06) |
 | `eurodis_tracking_warning_total` | counter | `codice` |
 | `eurodis_tracking_stato_non_mappato_total` | counter | `status` (status SDA) — TR-03 |
-| `eurodis_tracking_lotto_non_correlabile_total` | counter | — |
-| `eurodis_tracking_esito_non_coincidente_total` | counter | — (RF-09) |
 
 Metriche del flusso da `PACCHI.TRACKING` [implementate in `4f7f067`]:
 
@@ -769,16 +772,16 @@ Alert Datadog: monitor TRK-01…TRK-11 in [alert-datadog-eurodis.md](alert-datad
 
 | # | Given / When / Then |
 |---|---|
-| AC-01 | Dato un evento di spedizione valido, quando lo invio, allora parte `POST /event/shipment/v1` con `X-API-Key` e il JSON atteso; con `201` l'esito è CREATO |
+| AC-01 | Dato un evento di collo valido, quando lo invio, allora parte `POST /event/parcel/v1` con `X-API-Key` e il JSON atteso; con `201` l'esito è CREATO |
 | AC-02 | Dato un `201` con `warnings`, l'esito è CREATO e i codici dei warning sono riportati |
 | AC-03 | Dato un `400` con `errors [02060]`, l'esito è RIFIUTATO con il codice `02060` |
-| AC-04 | Dato un lotto di due eventi e un `201` con `errors` solo sul primo, il primo è RIFIUTATO e il secondo CREATO |
+| AC-04 | [TOLTO 11-12: niente invii a lotti] |
 | AC-05 | Dato un `401` con corpo testo `Invalid API Key`, l'esito è ERRORE_CONFIGURAZIONE senza errori di parsing |
 | AC-06 | Dato un `500`, l'esito è ERRORE_TEMPORANEO e la richiesta parte **una sola volta** |
 | AC-07 | Dato un timeout di lettura, l'esito è ERRORE_TEMPORANEO con motivo "esito incerto", senza eccezione verso il chiamante |
-| AC-08 | Dato un lotto più grande di `lotto-max`, partono più chiamate e gli esiti tornano nell'ordine della richiesta |
-| AC-09 | Dato un `201` a lotto con un numero di elementi diverso dalla richiesta, tutti gli eventi della chiamata sono ERRORE_TEMPORANEO "risposta non correlabile" |
-| AC-10 | Dato un evento con `eventCode` di lunghezza errata, o con codice 100 senza `acceptorName`, o di collo senza riferimenti, l'esito è RIFIUTATO locale senza chiamata HTTP |
+| AC-08 | [TOLTO 11-12: niente invii a lotti] |
+| AC-09 | [TOLTO 11-12: niente invii a lotti] |
+| AC-10 | Dato un evento con `eventCode` di lunghezza errata, o con codice 1100 senza `acceptorName`, o di collo senza riferimenti, l'esito è RIFIUTATO locale senza chiamata HTTP |
 | AC-11 | `eventTimestamp` è serializzato come `2026-11-05T13:45:00.000Z` |
 | AC-12 | Nei log del client non compaiono `acceptorName` né la chiave API |
 | AC-13 | Le metriche della sezione 9 si incrementano con i tag attesi |
@@ -819,7 +822,7 @@ Alert Datadog: monitor TRK-01…TRK-11 in [alert-datadog-eurodis.md](alert-datad
 | ST-03 | Correlazione LDV SDA → `edReference` e barcode del collo (gli eventi sono di collo, sezione 3.4); quale barcode EURODIS si aspetta da SDA. Dal 10-11 la LDV SDA del collo è `deliveryPartnerBarcode` (mapper 0.4) | proposta `edReference` + `europlateBarcode` + `deliveryPartnerBarcode` | indice di correlazione nel mapper o in `-in` | PA-35, PA-11 |
 | ST-04 | Significato di `locationCode` (es. `CN-CC`) e di `countryCode` per gli eventi SDA | campi passati dal chiamante | regola di derivazione (deposito SDA? codice EURODIS?) | PA-36 (nuovo) |
 | ST-05 | SDA riceve transit unit EURODIS? Servono gli eventi transit? | no | eventuali endpoint transit | PA-36 |
-| ST-06 | Massimo di eventi per lotto; ordine e numero degli elementi nella risposta | 100; stesso ordine | `lotto-max`; correlazione diversa se l'ordine non è garantito | PA-36 |
+| ST-06 | Massimo di eventi per lotto; ordine e numero degli elementi nella risposta | **CHIUSO 11-12**: il client non invia a lotti (RF-02) | — | PA-36 |
 | ST-07 | EURODIS scarta i doppioni? Una POST ripetuta crea due eventi? | retry anche sugli esiti incerti; senza storico una riconsegna dopo un riavvio crea un doppione | se i doppioni sono un problema, serve uno storico minimo per deduplicare | PA-36 |
 | ST-08 | Chiave API di send-tracking: la stessa di receive-pan? | stesso secret | secret separato | PA-12 |
 | ST-09 | Fuso orario atteso in `eventTimestamp` | UTC con `Z` | formato locale se richiesto | PA-27 |
@@ -871,7 +874,7 @@ flowchart LR
   L --> M[(MongoDB dichiarato_events)]
   L -->|EUD_INVIOSYSTEM| T[Traduzione TR-01<br/>tabella + override ConfigMap]
   T --> S[SendTrackingClient]
-  S --> E[EURODIS send-tracking<br/>POST /events/parcel/v1]
+  S --> E[EURODIS send-tracking<br/>POST /event/parcel/v1]
 ```
 
 | Componente | Ruolo |
@@ -899,7 +902,7 @@ sequenceDiagram
     M-->>C: documento o niente (in cache)
   end
   C->>C: traduzione status → codice EURODIS, evento di collo
-  C->>E: POST /events/parcel/v1
+  C->>E: POST /event/parcel/v1
   E-->>C: 201 creato / 400 rifiutato / 5xx, timeout
   C->>K: commit offset dopo l'esito (retry con backoff sugli errori temporanei)
 ```
@@ -973,5 +976,5 @@ client EURODIS con server finto.
   `1416` (smaltita, nel foglio IN-BOUND); `1104` non è nel foglio. Informazione utile se un domani
   si invieranno POD (fuori perimetro).
 - **Swagger vs client** [FATTO, client `4cba024`]: il client usa gli endpoint di collo
-  `/event/parcel/v1` e `/events/parcel/v1`, `eventCode` di 4 caratteri, `acceptorName` obbligatorio
+  `/event/parcel/v1` e `/events/parcel/v1` (dall'11-12 solo `/event/parcel/v1`), `eventCode` di 4 caratteri, `acceptorName` obbligatorio
   per `1100`, `eventTimestamp` UTC con `Z` (RF-05): coerente con lo swagger. Nessuna differenza nota.
