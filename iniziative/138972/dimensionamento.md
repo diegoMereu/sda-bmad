@@ -7,14 +7,14 @@ estrazione del producer (`dichiarato-non-standard.md` §4). Proiezione sull'anno
 
 | Fonte | `id_canale` | Ultimo mese | Media al giorno | Proiezione annua | Quota |
 |---|---|---:|---:|---:|---:|
-| B – UPS verso Italia | `UPS` | 808.157 | 26.939 | 9.832.577 | 97,4% |
+| B – UPS verso Italia | `UPS` | 808.157 | 26.939 | 9.832.577 | 96,8% |
 | C – Ritorno amministrativo | `RAM` | 9.202 | 307 | 111.958 | 1,1% |
 | M – Porto assegnato ERMES (madri) | `PAE` | 8.167 | 272 | 99.365 | 1,0% |
-| M – sticker | `PAE` | non eseguita | – | – | – |
+| M – sticker | `PAE` | 4.594 | 153 | 55.894 | 0,6% |
 | N – LDV cartacee porto assegnato | `PAC` | 4.433 | 148 | 53.935 | 0,5% |
-| **Totale** | | **829.959** | **27.665** | **10.097.835** | |
+| **Totale** | | **834.553** | **27.818** | **10.153.729** | |
 
-Senza B il totale è di 21.802 righe al mese, circa 265.000 all'anno.
+Senza B il totale è di 26.396 righe al mese, circa 321.000 all'anno.
 
 ## 2. Lettura dei numeri
 
@@ -24,14 +24,14 @@ Senza B il totale è di 21.802 righe al mese, circa 265.000 all'anno.
   non finiscono in tabella. Le righe in tabella possono quindi essere meno di quelle contate. Verifica in §4, query B2.
 - **Il mese misurato è un mese di picco.** La finestra 11/11–11/12 comprende Black Friday e l'inizio del periodo
   natalizio. La proiezione annua va letta come limite alto.
-- **Sticker di M esclusi.** Ogni sticker è una riga in più (DP-8). Il conteggio va eseguito (§4, query M2). Con il
-  volume delle madri, anche un rapporto di 2-3 sticker per madre resta sotto l'1-3% del totale.
+- **Sticker di M.** Ogni sticker è una riga in più (DP-8): 4.594 al mese, circa 0,56 sticker per madre. Pesano lo
+  0,6% del totale.
 - **N giornaliero (PA-10).** Circa 150 LDV al giorno: il giro unico senza `FIRST` non è un problema.
 
 ## 3. Conseguenze
 
 **Occupazione.** Il valore reale dei byte per riga si ricava da `sew_spedizioni_work` (§4, query R). In attesa del
-dato, ecco due ipotesi su 10,1 milioni di righe all'anno:
+dato, ecco due ipotesi su 10,2 milioni di righe all'anno:
 
 | Byte medi per riga | Dati | Con indici (× 1,3) |
 |---:|---:|---:|
@@ -93,7 +93,7 @@ SELECT COUNT(*)
 **Da eseguire per completare il quadro:**
 
 ```sql
--- M2  sticker (un evento per sticker)                                               → da eseguire
+-- M2  sticker (un evento per sticker)                                               → 4.594
 SELECT COUNT(*)
   FROM stampa_ldv_pa a
   JOIN stampa_ldv_pa_sticker s ON s.ldv = a.ldv AND NVL(s.sticker,'') <> ''
