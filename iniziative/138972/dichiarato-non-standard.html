@@ -186,7 +186,7 @@
       <div style="display:flex;justify-content:center"><div class="down"></div></div>
       <div class="step s-nuovo"><span class="tag t-nuovo">NUOVA TABELLA</span>
         <b>sew_spedizioni_integrazioni</b>
-        <div class="what">Colonne di <code>sew_spedizioni</code> + <code>id_preadvising</code>, data di scrittura, flag di trasmissione. Indice unico su <code>id_ldv</code>.</div>
+        <div class="what">Colonne di <code>sew_spedizioni</code> + <code>id_preadvising</code>, fonte, riferimenti alla riga sorgente, data di scrittura. Indice unico su <code>id_ldv</code>.</div>
       </div>
     </div>
     <div>
@@ -256,7 +256,7 @@
 </table>
 
 <h2>5. La nuova tabella <code>sew_spedizioni_integrazioni</code></h2>
-<p style="margin-top:0">Una riga per LDV (madre e sticker di M sono righe separate). 109 colonne, in tre gruppi:
+<p style="margin-top:0">Una riga per LDV (madre e sticker di M sono righe separate). 107 colonne, in tre gruppi:
 tecniche del flusso, colonne di <code>sew_spedizioni</code> con stessi nomi e tipi, colonne di normalizzazione come
 <code>sew_spedizioni_work</code>. Da dove arriva il valore di ogni colonna, per fonte: sezione 6.</p>
 <table class="cols">
@@ -268,8 +268,6 @@ tecniche del flusso, colonne di <code>sew_spedizioni</code> con stessi nomi e ti
 <tr><td><code>chiave_sorgente</code></td><td><code>VARCHAR(50)</code></td><td>Chiave della riga di origine (z_label, id_ldv_pa, ldv/sticker, id_ritiro)</td></tr>
 <tr><td><code>data_rif_sorgente</code></td><td><code>DATETIME YEAR TO SECOND</code></td><td>Data della riga sorgente usata come watermark</td></tr>
 <tr><td><code>data_ins_integr</code></td><td><code>DATETIME YEAR TO SECOND DEFAULT CURRENT YEAR TO SECOND NOT NULL</code></td><td>Istante di scrittura del consumer</td></tr>
-<tr><td><code>flag_trasmesso_sew</code></td><td><code>CHAR(1)      DEFAULT &#x27;N&#x27; NOT NULL</code></td><td>N = da trasmettere verso SEW (fase successiva)</td></tr>
-<tr><td><code>data_trasmesso_sew</code></td><td><code>DATETIME YEAR TO SECOND</code></td><td>Quando è stata trasmessa verso SEW</td></tr>
 <tr class="grp"><td colspan="3">2. colonne di sew_spedizioni</td></tr>
 <tr><td><code>id_ldv</code></td><td><code>VARCHAR(30)  NOT NULL</code></td><td>LDV (unica nella tabella)</td></tr>
 <tr><td><code>id_ldv_madre</code></td><td><code>VARCHAR(30)</code></td><td>LDV madre (multicollo UPS, sticker di M)</td></tr>
@@ -391,8 +389,6 @@ I tipi vanno riallineati con <code>dbschema -t sew_spedizioni</code> e <code>dbs
     chiave_sorgente                   VARCHAR(50),             -- chiave del record sorgente (vedi 9.2)
     data_rif_sorgente                 DATETIME YEAR TO SECOND, -- valore del watermark della riga sorgente
     data_ins_integr                   DATETIME YEAR TO SECOND DEFAULT CURRENT YEAR TO SECOND NOT NULL,
-    flag_trasmesso_sew                CHAR(1)      DEFAULT &#x27;N&#x27; NOT NULL,
-    data_trasmesso_sew                DATETIME YEAR TO SECOND,
 
     -- 2. colonne di sew_spedizioni
     id_ldv                            VARCHAR(30)  NOT NULL,
@@ -509,12 +505,6 @@ I tipi vanno riallineati con <code>dbschema -t sew_spedizioni</code> e <code>dbs
 );
 
 CREATE UNIQUE INDEX ix_sew_sped_integr_ldv    ON sew_spedizioni_integrazioni (id_ldv);
-CREATE INDEX        ix_sew_sped_integr_trasm  ON sew_spedizioni_integrazioni (flag_trasmesso_sew, progressivo);
-CREATE INDEX        ix_sew_sped_integr_fonte  ON sew_spedizioni_integrazioni (fonte, data_ins_integr);
-CREATE INDEX        ix_sew_sped_integr_pread  ON sew_spedizioni_integrazioni (id_preadvising);
-
-CREATE UNIQUE INDEX ix_sew_sped_integr_ldv    ON sew_spedizioni_integrazioni (id_ldv);
-CREATE INDEX        ix_sew_sped_integr_trasm  ON sew_spedizioni_integrazioni (flag_trasmesso_sew, progressivo);
 CREATE INDEX        ix_sew_sped_integr_fonte  ON sew_spedizioni_integrazioni (fonte, data_ins_integr);
 CREATE INDEX        ix_sew_sped_integr_pread  ON sew_spedizioni_integrazioni (id_preadvising);</pre>
 
@@ -856,13 +846,14 @@ UPDATE properties_pt_online SET valore = &#x27;2026-12-15 08:00:00&#x27;
 <div class="two">
   <div>
     <table>
-      <tr><th>Deciso (10/12/2026)</th></tr>
+      <tr><th>Deciso (10-11/12/2026)</th></tr>
       <tr><td>Producer e consumer in <b>moduli dedicati</b>, nello stesso repository</td></tr>
       <tr><td>Canale dedicato <code>SDA_INT</code>, così queste fonti si configurano da sole (es. palmari reali)</td></tr>
       <tr><td>Il producer ha una schedulazione propria; al passaggio si spegne il timer delle procedure</td></tr>
       <tr><td>Chi legge la nuova tabella verso SEW: fase successiva</td></tr>
       <tr><td>Sticker di M: eventi separati</td></tr>
       <tr><td>Blocco cliente: verificato dal producer prima dell'invio</td></tr>
+      <tr><td>Colonne di trasmissione verso SEW (<code>flag_trasmesso_sew</code>, <code>data_trasmesso_sew</code>) tolte dalla tabella, decisione di Diego 11/12/2026: si aggiungeranno con la lettura a valle</td></tr>
     </table>
   </div>
   <div>

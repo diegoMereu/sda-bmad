@@ -46,7 +46,7 @@ saranno.
   `sew_spedizioni_integrazioni`.
 - **Macro attività**:
   - creazione del modulo (struttura come `consumer-sew_sped`);
-  - INSERT di 109 colonne;
+  - INSERT di 105 colonne (le altre 2 sono `progressivo` e `data_ins_integr`, valorizzate dal DB);
   - giro e filiale da `matrice`, provincia, pulizia dei testi (logica ripresa da `consumer-sew_sped`);
   - commit a lotti con savepoint e retry, scarto dei duplicati su `id_ldv`;
   - test unitari, packaging e rilascio.
@@ -54,14 +54,14 @@ saranno.
 
 ### INT-03 – Base dati Informix
 
-- **Descrizione**: nuova tabella `sew_spedizioni_integrazioni` (109 colonne, 5 indici) e righe di watermark iniziali in
+- **Descrizione**: nuova tabella `sew_spedizioni_integrazioni` (107 colonne, 4 indici compresa la chiave primaria) e righe di watermark iniziali in
   `properties_pt_online`.
 - **Macro attività**:
   - DDL;
   - allineamento dei tipi con `dbschema`;
   - script delle righe di watermark;
   - query di dimensionamento e verifica dei progressivi sulle tabelle sorgente.
-- **Oggetti**: 1 tabella, 5 indici, 4 righe di configurazione. L'esecuzione la fa il DBA.
+- **Oggetti**: 1 tabella, 4 indici, 4 righe di configurazione. L'esecuzione la fa il DBA.
 
 ### INT-04 – `ce-dichiarato-validatore`
 

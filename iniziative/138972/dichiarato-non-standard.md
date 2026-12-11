@@ -852,7 +852,7 @@ di quello che il consumer attuale fa per gli altri flussi:
 | Classe | Compito | Origine |
 |---|---|---|
 | `App extends SdaConsumer` | Ciclo di poll. Commit del DB una volta per lotto, poi commit Kafka. Savepoint e retry per record, riconnessione su errore di connessione | Stessa struttura del ciclo di `consumer-sew_sped.App.runConsumer`, senza i rami work e `cli_dati_stampa` |
-| `dao/IntegrazioniDao` | INSERT in `sew_spedizioni_integrazioni` (§9). Chiave duplicata su `id_ldv` → record saltato con log, senza retry | Nuova |
+| `dao/IntegrazioniDao` | INSERT in `sew_spedizioni_integrazioni` (§9): 105 colonne, tutte tranne `progressivo` e `data_ins_integr`, che valorizza il DB. Chiave duplicata su `id_ldv` → record saltato con log, senza retry | Nuova |
 | `service/InstradamentoService` | Giro e filiale di destinazione da `matrice` su CAP e località normalizzati (`cliRecgiro`); provincia (`getProvincia`) | Logica di `consumer-sew_sped.QueriesManagerDao` |
 | `util/StringCleaner`, `util/FilialeCache`, `util/BatchMetrics` | Pulizia dei testi, cache delle filiali, metriche di lotto | Copie da `consumer-sew_sped/util` |
 | `dto/*` | DTO del tracciato in ingresso | Come in `consumer-sew_sped` |
@@ -890,7 +890,7 @@ e usarle da entrambi i consumer; si può fare in un secondo passo.
 La tabella è pensata per essere letta a valle come le tabelle di passaggio verso SEW (fase successiva, DP-9). Ha tre
 gruppi di colonne:
 
-1. **Colonne tecniche del flusso**: chiave, collegamento al preadvising, fonte e stato di trasmissione.
+1. **Colonne tecniche del flusso**: chiave, collegamento al preadvising, fonte e riferimenti alla riga sorgente.
 2. **Colonne di `sew_spedizioni`**: stessi nomi e tipi, così la riga si può copiare in SEW senza trascodifiche.
 3. **Colonne di normalizzazione** di `sew_spedizioni_work`: esito della normalizzazione e tipo dei numeri di telefono.
 
@@ -907,8 +907,6 @@ CREATE TABLE sew_spedizioni_integrazioni (
     chiave_sorgente                   VARCHAR(50),             -- chiave del record sorgente (vedi 9.2)
     data_rif_sorgente                 DATETIME YEAR TO SECOND, -- valore del watermark della riga sorgente
     data_ins_integr                   DATETIME YEAR TO SECOND DEFAULT CURRENT YEAR TO SECOND NOT NULL,
-    flag_trasmesso_sew                CHAR(1)      DEFAULT 'N' NOT NULL,
-    data_trasmesso_sew                DATETIME YEAR TO SECOND,
 
     -- 2. colonne di sew_spedizioni
     id_ldv                            VARCHAR(30)  NOT NULL,
@@ -1025,7 +1023,6 @@ CREATE TABLE sew_spedizioni_integrazioni (
 );
 
 CREATE UNIQUE INDEX ix_sew_sped_integr_ldv    ON sew_spedizioni_integrazioni (id_ldv);
-CREATE INDEX        ix_sew_sped_integr_trasm  ON sew_spedizioni_integrazioni (flag_trasmesso_sew, progressivo);
 CREATE INDEX        ix_sew_sped_integr_fonte  ON sew_spedizioni_integrazioni (fonte, data_ins_integr);
 CREATE INDEX        ix_sew_sped_integr_pread  ON sew_spedizioni_integrazioni (id_preadvising);
 ```
@@ -1038,7 +1035,6 @@ CREATE INDEX        ix_sew_sped_integr_pread  ON sew_spedizioni_integrazioni (id
 | `chiave_sorgente` | Chiave del record di origine, per risalire alla riga sorgente (§9.2) |
 | `data_rif_sorgente` | Data della riga sorgente usata come watermark. Serve perché `data_ins` la scrive il consumer con l'ora corrente, come in `sew_spedizioni` |
 | `data_ins_integr` | Istante di scrittura del consumer |
-| `flag_trasmesso_sew`, `data_trasmesso_sew` | Per il processo che porterà le righe verso SEW (fase successiva), come in `sew_spedizioni_work` |
 
 `chiave_sorgente` e `data_rif_sorgente` devono viaggiare nel tracciato. Il producer le mette in due campi tecnici del
 messaggio, che la catena porta fino al consumer senza modificarli. La proposta è `spedizione.rif_prodotto_cliente` per
@@ -1241,7 +1237,7 @@ SELECT tabname, rowsize, nrows, npused,
 (`byte_medi_per_riga`), aggiornata all'ultimo `UPDATE STATISTICS`.
 
 **Stima:** righe all'anno (somma delle `stima_anno` delle quattro fonti) × byte medi per riga × 1,3 per gli indici
-(5 indici, di cui uno unico su `id_ldv`). Per l'extent iniziale conviene prevedere un anno di righe e decidere con il
+(4 indici compresa la chiave primaria, di cui uno unico su `id_ldv`). Per l'extent iniziale conviene prevedere un anno di righe e decidere con il
 DBA se servono una retention o una storicizzazione dopo la trasmissione verso SEW (fase successiva).
 
 ---
@@ -1327,7 +1323,7 @@ inserisce una riga di prova nelle tabelle sorgente di svil (dati sintetici) e si
 Vincoli rispettati: gli `id_canale` stanno nei 3 caratteri di `sew_spedizioni.id_canale` e non collidono con quelli in
 uso (`TFI`, `TWS`, `BNC`, `WS`, `MYS`, `IWN`). Il canale non collide con i canali esistenti.
 
-### 13.2 Decisioni prese (10/12/2026)
+### 13.2 Decisioni prese (10-11/12/2026)
 
 | Era | Decisione |
 |---|---|
@@ -1337,6 +1333,7 @@ uso (`TFI`, `TWS`, `BNC`, `WS`, `MYS`, `IWN`). Il canale non collide con i canal
 | PA-5 (sticker di M) | Eventi separati: madre più ogni sticker (DP-8) |
 | PA-8 (cliente in blocco) | Verifica del blocco nel producer prima dell'invio (DP-7, §3.5) |
 | PA-11 (nomi) | Proposta al §13.1, da concordare |
+| Colonne `flag_trasmesso_sew`, `data_trasmesso_sew` | Colonne di trasmissione verso SEW tolte, decisione di Diego 11/12/2026: la lettura a valle è una fase successiva (DP-9) e le colonne che servono si aggiungeranno allora. La tabella ha 107 colonne (6 tecniche) e 4 indici compresa la chiave primaria |
 
 ### 13.3 Punti ancora aperti
 
