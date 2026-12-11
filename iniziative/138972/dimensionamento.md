@@ -21,7 +21,7 @@ Senza B il totale è di 26.396 righe al mese, circa 321.000 all'anno.
 - **B fa quasi tutto il volume.** Il dimensionamento della tabella dipende di fatto solo da B.
 - **B può contenere ripetizioni.** La query conta le righe di `ups_bz0_arch`, non le LDV distinte. Se la stessa
   `z_label` compare più volte, il producer pubblica più messaggi: le copie vengono scartate come `099` dal validatore e
-  non finiscono in tabella. Le righe in tabella possono quindi essere meno di quelle contate. Verifica in §4, query B2.
+  non finiscono in tabella. Le righe in tabella possono quindi essere meno di quelle contate.
 - **Il mese misurato è un mese di picco.** La finestra 11/11–11/12 comprende Black Friday e l'inizio del periodo
   natalizio. La proiezione annua va letta come limite alto.
 - **Sticker di M.** Ogni sticker è una riga in più (DP-8): 4.594 al mese, circa 0,56 sticker per madre. Pesano lo
@@ -30,8 +30,7 @@ Senza B il totale è di 26.396 righe al mese, circa 321.000 all'anno.
 
 ## 3. Conseguenze
 
-**Occupazione.** Il valore reale dei byte per riga si ricava da `sew_spedizioni_work` (§4, query R). In attesa del
-dato, ecco due ipotesi su 10,2 milioni di righe all'anno:
+**Occupazione.** Il valore reale dei byte per riga va confermato con il DBA. Nel frattempo, ecco due ipotesi su 10,2 milioni di righe all'anno:
 
 | Byte medi per riga | Dati | Con indici (× 1,3) |
 |---:|---:|---:|
@@ -78,6 +77,14 @@ SELECT COUNT(*)
    AND NVL(TRIM(a.id_ritiro),'') <> ''
    AND isnumber(TRIM(a.id_ritiro)) = 0;
 
+-- M  Porto assegnato ERMES, sticker (un evento per sticker)                         → 4.594
+SELECT COUNT(*)
+  FROM stampa_ldv_pa a
+  JOIN stampa_ldv_pa_sticker s ON s.ldv = a.ldv AND NVL(s.sticker,'') <> ''
+ WHERE a.data_ins_dati >= TODAY - 30
+   AND NVL(TRIM(a.id_ritiro),'') <> ''
+   AND isnumber(TRIM(a.id_ritiro)) = 0;
+
 -- N  LDV cartacee in porto assegnato (finestra D-30 … D-1)                          → 4.433
 SELECT COUNT(*)
   FROM ritiri r
@@ -89,29 +96,3 @@ SELECT COUNT(*)
    AND r.flag_attivo = 'S'
    AND sp.lettera_di_vettura LIKE 'C%';
 ```
-
-**Da eseguire per completare il quadro:**
-
-```sql
--- M2  sticker (un evento per sticker)                                               → 4.594
-SELECT COUNT(*)
-  FROM stampa_ldv_pa a
-  JOIN stampa_ldv_pa_sticker s ON s.ldv = a.ldv AND NVL(s.sticker,'') <> ''
- WHERE a.data_ins_dati >= TODAY - 30
-   AND NVL(TRIM(a.id_ritiro),'') <> ''
-   AND isnumber(TRIM(a.id_ritiro)) = 0;
-
--- B2  LDV distinte di B (quante righe arrivano davvero in tabella); se lenta: TODAY - 1 → da eseguire
-SELECT COUNT(DISTINCT a.z_label)
-  FROM ups_bz0_arch a
- WHERE a.data_ins >= TODAY - 30
-   AND a.shipment_destination_country_code = 'IT';
-
--- R  byte medi per riga, dal catalogo (istantanea)                                  → da eseguire
-SELECT tabname, rowsize, nrows, npused
-  FROM systables
- WHERE tabname IN ('sew_spedizioni_work','sew_spedizioni');
-```
-
-I byte medi per riga si ricavano come `npused × dimensione pagina / nrows`. La dimensione della pagina va confermata
-con il DBA (2 KB o 4 KB).
