@@ -1139,6 +1139,10 @@ Il percorso di ogni campo è: **colonna sorgente → alias della SELECT (§4) �
 
 ### 9.3 Dimensionamento
 
+> **Misurato l'11/12/2026** (ultimo mese, stessi filtri del §4): circa 830.000 righe al mese, proiezione di circa
+> 10,1 milioni all'anno, di cui il 97% da B. Dettaglio, proiezione e query semplificate in
+> [`dimensionamento.md`](dimensionamento.md).
+
 Le righe della nuova tabella sono tante quante le LDV pubblicate dalle quattro SELECT. Per M si aggiungono gli sticker,
 per B si tolgono i duplicati di join. Le query seguenti contano i volumi alla fonte con gli stessi filtri del §4.
 Sono di sola lettura e vanno eseguite su produzione: se le tabelle sono grandi, conviene lanciarle fuori orario.
@@ -1352,7 +1356,7 @@ uso (`TFI`, `TWS`, `BNC`, `WS`, `MYS`, `IWN`). Il canale non collide con i canal
 | PA-17 | M: `id_cliente` (la procedura scriveva `''`) | `b.id_cliente_pa`, se serve a valle | Diego |
 | PA-19 | Trasporto di `chiave_sorgente` e `data_rif_sorgente` nel tracciato fino al consumer | Proposta del §9.1 (`rif_prodotto_cliente`, `data_inserimento`), da verificare in T-5 | sviluppo |
 | PA-20 | Progressivo al posto delle date per B, C, M | Eseguire la query sul catalogo del §4.0 | DBA / sviluppo |
-| PA-21 | Dimensionamento della tabella | Eseguire le query del §9.3 e concordare extent e retention con il DBA | DBA / Diego |
+| PA-21 | Dimensionamento della tabella | Misurato l'11/12: ~10,1 milioni di righe all'anno, 97% da B ([`dimensionamento.md`](dimensionamento.md)). Mancano sticker di M, LDV distinte di B e byte per riga; poi extent e retention con il DBA | DBA / Diego |
 | PA-18 | Orchestratore: usi di `isSda(canale)` (`IS`/`IF`) | Controllare se qualche comportamento deve valere anche per `SDA_INT` | sviluppo |
 
 ## 14. Riferimenti
