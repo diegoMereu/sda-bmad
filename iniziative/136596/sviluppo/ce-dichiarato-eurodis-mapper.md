@@ -149,7 +149,7 @@ sequenceDiagram
 | RF-03 | Il corpo si legge con DTO tolleranti: proprietà sconosciute ignorate, oggetti e liste `null` gestiti senza eccezioni. `collis: null` dà `collo: []`, non NullPointerException (bug della verifica del 04-11). |
 | RF-04 | Nessun troncamento **[DECISO 22-10, PA-16]**: ogni valore passa intero, anche oltre la dimensione ICD. |
 | RF-05 | Forma del tracciato come nella sezione 3.2. |
-| RF-06 | Messaggio non mappabile (corpo non JSON, `edReference` assente o non intero, **destinatario assente**: RF-14, **LDV non PDB**: RF-17) → recoverer (sezione 7), nessuna pubblicazione. **Ogni altra mancanza non blocca**: si pubblica con `""`/`0`, con un warning e una metrica per campo (RF-07). La validazione di business è a valle (PA-32, da confermare). |
+| RF-06 | Messaggio non mappabile (corpo non JSON, `edReference` assente o non intero, **destinatario assente**: RF-14, **LDV non PDB**: RF-17, **prefisso LDV non coerente con il contrassegno**: RF-18, **LDV 4U senza postazione**: RF-16) → recoverer (sezione 7), nessuna pubblicazione. **Ogni altra mancanza non blocca**: si pubblica con `""`/`0`, con un warning e una metrica per campo (RF-07). La validazione di business è a valle (PA-32, da confermare). |
 | RF-07 | Obbligatori per BEP, controllati dopo il mapping: `data_spedizione`, `collo[].id_ldv`, `collo[].peso`. Se vuoti: warning con il **nome** del campo e del campo EURODIS sorgente (mai il valore, sezione 7.1) e metrica `eurodis_mapper_campo_mancante_total{campo}`. |
 | RF-08 | `id_preadvising` = `UUID.randomUUID()` a ogni elaborazione **[DECISO 22-10]**. Una rielaborazione produce un secondo preadvising con lo stesso `rif_spedizione`: la deduplica è a valle (MAP-2). |
 | RF-09 | Date e ore si prendono **come arrivano**, senza conversioni di fuso (PA-27: fuso orario non dichiarato). Con o senza `Z` finale, il risultato è lo stesso. |
@@ -158,7 +158,8 @@ sequenceDiagram
 | RF-12 | Nessun dato personale nei log: solo `edReference`, `idEsecuzione`, esito, nomi dei campi mancanti. |
 | RF-13 | Nessun riferimento a PA/DF o a documenti di analisi nei commenti del codice (MAP-7): le regole aperte stanno in questo documento. |
 | RF-14 | **Il destinatario deve essere presente** **[DECISO 06-11, Diego, DF-30; confermato 10-11: in produzione il destinatario è in `consigneeAddress`, il TEST non è rappresentativo]**: `consigneeAddress` assente, oppure `zipcode` o `city` vuoti (obbligatori per ICD e BEP) → messaggio **non mappabile**, motivo `destinatario_assente`. `returnAddress` non lo sostituisce. |
-| RF-16 | Cliente, contratto e centro di costo si ricavano dalla **postazione della LDV del collo** (sezione 6.2.1). Se la postazione non si ricava (LDV vuota, postazione non trovata, risposta incompleta, errore di `ce-vendite` o del database) **non si scarta**: si pubblica con i valori di configurazione, con avviso e metrica. **[DECISO 18-11, Diego]** |
+| RF-16 | Cliente, contratto e centro di costo si ricavano dalla **postazione della LDV del collo** (sezione 6.2.1). **Solo per le LDV `3U`** (o LDV vuota), se la postazione non si ricava (postazione non trovata, risposta incompleta, errore di `ce-vendite` o del database) **non si scarta**: si pubblica con i valori di configurazione, con avviso e metrica. **[DECISO 18-11, Diego; ristretto alle 3U il 14-12]** Per le **LDV `4U`** la postazione **deve esistere ed essere completa** (`idContratto` e `idCentroCosto`): altrimenti messaggio **non mappabile**, motivo `postazione_obbligatoria`; se `ce-vendite` non risponde è un **errore tecnico** (nuovi tentativi, poi recoverer). Con `client.postazione.abilitata=false` resta la configurazione per tutte le LDV, senza controllo. **[DECISO 14-12, Diego]** |
+| RF-18 | **Prefisso della LDV coerente con il contrassegno** (SF vincolo 37): con `cashOnDeliveryService` ogni LDV valorizzata dei colli (la madre, per i figli a 22 caratteri) deve essere `4U`, senza contrassegno `3U`. Altrimenti messaggio **non mappabile**, motivo `prefisso_contrassegno`, con le posizioni dei colli. Le LDV vuote non si controllano (RF-07). **[DECISO 14-12, Diego]** |
 | RF-17 | **Nel flusso entrano solo LDV PDB** **[DECISO 18-11, Diego]**: una `collis[].deliveryPartnerBarcode` valorizzata che non è una LDV PDB (regola della sezione 6.2.1, passo 1) rende il messaggio **non mappabile**, motivo `ldv_non_pdb`, con le posizioni dei colli nel campo dello scarto; metrica dedicata `eurodis_mapper_ldv_non_pdb_total`. Nessuna chiamata esterna. È PDB anche il **figlio di un multicollo**, 22 caratteri: 9 del figlio seguiti dalla LDV madre PDB di 13 (ICD Mediation BEP); il seme è quello della madre. La LDV vuota non scarta: è un campo mancante (RF-07) e il cliente va in fallback (RF-16). |
 | RF-15 | Errore o risposta vuota di `ce-anagrafica` non blocca: si pubblica, con errore sullo span e avviso `anagrafica_ko`. Se il codice paese è IT, ITA o ITA1 si usano le codifiche italiane di configurazione (`mapper.nazione.italia.*`: IT / ITA / ITA1) con l'avviso `nazione_default_italia`; per gli altri paesi ISO3 e ISO4 restano vuoti. Gli errori non entrano in cache (sezione 6.4). **[DECISO 10-11, Diego]** |
 
@@ -225,7 +226,8 @@ condividono il seme). Ordine di risoluzione:
    maiuscole) uguale a `mapper.cliente.codice-contratto` (`SFA-00633620`). Se `ce-vendite` non trova la
    postazione non si scrive niente.
 
-Fallback, sempre senza scartare la spedizione (RF-16):
+Fallback senza scartare la spedizione, **solo per le LDV `3U`** (RF-16). Per le `4U` postazione non trovata,
+non PDB o incompleta → non mappabile (`postazione_obbligatoria`); errore di `ce-vendite` → errore tecnico, si ritenta:
 
 | Caso | Tracciato | Avviso / metrica |
 |---|---|---|
@@ -412,7 +414,10 @@ Spring, cioè 9 tentativi senza attesa, poi log e salto del messaggio (MAP-3).
 | Destinatario assente, o senza cap o località (RF-14) | non mappabile, niente tentativi | `esito=non_mappabile`, `motivo=destinatario_assente`, WARN | correzione lato EURODIS, poi ripubblicazione da `-in` |
 | LDV di un collo non PDB (RF-17) | non mappabile, niente tentativi, nessuna chiamata a `ce-vendite` | `esito=non_mappabile`, `motivo=ldv_non_pdb`, `eurodis_mapper_ldv_non_pdb_total`, ERROR con `collis[].deliveryPartnerBarcode (non PDB nei colli [n] di m) -> spedizione.collo[].id_ldv` | DLT se configurata; correzione lato EURODIS, poi ripubblicazione da `-in` |
 | `ce-anagrafica` in errore o lenta | si pubblica; per IT/ITA/ITA1 con le codifiche italiane di configurazione, per gli altri paesi senza ISO3/ISO4 (RF-15) | avviso `anagrafica_ko` (+ `nazione_default_italia`), errore sullo span | al messaggio successivo si riprova (gli errori non sono in cache) |
-| Postazione non ricavata (LDV vuota, postazione non trovata, risposta incompleta, `ce-vendite`/database in errore) | **si pubblica** con cliente, contratto e centro di costo di configurazione (RF-16, sezione 6.2.1) | avvisi `postazione_*`, `eurodis_mapper_postazione_errori_total{componente}`, WARN con seme e tipo seme | gli errori non sono in cache: la spedizione successiva riprova |
+| LDV con prefisso non coerente con il contrassegno (RF-18) | non mappabile, niente tentativi | `esito=non_mappabile`, `motivo=prefisso_contrassegno`, ERROR con `collis[].deliveryPartnerBarcode (prefisso diverso da 4U con contrassegno nei colli [n] di m) -> spedizione.collo[].id_ldv` | DLT se configurata; correzione lato EURODIS |
+| LDV `4U` senza postazione, o postazione senza `idContratto`/`idCentroCosto` (RF-16) | non mappabile, niente tentativi | `esito=non_mappabile`, `motivo=postazione_obbligatoria`, ERROR con il seme non risolto | censire la postazione in `ce-vendite`, poi ripubblicazione da `-in` |
+| LDV `4U` e `ce-vendite` in errore (RF-16) | errore tecnico: nuovi tentativi, poi recoverer | `esito=errore_tecnico` | DLT se configurata; ripubblicazione da `-in` |
+| Postazione non ricavata per una LDV `3U` o vuota (LDV vuota, postazione non trovata, risposta incompleta, `ce-vendite`/database in errore) | **si pubblica** con cliente, contratto e centro di costo di configurazione (RF-16, sezione 6.2.1) | avvisi `postazione_*`, `eurodis_mapper_postazione_errori_total{componente}`, WARN con seme e tipo seme | gli errori non sono in cache: la spedizione successiva riprova |
 | Spedizione incompleta (data, LDV, peso) | **si pubblica** (RF-06) | `campo_mancante{campo}`, WARN | a valle |
 | Kafka in uscita non disponibile, timeout | eccezione → `DefaultErrorHandler` con backoff (default 3 tentativi, 2 s), poi recoverer | `esito=errore_tecnico`, ERROR | offset non committato durante i tentativi; dopo, DLT o ripubblicazione da `-in` |
 | Errore inatteso nel mapping | come Kafka giù | idem | idem |
@@ -526,7 +531,7 @@ Modello: `ce-dichiarato-adapter` e `ce-dichiarato-eurodis-in` (`TraceUtil`,
 | Metrica | Tag | Significato |
 |---|---|---|
 | `kafka_message_consumed_total`, `…_ok`, `…_ko`, `…_errore_tecnico` | — | esistenti, si tengono |
-| `eurodis_mapper_spedizioni_total` | `esito` = `pubblicata`, `non_mappabile`, `errore_tecnico`; `motivo` per i non mappabili (`json`, `ed_reference`, `destinatario_assente`, `ldv_non_pdb`) | esito per messaggio |
+| `eurodis_mapper_spedizioni_total` | `esito` = `pubblicata`, `non_mappabile`, `errore_tecnico`; `motivo` per i non mappabili (`json`, `ed_reference`, `destinatario_assente`, `ldv_non_pdb`, `prefisso_contrassegno`, `postazione_obbligatoria`) | esito per messaggio |
 | `eurodis_mapper_ldv_non_pdb_total` | — | spedizioni scartate per LDV non PDB (RF-17): deve restare a zero |
 | `eurodis_mapper_campo_mancante_total` | `campo` | RF-07 |
 | `eurodis_mapper_avvisi_total` | `motivo` = `colli_incoerenti`, `fallback_data`, `valuta_non_eur`, `tipo_cod_sconosciuto`, `header_mancante`, `anagrafica_ko`, `nazione_default_italia`, `postazione_ldv_vuota`, `postazione_non_trovata`, `postazione_ko`, `postazione_incompleta` | regole con warning |
