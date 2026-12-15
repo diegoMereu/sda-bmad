@@ -342,8 +342,9 @@ function macroTimeline(page){
     {x:M,y:6.95,w:3,h:0.55,margin:0,fontFace:F,fontSize:16,valign:"middle"});
 })();
 
-// ===== 2 MACRO TIMELINE
+// ===== 2 MACRO TIMELINE (nascosta dal SAL 16/12 su richiesta di Diego, da rivedere)
 macroTimeline(2);
+pres.slides[pres.slides.length-1].hidden = true;
 
 // ===== 3 EXECUTIVE SUMMARY
 (function(){
@@ -559,12 +560,12 @@ function todoSlide(sub, sez, page){
 
 todoSlide("Avvio 2027: switch clienti in produzione e rilasci",[
   {t:"S · SWITCH CLIENTI IN PRODUZIONE — AVVIO DELLE ATTIVITÀ 2027",col:PURPLE,rh:[0.42,0.34,0.42,0.34,0.34,0.34],rows:[
-    {n:"S1",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Partire dalle postazioni dei clienti che inviavano i dati IF anche da login IS: con la generazione LDV abilitata ci passerebbero comunque",note:"—",st:"Da avviare"},
-    {n:"S2",ini:"138972",comp:"Switch clienti InvioEasy SDA",cont:"Passaggio progressivo dei clienti SDA del canale InvioEasy al preadvising in produzione",note:"—",st:"Da avviare"},
-    {n:"S3",ini:"144208",comp:"Switch clienti PDB",cont:"Passaggio progressivo dei clienti PDB (codice in produzione dal 24/10)",note:"In attesa decisione Poste (NA1 144208)",st:"Da avviare"},
-    {n:"S4",ini:"138972",comp:"Switch definitivo palmari",cont:"Switch definitivo dei palmari portando anche i canali SDA (switch totale sew_spedizioni_out_tot e palmari)",note:"NA1 138972",st:"Da avviare"},
-    {n:"S5",ini:"138972",comp:"Attivazione CR IPER (ILP) ❓",cont:"Attivazione del recupero da PACCHI.ILP.INBOUND.ANAGLDV (preavviso da sistema IPER): software già rilasciato",note:"NA4 138972",st:"Da avviare"},
-    {n:"S6",ini:"138972",comp:"Switch file impianti",cont:"Switch definitivo della generazione e dell'invio dei file impianti (oggi produzione parallela old/new; verifiche ricicli CHG0194675)",note:"NA3 138972",st:"Da avviare"}]},
+    {n:"S1",ini:"138972",comp:"Switch definitivo palmari",cont:"Switch definitivo dei palmari portando anche i canali SDA (switch totale sew_spedizioni_out_tot e palmari): switch il primo lunedì utile al rientro",note:"NA1 138972",da:"11/01",a:"11/01",st:"Da avviare"},
+    {n:"S2",ini:"138972",comp:"Attivazione CR IPER (ILP) ❓",cont:"Attivazione del recupero da PACCHI.ILP.INBOUND.ANAGLDV (preavviso da sistema IPER): software già rilasciato",note:"NA4 138972",da:"11/01",a:"11/01",st:"Da avviare"},
+    {n:"S3",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Partire dalle postazioni dei clienti che inviavano i dati IF anche da login IS: con la generazione LDV abilitata ci passerebbero comunque",note:"—",da:"11/01",a:"14/02",st:"Da avviare"},
+    {n:"S4",ini:"138972",comp:"Switch clienti InvioEasy SDA",cont:"Passaggio progressivo dei clienti SDA del canale InvioEasy al preadvising in produzione",note:"—",da:"25/01",a:"20/02",st:"Da avviare"},
+    {n:"S5",ini:"144208",comp:"Switch clienti PDB",cont:"Passaggio progressivo dei clienti PDB (codice in produzione dal 24/10)",note:"In attesa decisione Poste (NA1 144208)",da:"25/01",a:"20/02",st:"Da avviare"},
+    {n:"S6",ini:"138972",comp:"Switch file impianti",cont:"Switch definitivo della generazione e dell'invio dei file impianti (oggi produzione parallela old/new; verifiche ricicli CHG0194675)",note:"NA3 138972",da:"25/01",a:"01/02",st:"Da avviare"}]},
   {t:"A · SVILUPPI COMPLETATI IN COLLAUDO, DA RILASCIARE IN PRODUZIONE",col:AMBER,rh:[0.56,0.32],rows:[
     {n:"A1",ini:"138972",comp:"ce-dichiarato 26.11.04",cont:"File impianti: bugfix codici PEDI (DHL via REGEX) e LDV madre (DHL internazionale; multicollo). Normalizzatore: bugfix provincia_estesa_normalizzato (preadvising-enrichment)",note:"Manuale di installazione",st:"Da rilasciare"},
     {n:"A2",ini:"Cross-iniziativa",comp:"ce-stradario 26.11.05",cont:"Fix ed enhancement",note:"—",st:"Da rilasciare"}]}
@@ -583,12 +584,13 @@ todoSlide("Completamenti, sviluppi da autorizzare e nuove attività",[
     {n:"D4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"}]}
 ],13);
 
-todoSlide("Nuove attività (segue)",[
-  {t:"D · NUOVE ATTIVITÀ \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36,1.0],rows:[
+todoSlide("Nuove attività (segue) e sviluppi in corso",[
+  {t:"D · NUOVE ATTIVITÀ \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36],rows:[
     {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
     {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
-    {n:"D7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"},
-    {n:"D8",ini:"da assegnare",comp:"Preadvising · sorgenti non standard SDA",cont:"Pubblicazione da canali non standard:\nA \u00b7 e-commerce ARES web - clicon_selez_dati_sew_pre_fil_sub_a_pp\nB \u00b7 UPS con destinazione Italia - clicon_selez_dati_sew_pre_fil_sub_b_pp\nC \u00b7 ritorno amministrativo - clicon_selez_dati_sew_pre_fil_sub_c_pp\nM \u00b7 porto assegnato stampate da ERMES - clicon_selez_dati_sew_pre_fil_sub_m_pp\nN \u00b7 LDV cartacee in porto assegnato ritirate - clicon_selez_dati_sew_pre_fil_sub_n_pp\nP \u00b7 canale bancario - clicon_selez_dati_sew_pre_fil_sub_p_pp \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",st:"Da pianificare"}]}
+    {n:"D7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"}]},
+  {t:"E · SVILUPPI IN CORSO",col:BLUE,rh:[1.42],rows:[
+    {n:"E1",ini:"da assegnare",comp:"Preadvising · sorgenti non standard SDA",cont:"Rilascio in collaudo new fatto; rilascio in collaudo old in corso, entro il 18/12. Rilascio new in produzione il 24/01.\nPubblicazione da canali non standard:\nA \u00b7 e-commerce ARES web - clicon_selez_dati_sew_pre_fil_sub_a_pp\nB \u00b7 UPS con destinazione Italia - clicon_selez_dati_sew_pre_fil_sub_b_pp\nC \u00b7 ritorno amministrativo - clicon_selez_dati_sew_pre_fil_sub_c_pp\nM \u00b7 porto assegnato stampate da ERMES - clicon_selez_dati_sew_pre_fil_sub_m_pp\nN \u00b7 LDV cartacee in porto assegnato ritirate - clicon_selez_dati_sew_pre_fil_sub_n_pp\nP \u00b7 canale bancario - clicon_selez_dati_sew_pre_fil_sub_p_pp \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",a:"24/01",st:"Collaudo old entro 18/12"}]}
 ],14);
 
 // ===== 15 INIZIATIVE CHIUSE
