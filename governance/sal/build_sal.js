@@ -362,8 +362,8 @@ function macroTimeline(page){
     s.addText(t,{x:x+pad,y:topY,w:w-pad,h:hH,margin:0,fontFace:F,fontSize:11,bold:true,color:WHITE,align:al,valign:"middle"}); });
   const rows=[
     {id:"138972",nm:"Gestione unificata preadvising clienti",rag:AMBER,pct:98,pc:AMBER,hi:["CR InvioEasy: test conclusi \u2014 documentazione di fine test in preparazione"]},
-    {id:"144208",nm:"Preadvising Fase 2 \u2014 acquisizione file PDB",rag:GREEN,pct:100,pc:GREEN,hi:"In produzione dal 24/10"},
-    {id:"138975",nm:"Comunicazione esiti preadvising al cliente + portali",rag:RED,pct:40,pc:RED,hi:["ICD ricevuti, sviluppi in corso","File esiti: verifiche ed interventi in prod in corso"]},
+    {id:"144208",nm:"Preadvising Fase 2 \u2014 acquisizione file PDB",rag:GREEN,pct:100,pc:GREEN,hi:["In produzione dal 24/10",{t:"In attesa 138972",nw:1}]},
+    {id:"138975",nm:"Comunicazione esiti preadvising al cliente + portali",rag:RED,pct:40,pc:RED,hi:[{t:"In attesa inizio collaudo integrato",nw:1},"File esiti: verifiche ed interventi in prod in corso"]},
     {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:90,pc:RED,hi:[{t:"Test integrati conclusi: in attesa di collaudo",nw:1}]}
   ];
   let y=topY+hH;
