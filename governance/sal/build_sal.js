@@ -571,26 +571,25 @@ todoSlide("Avvio 2027: switch clienti in produzione e rilasci",[
     {n:"A2",ini:"Cross-iniziativa",comp:"ce-stradario 26.11.05",cont:"Fix ed enhancement",note:"—",st:"Da rilasciare"}]}
 ],12);
 
-todoSlide("Completamenti, sviluppi da autorizzare e nuove attività",[
+todoSlide("Completamenti, sviluppi in corso e da autorizzare",[
   {t:"B · SVILUPPI GIÀ IN PRODUZIONE, DA COMPLETARE",col:AMBER,rh:[0.44],rows:[
     {n:"B1",ini:"144208",comp:"ce-stradario 26.11.03",cont:"Normalizzatore evoluto: nuova chiamata al servizio GeoPlus, normalizzazione per cliente",note:"Autenticazione GeoPlus non terminata; accesso al topic tt2.precedimi",st:"In prod., da completare"}]},
-  {t:"C · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.36,0.36],rows:[
-    {n:"C1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
-    {n:"C2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]},
-  {t:"D · NUOVE ATTIVITÀ",col:GRAY,rh:[0.56,0.56,0.36,0.36],rows:[
-    {n:"D1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"},
-    {n:"D2",ini:"da assegnare",comp:"Acquisizione variazioni",cont:"Variazioni del preavviso: ripercorrono il processo, nuova normalizzazione dell'indirizzo, tracciate in console (aperti: tenuta normalizzazione, ruolo arricchimento, cosa si può variare)",note:"Esterna · origine PCL",vin:"Convocare impianti/hub, filiali, palmari, ttREPO",st:"Da pianificare"},
-    {n:"D3",ini:"da assegnare",comp:"Console · state-machine-handler · bff",cont:"Recupero e riprocesso del preavviso, fruibile anche dalla console di monitoraggio",note:"Interna (noi, GA, utente)",vin:"da definire",st:"Da pianificare"},
-    {n:"D4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"}]}
+  {t:"C · SVILUPPI IN CORSO",col:BLUE,rh:[1.42],rows:[
+    {n:"C1",ini:"da assegnare",comp:"Preadvising · sorgenti non standard SDA",cont:"Rilascio in collaudo new fatto; rilascio in collaudo old in corso, entro il 18/12. Rilascio new in produzione il 24/01.\nPubblicazione da canali non standard:\nA \u00b7 e-commerce ARES web - clicon_selez_dati_sew_pre_fil_sub_a_pp\nB \u00b7 UPS con destinazione Italia - clicon_selez_dati_sew_pre_fil_sub_b_pp\nC \u00b7 ritorno amministrativo - clicon_selez_dati_sew_pre_fil_sub_c_pp\nM \u00b7 porto assegnato stampate da ERMES - clicon_selez_dati_sew_pre_fil_sub_m_pp\nN \u00b7 LDV cartacee in porto assegnato ritirate - clicon_selez_dati_sew_pre_fil_sub_n_pp\nP \u00b7 canale bancario - clicon_selez_dati_sew_pre_fil_sub_p_pp \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",a:"24/01",st:"Collaudo old entro 18/12"}]},
+  {t:"D · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.36,0.36],rows:[
+    {n:"D1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
+    {n:"D2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]}
 ],13);
 
-todoSlide("Nuove attività (segue) e sviluppi in corso",[
-  {t:"D · NUOVE ATTIVITÀ \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36],rows:[
-    {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
-    {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
-    {n:"D7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"}]},
-  {t:"E · SVILUPPI IN CORSO",col:BLUE,rh:[1.42],rows:[
-    {n:"E1",ini:"da assegnare",comp:"Preadvising · sorgenti non standard SDA",cont:"Rilascio in collaudo new fatto; rilascio in collaudo old in corso, entro il 18/12. Rilascio new in produzione il 24/01.\nPubblicazione da canali non standard:\nA \u00b7 e-commerce ARES web - clicon_selez_dati_sew_pre_fil_sub_a_pp\nB \u00b7 UPS con destinazione Italia - clicon_selez_dati_sew_pre_fil_sub_b_pp\nC \u00b7 ritorno amministrativo - clicon_selez_dati_sew_pre_fil_sub_c_pp\nM \u00b7 porto assegnato stampate da ERMES - clicon_selez_dati_sew_pre_fil_sub_m_pp\nN \u00b7 LDV cartacee in porto assegnato ritirate - clicon_selez_dati_sew_pre_fil_sub_n_pp\nP \u00b7 canale bancario - clicon_selez_dati_sew_pre_fil_sub_p_pp \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",a:"24/01",st:"Collaudo old entro 18/12"}]}
+todoSlide("Nuove attività",[
+  {t:"E · NUOVE ATTIVITÀ",col:GRAY,rh:[0.56,0.56,0.36,0.36,0.44,0.36,0.36],rows:[
+    {n:"E1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"},
+    {n:"E2",ini:"da assegnare",comp:"Acquisizione variazioni",cont:"Variazioni del preavviso: ripercorrono il processo, nuova normalizzazione dell'indirizzo, tracciate in console (aperti: tenuta normalizzazione, ruolo arricchimento, cosa si può variare)",note:"Esterna · origine PCL",vin:"Convocare impianti/hub, filiali, palmari, ttREPO",st:"Da pianificare"},
+    {n:"E3",ini:"da assegnare",comp:"Console · state-machine-handler · bff",cont:"Recupero e riprocesso del preavviso, fruibile anche dalla console di monitoraggio",note:"Interna (noi, GA, utente)",vin:"da definire",st:"Da pianificare"},
+    {n:"E4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"},
+    {n:"E5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
+    {n:"E6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
+    {n:"E7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"}]}
 ],14);
 
 // ===== 15 INIZIATIVE CHIUSE
