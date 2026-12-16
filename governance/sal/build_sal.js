@@ -2,7 +2,7 @@ const pptxgen = require("pptxgenjs");
 const fs = require("fs"), path = require("path");
 
 // Data del SAL (YYYYMMDD): si aggiorna con copertina, Exec Summary e linea OGGI (R10).
-const SAL_DATA = "20261209";
+const SAL_DATA = "20261216";
 // Output: 1) argomento, 2) variabile SAL_OUT, 3) default governance/output/SAL_PCL127_<SAL_DATA>.pptx
 const OUT = path.resolve(process.argv[2] || process.env.SAL_OUT ||
   path.join(__dirname, "..", "output", "SAL_PCL127_" + SAL_DATA + ".pptx"));
@@ -32,7 +32,8 @@ function footer(slide,page){
   slide.addText("ADI PCL-127  ·  SAL Settimanale  ·  Confidenziale  ·  v1.0",
     {x:3.0,y:fy,w:7.3,h:PH-fy,margin:0,fontFace:F,fontSize:9.5,color:DGRAY,align:"center",valign:"middle"});
   slide.addShape(pres.shapes.RECTANGLE,{x:PW-0.95,y:fy,w:0.95,h:PH-fy,fill:{color:DGRAY},line:{type:"none"}});
-  slide.addText(String(page),{x:PW-0.95,y:fy,w:0.95,h:PH-fy,margin:0,fontFace:F,fontSize:12,bold:true,color:WHITE,align:"center",valign:"middle"});
+  const pos=pres.slides.indexOf(slide)+1;
+  slide.addText(String(pos>0?pos:page),{x:PW-0.95,y:fy,w:0.95,h:PH-fy,margin:0,fontFace:F,fontSize:12,bold:true,color:WHITE,align:"center",valign:"middle"});
 }
 function dot(slide,x,y,color,d){d=d||0.16;slide.addShape(pres.shapes.OVAL,{x:x,y:y,w:d,h:d,fill:{color:color},line:{type:"none"}});}
 function progressBar(slide,x,y,w,pct,color){const h=0.14;
@@ -278,7 +279,7 @@ function macroTimeline(page){
   header(s,"Macro Timeline","Roadmap di programma giugno 2026 \u2192 gennaio 2027 \u2014 vista macro (indicativa)");
   const labW=3.2, tX=M+labW+0.15, tW=PW-M-tX, months=["Giu","Lug","Ago","Set","Ott","Nov","Dic","Gen"], nM=8, uw=tW/nM, X=m=>tX+m*uw;
   const rows=[
-    {lab:"138972 · Gestione unificata preadvising",phases:[[0,0.5,NAVY],[0.5,2.2,BLUE],[2.2,4+21/31,AMBER],[4+21/31,6+9/31,"FBD98E",true]],prod:[1.07,1.26,3.30,3.73,4+24/31],golive:{m:6+9/31,d:"progr."},note:{m:6+9/31,t:"dal 21/10 doc. InvioEasy · verifiche"}},
+    {lab:"138972 · Gestione unificata preadvising",phases:[[0,0.5,NAVY],[0.5,2.2,BLUE],[2.2,4+21/31,AMBER],[4+21/31,6+16/31,"FBD98E",true]],prod:[1.07,1.26,3.30,3.73,4+24/31],golive:{m:6+16/31,d:"progr."},note:{m:6+16/31,t:"dal 21/10 doc. InvioEasy · verifiche"}},
     {lab:"144208 · Preadvising Fase 2 (file PDB)",phases:[[0.3,1.0,NAVY],[1.0,1.5,BLUE],[1.5,4.58,AMBER],[4.8,4.97,PURPLE]],prod:[4+24/31],golive:{m:4.97,d:"X10"}},
     {lab:"138975 · Comunicazione esiti + portali",phases:[[1.5,2.4,NAVY],[2.4,5.8,BLUE],[5.8,7.3,AMBER]],prod:[4+25/31],golive:{m:7.4,d:"gen 27"}},
     {lab:"144216 · Customer Journey preavviso",phases:[[1.5,2.4,NAVY],[2.4,5.8,BLUE],[5.8,7.3,AMBER]],prod:[],golive:{m:7.4,d:"gen 27"}}
@@ -303,7 +304,7 @@ function macroTimeline(page){
   });
   const ry0=gTop+0.28;
   // linea OGGI (02/07/2026)
-  const today={m:6+9/31,d:"09/12"}, tx=X(today.m);
+  const today={m:6+16/31,d:"16/12"}, tx=X(today.m);
   s.addShape(pres.shapes.LINE,{x:tx,y:gTop-0.02,w:0,h:gridH+0.04,line:{color:MGRAY,width:1.75}});
   s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:tx-0.5,y:gTop-0.58,w:1.0,h:0.26,rectRadius:0.05,fill:{color:MGRAY},line:{type:"none"}});
   s.addText("OGGI "+today.d,{x:tx-0.5,y:gTop-0.58,w:1.0,h:0.26,margin:0,fontFace:F,fontSize:8.5,bold:true,color:WHITE,align:"center",valign:"middle"});
@@ -334,21 +335,21 @@ function macroTimeline(page){
   s.addShape(pres.shapes.RECTANGLE,{x:PW-0.9,y:3.53,w:0.35,h:0.10,fill:{color:DGRAY},line:{type:"none"}});
   s.addText("RTI",{x:M,y:3.85,w:8,h:0.4,margin:0,fontFace:F,fontSize:15,bold:true,color:NAVY,charSpacing:1,valign:"middle"});
   s.addText("Digital Evolution · Preadvising · Filone PCL-127",{x:M,y:4.25,w:9,h:0.35,margin:0,fontFace:F,fontSize:12,color:MGRAY,valign:"middle"});
-  s.addText([{text:"9 Dicembre 2026\n",options:{bold:true,fontSize:16,color:DGRAY}},
-             {text:"Aggiornamento al 09/12/2026 \u00b7 settimana 03/12 \u2192 09/12",options:{fontSize:11,color:MGRAY}}],
+  s.addText([{text:"16 Dicembre 2026\n",options:{bold:true,fontSize:16,color:DGRAY}},
+             {text:"Aggiornamento al 16/12/2026 \u00b7 settimana 10/12 \u2192 16/12",options:{fontSize:11,color:MGRAY}}],
     {x:PW-M-5.2,y:5.7,w:5.2,h:0.8,margin:0,fontFace:F,align:"right",valign:"middle",lineSpacingMultiple:1.1});
   s.addShape(pres.shapes.RECTANGLE,{x:0,y:6.95,w:PW,h:0.55,fill:{color:YELLOW},line:{type:"none"}});
   s.addText([{text:"Poste",options:{bold:true,color:NAVY}},{text:"italiane",options:{color:NAVY}}],
     {x:M,y:6.95,w:3,h:0.55,margin:0,fontFace:F,fontSize:16,valign:"middle"});
 })();
 
-// ===== 2 MACRO TIMELINE
-macroTimeline(2);
+// ===== 2 MACRO TIMELINE: tolta dal deck dal SAL 16/12 su richiesta di Diego (da rivedere). Per rimetterla: macroTimeline(2);
+// macroTimeline(2);
 
 // ===== 3 EXECUTIVE SUMMARY
 (function(){
   const s=pres.addSlide(); s.background={color:WHITE};
-  header(s,"Executive Summary","Stato iniziative ADI PCL-127 \u2014 aggiornamento al 09/12/2026");
+  header(s,"Executive Summary","Stato iniziative ADI PCL-127 \u2014 aggiornamento al 16/12/2026");
   const leg=[["On track",GREEN],["A rischio",AMBER],["Critico",RED],["Non avviato",GRAY]];
   let lx=PW-M-4.9;
   leg.forEach(([lab,col])=>{ dot(s,lx,0.42,col,0.13);
@@ -361,9 +362,9 @@ macroTimeline(2);
     s.addText(t,{x:x+pad,y:topY,w:w-pad,h:hH,margin:0,fontFace:F,fontSize:11,bold:true,color:WHITE,align:al,valign:"middle"}); });
   const rows=[
     {id:"138972",nm:"Gestione unificata preadvising clienti",rag:AMBER,pct:98,pc:AMBER,hi:["CR InvioEasy: test conclusi \u2014 documentazione di fine test in preparazione"]},
-    {id:"144208",nm:"Preadvising Fase 2 \u2014 acquisizione file PDB",rag:GREEN,pct:100,pc:GREEN,hi:"In produzione dal 24/10"},
-    {id:"138975",nm:"Comunicazione esiti preadvising al cliente + portali",rag:RED,pct:40,pc:RED,hi:["ICD ricevuti, sviluppi in corso","File esiti: verifiche ed interventi in prod in corso"]},
-    {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:90,pc:RED,hi:[{t:"Test di integrazione in corso in ambiente di sviluppo",nw:1}]}
+    {id:"144208",nm:"Preadvising Fase 2 \u2014 acquisizione file PDB",rag:GREEN,pct:100,pc:GREEN,hi:["In produzione dal 24/10",{t:"In attesa 138972",nw:1}]},
+    {id:"138975",nm:"Comunicazione esiti preadvising al cliente + portali",rag:RED,pct:40,pc:RED,hi:[{t:"In attesa inizio collaudo integrato",nw:1},"File esiti: verifiche ed interventi in prod in corso"]},
+    {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:90,pc:RED,hi:[{t:"Test integrati conclusi: in attesa di collaudo",nw:1}]}
   ];
   let y=topY+hH;
   rows.forEach((r,i)=>{
@@ -381,7 +382,7 @@ macroTimeline(2);
     s.addShape(pres.shapes.LINE,{x:M,y:y+rH,w:CW,h:0,line:{color:LGRAY,width:0.75}});
     y+=rH;
   });
-  s.addText("Avanzamenti % e RAG rappresentativi, da consolidare con PCLS. 138975 e 144216 rischedulate: go live a gennaio 2027 (uscita da release X10) per blocco Collection BE ttREPO. Dati al 09/12. In grassetto blu gli avanzamenti della settimana. Iniziative chiuse (144213, 146055) in ultima pagina.",
+  s.addText("Avanzamenti % e RAG rappresentativi, da consolidare con PCLS. 138975 e 144216 rischedulate: go live a gennaio 2027 (uscita da release X10) per blocco Collection BE ttREPO. Dati al 16/12. In grassetto blu gli avanzamenti della settimana. Iniziative chiuse (144213, 146055) in ultima pagina.",
     {x:M,y:y+0.12,w:CW,h:0.3,margin:0,fontFace:F,fontSize:9,italic:true,color:MGRAY,valign:"middle"});
   footer(s,3);
 })();
@@ -511,18 +512,18 @@ focusDetail("138975","Dettaglio workstream · RISCHEDULATA","Vergeat · Taglient
 cruscotto("144216","Customer Journey preavviso (NFEA/PIX) — cruscotto · RISCHEDULATA", true,
   [{lab:"Mock-up (approvato)",seg:[[0,57,BLUE]]},
    {lab:"Sviluppo integrazione (su ICD)",seg:[[62,78,BLUE]]},
-   {lab:"Test integrati (amb. sviluppo)",seg:[[78,85,BLUE],[85,105,GRAY,true]]}],
+   {lab:"Test integrati (conclusi) · attesa collaudo",seg:[[78,105,BLUE],[105,122,GRAY,true]]}],
   [{d:"gen 27",day:122,rag:AMBER,desc:"Go live rischedulato — gennaio 2027 (allineato a 138975)"}],
-  [{rag:AMBER,voce:"Test di integrazione in corso in ambiente di sviluppo",owner:"Pellegrino / ttREPO",impatto:"Chiusura test integrati e avvio collaudo · go live gennaio 2027"}],
+  [{rag:AMBER,voce:"In attesa di collaudo (test integrati conclusi)",owner:"Pellegrino / ttREPO",impatto:"Avvio collaudo · go live gennaio 2027"}],
   10,0.40, null, null,
-  [{rag:AMBER,voce:"Dipendenza da 138975 (Collection BE ttREPO)",owner:"Tagliente / ttREPO",crit:"Alta",stato:"Collection disponibili in sviluppo — test integrati in corso (25/11)"}],
+  [{rag:AMBER,voce:"Dipendenza da 138975 (Collection BE ttREPO)",owner:"Tagliente / ttREPO",crit:"Alta",stato:"Collection disponibili in sviluppo — test integrati conclusi, in attesa di collaudo (16/12)"}],
   {span:153,grid:[["Set",0],["Ott",30],["Nov",61],["Dic",91],["Gen",122]]}, 0.40);
 
 focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fornitore)","gennaio 2027 (rischedulato — era X10)", chips216,
   [
    {name:"Mock-up",owner:"Pellegrino",rag:"green",stato:"Approvato",svil:{t:"approvato",done:true},coll:"N/A",prod:"N/A",note:"Condiviso 03/09 · approvato"},
    {name:"Sviluppo integrazione",owner:"Pellegrino",rag:"green",stato:"Conclusi",svil:{t:"conclusi su ICD · rilasciati in sviluppo con mock-up",done:true},coll:"\u2014",prod:"\u2014"},
-   {name:"Test integrati",owner:"Pellegrino / ttREPO",rag:"green",stato:"In corso (amb. sviluppo)",svil:"test di integrazione in corso in ambiente di sviluppo",coll:"\u2014",prod:"\u2014",note:"Collection disponibili in sviluppo (DIP1)"}
+   {name:"Test integrati",owner:"Pellegrino / ttREPO",rag:"green",stato:"In attesa di collaudo",svil:{t:"test integrati conclusi in ambiente di sviluppo",done:true},coll:"in attesa",prod:"\u2014",note:"Collection disponibili in sviluppo (DIP1)"}
   ],11,{rH:0.62});
 
 // ===== 12-14 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
@@ -559,36 +560,36 @@ function todoSlide(sub, sez, page){
 
 todoSlide("Avvio 2027: switch clienti in produzione e rilasci",[
   {t:"S · SWITCH CLIENTI IN PRODUZIONE — AVVIO DELLE ATTIVITÀ 2027",col:PURPLE,rh:[0.42,0.34,0.42,0.34,0.34,0.34],rows:[
-    {n:"S1",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Partire dalle postazioni dei clienti che inviavano i dati IF anche da login IS: con la generazione LDV abilitata ci passerebbero comunque",note:"—",st:"Da avviare"},
-    {n:"S2",ini:"138972",comp:"Switch clienti InvioEasy SDA",cont:"Passaggio progressivo dei clienti SDA del canale InvioEasy al preadvising in produzione",note:"—",st:"Da avviare"},
-    {n:"S3",ini:"144208",comp:"Switch clienti PDB",cont:"Passaggio progressivo dei clienti PDB (codice in produzione dal 24/10)",note:"In attesa decisione Poste (NA1 144208)",st:"Da avviare"},
-    {n:"S4",ini:"138972",comp:"Switch definitivo palmari",cont:"Switch definitivo dei palmari portando anche i canali SDA (switch totale sew_spedizioni_out_tot e palmari)",note:"NA1 138972",st:"Da avviare"},
-    {n:"S5",ini:"138972",comp:"Attivazione CR IPER (ILP) ❓",cont:"Attivazione del recupero da PACCHI.ILP.INBOUND.ANAGLDV (preavviso da sistema IPER): software già rilasciato",note:"NA4 138972",st:"Da avviare"},
-    {n:"S6",ini:"138972",comp:"Switch file impianti",cont:"Switch definitivo della generazione e dell'invio dei file impianti (oggi produzione parallela old/new; verifiche ricicli CHG0194675)",note:"NA3 138972",st:"Da avviare"}]},
+    {n:"S1",ini:"138972",comp:"Switch definitivo palmari",cont:"Switch definitivo dei palmari portando anche i canali SDA (switch totale sew_spedizioni_out_tot e palmari): switch il primo lunedì utile al rientro",note:"NA1 138972",da:"11/01",a:"11/01",st:"Da avviare"},
+    {n:"S2",ini:"138972",comp:"Attivazione CR IPER (ILP) ❓",cont:"Attivazione del recupero da PACCHI.ILP.INBOUND.ANAGLDV (preavviso da sistema IPER): software già rilasciato",note:"NA4 138972",da:"11/01",a:"11/01",st:"Da avviare"},
+    {n:"S3",ini:"138972",comp:"Switch clienti invio file SDA",cont:"Partire dalle postazioni dei clienti che inviavano i dati IF anche da login IS: con la generazione LDV abilitata ci passerebbero comunque",note:"—",da:"11/01",a:"14/02",st:"Da avviare"},
+    {n:"S4",ini:"138972",comp:"Switch clienti InvioEasy SDA",cont:"Passaggio progressivo dei clienti SDA del canale InvioEasy al preadvising in produzione",note:"—",da:"25/01",a:"20/02",st:"Da avviare"},
+    {n:"S5",ini:"144208",comp:"Switch clienti PDB",cont:"Passaggio progressivo dei clienti PDB (codice in produzione dal 24/10)",note:"In attesa decisione Poste (NA1 144208)",da:"25/01",a:"20/02",st:"Da avviare"},
+    {n:"S6",ini:"138972",comp:"Switch file impianti",cont:"Switch definitivo della generazione e dell'invio dei file impianti (oggi produzione parallela old/new; verifiche ricicli CHG0194675)",note:"NA3 138972",da:"25/01",a:"01/02",st:"Da avviare"}]},
   {t:"A · SVILUPPI COMPLETATI IN COLLAUDO, DA RILASCIARE IN PRODUZIONE",col:AMBER,rh:[0.56,0.32],rows:[
     {n:"A1",ini:"138972",comp:"ce-dichiarato 26.11.04",cont:"File impianti: bugfix codici PEDI (DHL via REGEX) e LDV madre (DHL internazionale; multicollo). Normalizzatore: bugfix provincia_estesa_normalizzato (preadvising-enrichment)",note:"Manuale di installazione",st:"Da rilasciare"},
     {n:"A2",ini:"Cross-iniziativa",comp:"ce-stradario 26.11.05",cont:"Fix ed enhancement",note:"—",st:"Da rilasciare"}]}
 ],12);
 
-todoSlide("Completamenti, sviluppi da autorizzare e nuove attività",[
+todoSlide("Completamenti, sviluppi in corso e da autorizzare",[
   {t:"B · SVILUPPI GIÀ IN PRODUZIONE, DA COMPLETARE",col:AMBER,rh:[0.44],rows:[
     {n:"B1",ini:"144208",comp:"ce-stradario 26.11.03",cont:"Normalizzatore evoluto: nuova chiamata al servizio GeoPlus, normalizzazione per cliente",note:"Autenticazione GeoPlus non terminata; accesso al topic tt2.precedimi",st:"In prod., da completare"}]},
-  {t:"C · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.36,0.36],rows:[
-    {n:"C1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
-    {n:"C2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]},
-  {t:"D · NUOVE ATTIVITÀ",col:GRAY,rh:[0.56,0.56,0.36,0.36],rows:[
-    {n:"D1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"},
-    {n:"D2",ini:"da assegnare",comp:"Acquisizione variazioni",cont:"Variazioni del preavviso: ripercorrono il processo, nuova normalizzazione dell'indirizzo, tracciate in console (aperti: tenuta normalizzazione, ruolo arricchimento, cosa si può variare)",note:"Esterna · origine PCL",vin:"Convocare impianti/hub, filiali, palmari, ttREPO",st:"Da pianificare"},
-    {n:"D3",ini:"da assegnare",comp:"Console · state-machine-handler · bff",cont:"Recupero e riprocesso del preavviso, fruibile anche dalla console di monitoraggio",note:"Interna (noi, GA, utente)",vin:"da definire",st:"Da pianificare"},
-    {n:"D4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"}]}
+  {t:"C · SVILUPPI IN CORSO",col:BLUE,rh:[1.42],rows:[
+    {n:"C1",ini:"da assegnare",comp:"Preadvising · sorgenti non standard SDA",cont:"Rilascio in collaudo new fatto; rilascio in collaudo old in corso, entro il 18/12. Rilascio new in produzione il 24/01.\nPubblicazione da canali non standard:\nA \u00b7 e-commerce ARES web - clicon_selez_dati_sew_pre_fil_sub_a_pp\nB \u00b7 UPS con destinazione Italia - clicon_selez_dati_sew_pre_fil_sub_b_pp\nC \u00b7 ritorno amministrativo - clicon_selez_dati_sew_pre_fil_sub_c_pp\nM \u00b7 porto assegnato stampate da ERMES - clicon_selez_dati_sew_pre_fil_sub_m_pp\nN \u00b7 LDV cartacee in porto assegnato ritirate - clicon_selez_dati_sew_pre_fil_sub_n_pp\nP \u00b7 canale bancario - clicon_selez_dati_sew_pre_fil_sub_p_pp \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",a:"24/01",st:"Collaudo old entro 18/12"}]},
+  {t:"D · SVILUPPI DA AUTORIZZARE",col:BLUE,rh:[0.36,0.36],rows:[
+    {n:"D1",ini:"144208",comp:"Nuovo microservizio",cont:"Migrazione della creazione del file impianti da ce-dichiarato a un nuovo microservizio",note:"—",st:"Da autorizzare"},
+    {n:"D2",ini:"144208",comp:"ce-dichiarato",cont:"Nuova gestione della normalizzazione degli indirizzi con CAP fittizio",note:"—",st:"Da autorizzare"}]}
 ],13);
 
-todoSlide("Nuove attività (segue)",[
-  {t:"D · NUOVE ATTIVITÀ \u2014 SEGUE",col:GRAY,rh:[0.44,0.36,0.36,1.0],rows:[
-    {n:"D5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
-    {n:"D6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
-    {n:"D7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"},
-    {n:"D8",ini:"da assegnare",comp:"Preadvising · sorgenti non standard SDA",cont:"Pubblicazione da canali non standard:\nA \u00b7 e-commerce ARES web - clicon_selez_dati_sew_pre_fil_sub_a_pp\nB \u00b7 UPS con destinazione Italia - clicon_selez_dati_sew_pre_fil_sub_b_pp\nC \u00b7 ritorno amministrativo - clicon_selez_dati_sew_pre_fil_sub_c_pp\nM \u00b7 porto assegnato stampate da ERMES - clicon_selez_dati_sew_pre_fil_sub_m_pp\nN \u00b7 LDV cartacee in porto assegnato ritirate - clicon_selez_dati_sew_pre_fil_sub_n_pp\nP \u00b7 canale bancario - clicon_selez_dati_sew_pre_fil_sub_p_pp \u2753 (gi\u00e0 da sew_spedizioni_work canale BNC?)",note:"\u2014",vin:"da definire",st:"Da pianificare"}]}
+todoSlide("Nuove attività",[
+  {t:"E · NUOVE ATTIVITÀ",col:GRAY,rh:[0.56,0.56,0.36,0.36,0.44,0.36,0.36],rows:[
+    {n:"E1",ini:"da assegnare",comp:"ce-dichiarato-adapter · consumer-sew_sped_poste",cont:"Rimozione di id_postazione e codice_postazione dal tracciato unico per i PDB (preadvising.completed); SEW_SPEDIZIONI_POSTE / Extender invariati, valori da id_cliente",note:"Interna · origine Allegrini, segnalazioni impianti (Nardiello)",st:"Da pianificare"},
+    {n:"E2",ini:"da assegnare",comp:"Acquisizione variazioni",cont:"Variazioni del preavviso: ripercorrono il processo, nuova normalizzazione dell'indirizzo, tracciate in console (aperti: tenuta normalizzazione, ruolo arricchimento, cosa si può variare)",note:"Esterna · origine PCL",vin:"Convocare impianti/hub, filiali, palmari, ttREPO",st:"Da pianificare"},
+    {n:"E3",ini:"da assegnare",comp:"Console · state-machine-handler · bff",cont:"Recupero e riprocesso del preavviso, fruibile anche dalla console di monitoraggio",note:"Interna (noi, GA, utente)",vin:"da definire",st:"Da pianificare"},
+    {n:"E4",ini:"da assegnare",comp:"Ermes · console",cont:"Riscontro di acquisizione del dato da parte dei sistemi: oggi il monitoraggio si ferma alla messa a disposizione",note:"Esterna · origine PCL",vin:"Coinvolgere i sistemi da tracciare",st:"Da pianificare"},
+    {n:"E5",ini:"da assegnare",comp:"ce-dichiarato-smistatore",cont:"Divisione in ce-dichiarato-smistatore (Ermes) e nuovo ce-dichiarato-palmari, oggi spesso rilasciato per una sola funzione",note:"Interna · origine Diego",vin:"Solo se ANA_LDV non viene dismessa a breve",st:"Da pianificare"},
+    {n:"E6",ini:"da assegnare",comp:"event-handler-monitoring · state-machine",cont:"Data di caricamento del file nell'evento di chiusura file, per la verifica dei tempi da parte di PCL",note:"Interna · origine PCL",vin:"da definire",st:"Da pianificare"},
+    {n:"E7",ini:"da assegnare",comp:"Normalizzazione indirizzo",cont:"Nuova configurazione (tabella) per un comportamento dedicato su indirizzi particolari, es. Amazon \"rue Pilates\"",note:"—",vin:"da definire",st:"Da pianificare"}]}
 ],14);
 
 // ===== 15 INIZIATIVE CHIUSE
