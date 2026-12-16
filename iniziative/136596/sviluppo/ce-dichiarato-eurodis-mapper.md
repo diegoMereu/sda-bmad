@@ -6,6 +6,7 @@
 **Generato da**: [prompt-ce-dichiarato-eurodis-mapper.md](prompt-ce-dichiarato-eurodis-mapper.md)
 **Implementazione** (10-11): branch `develop`, commit `dbb3b59` (tracciato completo, canale, LDV, destinatario) e `474c8ef` (`ce-anagrafica`, header di `-in`, error handler con DLT, metriche e span); 94 test verdi. Scostamenti: `collo.articolo: []` presente e `codici_servizi` ripetuto alla radice, come nell'esempio EUD (AC-14); tolta la bean validation su `dispatchPartnersDomesticShipmentNumber` (bloccano solo JSON, `edReference` e destinatario, RF-06). Spring Boot del repo a 4.1.2 (azzurrazezza), contro la decisione 3.5.14: da chiarire.
 **Implementazione** (18-11): commit `5a5faf1` su `develop`: cliente, contratto e centro di costo dalla postazione della LDV del collo (sezione 6.2.1), configurazione solo come fallback; 159 test verdi. Commit `507736a`: solo LDV PDB (tolto `ce-ldv`), LDV non PDB scartata (`ldv_non_pdb`); 156 test verdi.
+**Implementazione** (10-12): commit `513153c` su `develop`: `codice_auc` dalla postazione (`contractorCode` di `ce-vendite`, da `sfa_postazioni_ou.contractor_code`) e colonna `contractor_code` in `eurodis_postazioni` (script 08 di `-in`); tolti i parametri `mapper.cliente.codice-login`, `mapper.cliente.codice-auc` e `mapper.id-partner`, i cui campi restano vuoti. Lato `ce-vendite`: commit `549b912`.
 
 Etichette usate nel documento:
 - **[FATTO]**: scritto nella specifica EURODIS, nel codice o verificato in ambiente; la fonte è indicata.
@@ -194,8 +195,8 @@ dice `""`/`0` il campo è presente ma vuoto finché il punto non si chiude.
 | `ragione_sociale` | postazione `ragioneSociale` | trim; se vuota o postazione non ricavata: `shipperAddress.companyName` | **[DECISO 18-11]** il cliente è il titolare del contratto, non il mittente |
 | `partita_iva` | postazione `partitaIva` | trim; se postazione non ricavata `""` | **[DECISO 18-11]** |
 | `cod_fiscale` | postazione `codiceFiscale` | trim; se postazione non ricavata `""` | **[DECISO 18-11]** |
-| `codice_login_cliente` | config `mapper.cliente.codice-login` | `cli_c49353` | **[DECISO 10-11]** stessi valori che `ce-dichiarato-builder` imposta per il flusso a file EURODIS (`EUD_INVIOFILE`): `clientId` del file e `cli_c49353.ini`. Niente chiamata a F1 (PA-33). La configurazione postazione non ha un campo corrispondente |
-| `codice_auc` | config `mapper.cliente.codice-auc` | `1335062583` | idem (`cli_c49353.ini`, `Codice_AUC`); nessun campo corrispondente nella postazione |
+| `codice_login_cliente` | — | `""` | **[DECISO 10-12]** non serve al flusso EURODIS (commit `513153c`). Prima (10-11) era `cli_c49353` da configurazione |
+| `codice_auc` | postazione `contractorCode` | trim; vuoto se la postazione non ha l'AUC o non è ricavata, **nessun valore di configurazione** | **[DECISO 10-12]** commit `513153c`. `ce-vendite` lo valorizza solo per le postazioni da `sfa_postazioni_ou` (`contractor_code`); per quelle da `cen_postazioni` è `null`. Se vuoto, a valle scatta la regola 1012 del validatore. Prima (10-11) era `1335062583` da configurazione |
 | `no_firma` | `deliveryService.deliveryType` | `S` → `"N"`; `N` → `"S"`; altro o assente → `""` | commento Diego 23-10 |
 | altri campi dell'esempio EUD | — | `""` | |
 
@@ -223,8 +224,13 @@ condividono il seme). Ordine di risoluzione:
    non trovata.
 5. **Upsert** della riga: `INSERT … ON CONFLICT (id_seme_ldv, id_tipo_seme_ldv) DO UPDATE`, con
    `inserita_il` invariata e `verificata_il` = ora; `eurodis` = `id_contratto` (trim, senza distinzione di
-   maiuscole) uguale a `mapper.cliente.codice-contratto` (`SFA-00633620`). Se `ce-vendite` non trova la
-   postazione non si scrive niente.
+   maiuscole) uguale a `mapper.cliente.codice-contratto` (`SFA-00633620`); `contractor_code` = `contractorCode`
+   della risposta (AUC, **[DECISO 10-12]**). Se `ce-vendite` non trova la postazione non si scrive niente.
+
+**Effetto della cache sui dati della postazione.** La cache in memoria vince sulla tabella: una postazione
+caricata resta per `client.postazione.cache.ttl` (1 ora dal caricamento) anche se nel frattempo la riga viene
+modificata o `ce-vendite` viene rilasciato con campi nuovi. Per far rileggere subito un seme (per esempio dopo
+avere azzerato `verificata_il` o dopo il rilascio di `549b912` di `ce-vendite`) va riavviato il pod del mapper.
 
 Fallback senza scartare la spedizione, **solo per le LDV `3U`** (RF-16). Per le `4U` postazione non trovata,
 non PDB o incompleta → non mappabile (`postazione_obbligatoria`); errore di `ce-vendite` → errore tecnico, si ritenta:
@@ -250,7 +256,7 @@ Span CLIENT `getConfigurazionePostazioneDaSeme` solo per le chiamate vere a `ce-
 | `rif_spedizione` | `edReference` | stringa senza decimali (RF-02) | **[DECISO 22-10]** |
 | `numero_colli` | `numberOfHandlingUnits` | diretto; `0` se assente. Se diverso dal numero di `collis`: warning, vale `numberOfHandlingUnits` | |
 | `id_ldv_partner_master` | `dispatchPartnersDomesticShipmentNumber` | diretto | MAP-6 |
-| `id_partner` | config `mapper.id-partner` | default `EURODIS` | [DA DECIDERE PA-15] |
+| `id_partner` | — | `""` | commit `513153c` (10-12): tolto il parametro `mapper.id-partner`, prima `EURODIS`. PA-15 |
 | `codici_servizi` | `deliveryService`, `cashOnDeliveryService` | sezione 6.8 | [DA DECIDERE PA-03] |
 | `flag_stampa_ldv` | — | `"N"` (etichetta prodotta da EURODIS) | |
 | `flag_attivazione_ritiro` | — | `"N"` | |
@@ -487,9 +493,6 @@ Messaggio scartato, non mappabile (motivo=destinatario_assente, campi=[consignee
 | `kafka.consumer.topic.input` | `KAFKA_TOPIC_INPUT` | `preadvising.eud.pre.build` | esistente |
 | `kafka.producer.topic.output` | `KAFKA_TOPIC_OUTPUT` | `preadvising.pre-enrichment` | esistente |
 | `mapper.canale` | `MAPPER_CANALE` | `EUD_INVIOSYSTEM` | deciso 05-11 |
-| `mapper.id-partner` | `MAPPER_ID_PARTNER` | `EURODIS` | PA-15 |
-| `mapper.cliente.codice-login` | `MAPPER_CLIENTE_CODICE_LOGIN` | `cli_c49353` | → `codice_login_cliente` (sempre: la postazione non ha il campo); valori del builder per EURODIS (anche in `.helm/values.yaml`) |
-| `mapper.cliente.codice-auc` | `MAPPER_CLIENTE_CODICE_AUC` | `1335062583` | → `codice_auc` (sempre: la postazione non ha il campo) |
 | `mapper.cliente.id-cliente` | `MAPPER_CLIENTE_ID` | `""` | → `id_cliente` solo come fallback (sezione 6.2.1) |
 | `mapper.cliente.codice-contratto` | `MAPPER_CLIENTE_CONTRATTO` | `SFA-00633620` | → `codice_contratto` solo come fallback; è anche il contratto EURODIS per la colonna `eurodis` della tabella |
 | `mapper.centro-costo` | `MAPPER_CENTRO_COSTO` | `CDC-00000014` | → `centro_costo` solo come fallback |
@@ -605,7 +608,7 @@ valori (gli altri campi `""`/`0`):
     "rif_spedizione": "7319003746401",
     "numero_colli": 1,
     "id_ldv_partner_master": "30151111",
-    "id_partner": "EURODIS",
+    "id_partner": "",
     "codici_servizi": "APT000918",
     "flag_stampa_ldv": "N",
     "flag_attivazione_ritiro": "N",
@@ -727,6 +730,7 @@ non mappabile, motivo `destinatario_assente`, nessuna pubblicazione (RF-14).
    `codice_contratto`, `centro_costo`, `id_cliente`, `ragione_sociale`, `partita_iva`, `cod_fiscale` dalla
    configurazione postazione di `ce-vendite`; `codice_login_cliente` e `codice_auc` restano di configurazione
    perché la risposta non ha campi corrispondenti. La configurazione resta solo come fallback.
+   *Superato il 10-12 per l'AUC e il codice login: vedi sotto.*
 2. **Cache → tabella `eurodis_postazioni` → `ce-vendite` → upsert**, con riverifica dopo 7 giorni; la tabella la
    legge anche `ce-eurodis-send-tracking`. Dipende dallo script 07 di `ce-dichiarato-eurodis-in`.
 3. **Da verificare in svil**: l'upsert `ON CONFLICT … DO UPDATE` è provato solo nel testo (H2 non lo supporta);
@@ -736,6 +740,19 @@ non mappabile, motivo `destinatario_assente`, nessuna pubblicazione (RF-14).
    postazione, `ce-vendite` in errore con riga vecchia → configurazione.
 5. **Da decidere: LDV vuota.** Oggi non scarta: campo mancante `collo[].id_ldv` (RF-07) e cliente di
    configurazione con l'avviso `postazione_ldv_vuota`. In alternativa si può scartare come la LDV non PDB.
+
+## Modifiche del 10-12 (AUC dalla postazione)
+
+1. **`codice_auc` dinamico, dalla postazione**: `contractorCode` della risposta di `ce-vendite`
+   (`sfa_postazioni_ou.contractor_code`), in cache e in `eurodis_postazioni.contractor_code`. Nessun valore di
+   configurazione: con la postazione senza AUC, o non ricavata (LDV `3U`), `codice_auc` resta vuoto. Mapper
+   `513153c`, `ce-vendite` `549b912`, colonna con lo script `08_alter_eurodis_postazioni_contractor_code.sql` di `-in`.
+2. **Tolti** `mapper.cliente.codice-login`, `mapper.cliente.codice-auc` e `mapper.id-partner` (anche da
+   `.helm/values.yaml`): `codice_login_cliente` e `id_partner` restano vuoti.
+3. **Limite noto**: `ce-vendite` legge `sfa_postazioni_ou` solo se il seme non è in `cen_postazioni`. Per una
+   postazione da `cen_postazioni` l'AUC è sempre vuoto.
+4. **Ordine di rilascio**: script 08 → `ce-vendite` con `549b912` → mapper → riavvio del pod del mapper (cache in
+   memoria di 1 ora) e `verificata_il` azzerata per le righe senza AUC (lo fa lo script 08).
 
 ## Domande per Diego
 

@@ -1,6 +1,9 @@
 # ce-vendite — postazione da seme anche da `sfa_postazioni_ou` (postazioni PDB)
 
 **Data**: 2026-11-12 · **Richiesta**: Diego · **Repository**: `ce-vendite`, `develop` commit `d6525c1`
+**Aggiornamento** (16-12): commit `549b912`, `contractorCode` (codice AUC) nella risposta di
+`configurazione-postazione-da-seme`, da `sfa_postazioni_ou.contractor_code`. Lo usa il mapper EURODIS per
+`cliente.codice_auc`.
 
 ## Come funziona oggi
 
@@ -49,14 +52,18 @@ Colonne di `sfa_postazioni_ou` (nomi indicati da Diego; nessuna DDL nei reposito
 | `idSemeLdv` | `id_seme_ldv` |
 | `idTipoSemeLdv` | quello della richiesta (la tabella non lo ha) |
 | `ragioneSociale`, `partitaIva`, `codiceFiscale` | `cen_anagrafica` unita per `id_anagrafico` |
+| `contractorCode` | `contractor_code` (codice AUC), trim, `""` se null (commit `549b912`) |
 | `idTipoElaborazione`, `idFiliale`, `codIndMittE2`, `idClienteE2`, `idTipoCosto`, `attivoMod`, `idDatiRimessaCtraHomebox`, `noFirma` | nessun corrispondente: vuoti |
 
-Non usate: `id_record`, `piva_cfisc`, `codice_cliente_sap`, `contractor_code`, `booking_channel`,
-`flag_porting_hub`.
+`contractorCode` esiste solo nel ramo `sfa_postazioni_ou`. Una postazione trovata in `cen_postazioni` lo ha
+`null`, perché `cen_postazioni` non ha la colonna e `sfa_postazioni_ou` in quel caso non si interroga.
+
+Non usate: `id_record`, `piva_cfisc`, `codice_cliente_sap`, `booking_channel`, `flag_porting_hub`.
 
 ## Test
 
-`VenditeRepositorySfaPostazioniOuTest`, 7 test verdi, dati inventati:
+`VenditeRepositorySfaPostazioniOuTest`, 7 test, dati inventati (con `549b912`: `contractorCode` valorizzato
+da `sfa`, `null` da `cen`):
 - trovata in `cen_postazioni` senza interrogare `sfa`;
 - trovata solo in `sfa_postazioni_ou`;
 - non trovata;

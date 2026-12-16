@@ -243,6 +243,7 @@ CREATE TABLE IF NOT EXISTS public.eurodis_postazioni (
     ragione_sociale    varchar(255),
     partita_iva        varchar(20),
     codice_fiscale     varchar(20),
+    contractor_code    varchar(30),
     eurodis            boolean       NOT NULL,
     inserita_il        timestamptz   NOT NULL,
     verificata_il      timestamptz   NOT NULL,
@@ -258,21 +259,27 @@ Più i `COMMENT` su tabella e colonne (nel file `sql/ddl/06_ddl_eurodis_postazio
 | `inserita_il` | prima registrazione del seme; un aggiornamento non la cambia |
 | `verificata_il` | ultima verifica su ce-vendite; oltre i giorni configurati nel mapper (default 7) si riverifica |
 | `ragione_sociale`, `partita_iva`, `codice_fiscale` | dati del cliente della postazione: solo in tabella, mai nei log |
+| `contractor_code` | codice AUC del cliente (`contractorCode` di ce-vendite, da `sfa_postazioni_ou.contractor_code`): va in `cliente.codice_auc`. `NULL` se la postazione viene da `cen_postazioni` (10-12) |
+
+Dove la tabella esiste già senza `contractor_code` si esegue lo script
+`08_alter_eurodis_postazioni_contractor_code.sql` di `-in` (`ADD COLUMN IF NOT EXISTS`): azzera anche
+`verificata_il` delle righe con `contractor_code` `NULL`, così il mapper le riverifica su ce-vendite alla prima
+spedizione del seme. Va eseguito prima del rilascio del mapper che scrive la colonna.
 
 Scrittura (mapper), upsert che lascia invariata `inserita_il`:
 
 ```sql
 INSERT INTO public.eurodis_postazioni (id_seme_ldv, id_tipo_seme_ldv, id_postazione, id_anagrafico,
-       id_contratto, id_centro_costo, ragione_sociale, partita_iva, codice_fiscale, eurodis,
-       inserita_il, verificata_il)
+       id_contratto, id_centro_costo, ragione_sociale, partita_iva, codice_fiscale, contractor_code,
+       eurodis, inserita_il, verificata_il)
 VALUES (:idSemeLdv, 'PPTT', :idPostazione, :idAnagrafico, :idContratto, :idCentroCosto,
-        :ragioneSociale, :partitaIva, :codiceFiscale, :eurodis, :ora, :ora)
+        :ragioneSociale, :partitaIva, :codiceFiscale, :contractorCode, :eurodis, :ora, :ora)
 ON CONFLICT (id_seme_ldv, id_tipo_seme_ldv) DO UPDATE SET
        id_postazione = EXCLUDED.id_postazione, id_anagrafico = EXCLUDED.id_anagrafico,
        id_contratto = EXCLUDED.id_contratto, id_centro_costo = EXCLUDED.id_centro_costo,
        ragione_sociale = EXCLUDED.ragione_sociale, partita_iva = EXCLUDED.partita_iva,
-       codice_fiscale = EXCLUDED.codice_fiscale, eurodis = EXCLUDED.eurodis,
-       verificata_il = EXCLUDED.verificata_il;
+       codice_fiscale = EXCLUDED.codice_fiscale, contractor_code = EXCLUDED.contractor_code,
+       eurodis = EXCLUDED.eurodis, verificata_il = EXCLUDED.verificata_il;
 ```
 
 Lettura (send-tracking), per chiave primaria:
