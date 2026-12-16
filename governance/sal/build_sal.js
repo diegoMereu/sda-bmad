@@ -32,7 +32,8 @@ function footer(slide,page){
   slide.addText("ADI PCL-127  ·  SAL Settimanale  ·  Confidenziale  ·  v1.0",
     {x:3.0,y:fy,w:7.3,h:PH-fy,margin:0,fontFace:F,fontSize:9.5,color:DGRAY,align:"center",valign:"middle"});
   slide.addShape(pres.shapes.RECTANGLE,{x:PW-0.95,y:fy,w:0.95,h:PH-fy,fill:{color:DGRAY},line:{type:"none"}});
-  slide.addText(String(page),{x:PW-0.95,y:fy,w:0.95,h:PH-fy,margin:0,fontFace:F,fontSize:12,bold:true,color:WHITE,align:"center",valign:"middle"});
+  const pos=pres.slides.indexOf(slide)+1;
+  slide.addText(String(pos>0?pos:page),{x:PW-0.95,y:fy,w:0.95,h:PH-fy,margin:0,fontFace:F,fontSize:12,bold:true,color:WHITE,align:"center",valign:"middle"});
 }
 function dot(slide,x,y,color,d){d=d||0.16;slide.addShape(pres.shapes.OVAL,{x:x,y:y,w:d,h:d,fill:{color:color},line:{type:"none"}});}
 function progressBar(slide,x,y,w,pct,color){const h=0.14;
@@ -342,9 +343,8 @@ function macroTimeline(page){
     {x:M,y:6.95,w:3,h:0.55,margin:0,fontFace:F,fontSize:16,valign:"middle"});
 })();
 
-// ===== 2 MACRO TIMELINE (nascosta dal SAL 16/12 su richiesta di Diego, da rivedere)
-macroTimeline(2);
-pres.slides[pres.slides.length-1].hidden = true;
+// ===== 2 MACRO TIMELINE: tolta dal deck dal SAL 16/12 su richiesta di Diego (da rivedere). Per rimetterla: macroTimeline(2);
+// macroTimeline(2);
 
 // ===== 3 EXECUTIVE SUMMARY
 (function(){
@@ -364,7 +364,7 @@ pres.slides[pres.slides.length-1].hidden = true;
     {id:"138972",nm:"Gestione unificata preadvising clienti",rag:AMBER,pct:98,pc:AMBER,hi:["CR InvioEasy: test conclusi \u2014 documentazione di fine test in preparazione"]},
     {id:"144208",nm:"Preadvising Fase 2 \u2014 acquisizione file PDB",rag:GREEN,pct:100,pc:GREEN,hi:"In produzione dal 24/10"},
     {id:"138975",nm:"Comunicazione esiti preadvising al cliente + portali",rag:RED,pct:40,pc:RED,hi:["ICD ricevuti, sviluppi in corso","File esiti: verifiche ed interventi in prod in corso"]},
-    {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:90,pc:RED,hi:[{t:"Test di integrazione in corso in ambiente di sviluppo",nw:1}]}
+    {id:"144216",nm:"Customer Journey preavviso (NFEA/PIX)",rag:RED,pct:90,pc:RED,hi:[{t:"Test integrati conclusi: in attesa di collaudo",nw:1}]}
   ];
   let y=topY+hH;
   rows.forEach((r,i)=>{
@@ -512,18 +512,18 @@ focusDetail("138975","Dettaglio workstream · RISCHEDULATA","Vergeat · Taglient
 cruscotto("144216","Customer Journey preavviso (NFEA/PIX) — cruscotto · RISCHEDULATA", true,
   [{lab:"Mock-up (approvato)",seg:[[0,57,BLUE]]},
    {lab:"Sviluppo integrazione (su ICD)",seg:[[62,78,BLUE]]},
-   {lab:"Test integrati (amb. sviluppo)",seg:[[78,85,BLUE],[85,105,GRAY,true]]}],
+   {lab:"Test integrati (conclusi) · attesa collaudo",seg:[[78,105,BLUE],[105,122,GRAY,true]]}],
   [{d:"gen 27",day:122,rag:AMBER,desc:"Go live rischedulato — gennaio 2027 (allineato a 138975)"}],
-  [{rag:AMBER,voce:"Test di integrazione in corso in ambiente di sviluppo",owner:"Pellegrino / ttREPO",impatto:"Chiusura test integrati e avvio collaudo · go live gennaio 2027"}],
+  [{rag:AMBER,voce:"In attesa di collaudo (test integrati conclusi)",owner:"Pellegrino / ttREPO",impatto:"Avvio collaudo · go live gennaio 2027"}],
   10,0.40, null, null,
-  [{rag:AMBER,voce:"Dipendenza da 138975 (Collection BE ttREPO)",owner:"Tagliente / ttREPO",crit:"Alta",stato:"Collection disponibili in sviluppo — test integrati in corso (25/11)"}],
+  [{rag:AMBER,voce:"Dipendenza da 138975 (Collection BE ttREPO)",owner:"Tagliente / ttREPO",crit:"Alta",stato:"Collection disponibili in sviluppo — test integrati conclusi, in attesa di collaudo (16/12)"}],
   {span:153,grid:[["Set",0],["Ott",30],["Nov",61],["Dic",91],["Gen",122]]}, 0.40);
 
 focusDetail("144216","Dettaglio workstream · RISCHEDULATA","Pellegrino (ref. fornitore)","gennaio 2027 (rischedulato — era X10)", chips216,
   [
    {name:"Mock-up",owner:"Pellegrino",rag:"green",stato:"Approvato",svil:{t:"approvato",done:true},coll:"N/A",prod:"N/A",note:"Condiviso 03/09 · approvato"},
    {name:"Sviluppo integrazione",owner:"Pellegrino",rag:"green",stato:"Conclusi",svil:{t:"conclusi su ICD · rilasciati in sviluppo con mock-up",done:true},coll:"\u2014",prod:"\u2014"},
-   {name:"Test integrati",owner:"Pellegrino / ttREPO",rag:"green",stato:"In corso (amb. sviluppo)",svil:"test di integrazione in corso in ambiente di sviluppo",coll:"\u2014",prod:"\u2014",note:"Collection disponibili in sviluppo (DIP1)"}
+   {name:"Test integrati",owner:"Pellegrino / ttREPO",rag:"green",stato:"In attesa di collaudo",svil:{t:"test integrati conclusi in ambiente di sviluppo",done:true},coll:"in attesa",prod:"\u2014",note:"Collection disponibili in sviluppo (DIP1)"}
   ],11,{rH:0.62});
 
 // ===== 12-14 TODO 2027 (fonte: governance/sal/todo-2027.md; qui i testi sono sintetizzati)
