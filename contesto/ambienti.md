@@ -47,3 +47,14 @@ lancia Diego: all'agente spetta indicare repo, branch e commit da rilasciare. `d
   codice. I servizi riprovano da soli; quando il broker torna, si riprende senza intervento.
 - Una route che risponde 200 su un endpoint e 500 su un altro dello stesso servizio può dipendere
   dalla cache (`@Cacheable`) che maschera un database giù.
+- Collaudo, PostgreSQL `ttrkevoldb01azwe` (18-12-2026): si spegne la sera (circa 20:00) e riparte la
+  mattina (circa 8:05). Storage piccolo: oltre circa 10 GB Azure lo mette in **sola lettura**
+  (`default_transaction_read_only = on`, "cannot execute INSERT in a read-only transaction") e chiude
+  le connessioni ("terminating connection due to administrator command") a tutti i servizi. Mai caricare
+  volumi grandi in `ce_cen`: per i tempi di acquisizione ci sono solo aggregati e il dettaglio dei file
+  lenti (`reporting_tempi`, circa 1,3 GB; `analisi/tempi-acquisizione/ambiente/tempi.sh`).
+- `oc logout` **revoca il token** sul server: con il token di Diego non fare logout, cancellare solo il
+  kubeconfig separato. Con `MSYS_NO_PATHCONV=1` (Git Bash) a `oc.exe` vanno passati percorsi `C:/...`.
+- Immagini nei pod: il registro interno di OpenShift (`image-registry.openshift-image-registry.svc`)
+  non e' raggiungibile dai nodi; Docker Hub si' (es. `wiremock/wiremock`, `postgres:16-alpine`,
+  `grafana/grafana-oss`). Gatekeeper rifiuta i Deployment senza liveness probe.
