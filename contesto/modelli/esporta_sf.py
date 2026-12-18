@@ -1,6 +1,9 @@
-"""Esporta la SF di un'iniziativa in una cartella autonoma, da consegnare o esportare da sola.
+"""Esporta la SF (o il DP) di un'iniziativa in una cartella autonoma, da consegnare o esportare da sola.
 
-Uso:  python contesto/modelli/esporta_sf.py <id>
+Uso:  python contesto/modelli/esporta_sf.py <id> [sf|dp]     (default sf)
+
+Con dp fa lo stesso per il Documento di Progettazione (DP_*.docx) in
+iniziative/<id>/documento-progettazione/.
 
 Legge il Word della SF in iniziative/<id>/documenti/ (generato da md2docx.py), lo converte in
 markdown con docx2md.py e ricrea iniziative/<id>/specifiche-funzionali/ con:
@@ -21,13 +24,17 @@ QUI = os.path.dirname(os.path.abspath(__file__))
 RADICE = os.path.dirname(os.path.dirname(QUI))
 
 
-def main(iid):
+CARTELLE = {"sf": ("SF_", "specifiche-funzionali"), "dp": ("DP_", "documento-progettazione")}
+
+
+def main(iid, tipo="sf"):
+    prefisso, cartella = CARTELLE[tipo]
     base = os.path.join(RADICE, "iniziative", iid)
     doc = os.path.join(base, "documenti")
-    word = sorted(f for f in os.listdir(doc) if f.startswith("SF_") and f.endswith(".docx"))
+    word = sorted(f for f in os.listdir(doc) if f.startswith(prefisso) and f.endswith(".docx"))
     if len(word) != 1:
-        raise SystemExit(f"atteso un solo Word SF_*.docx in {doc}, trovati: {word}")
-    out = os.path.join(base, "specifiche-funzionali")
+        raise SystemExit(f"atteso un solo Word {prefisso}*.docx in {doc}, trovati: {word}")
+    out = os.path.join(base, cartella)
     if os.path.isdir(out):
         shutil.rmtree(out)
     os.makedirs(out)
@@ -74,6 +81,6 @@ def trova(cartelle, nome):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] not in CARTELLE):
         raise SystemExit(__doc__)
-    main(sys.argv[1])
+    main(*sys.argv[1:])

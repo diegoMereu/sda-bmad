@@ -24,7 +24,8 @@ template solo quando nascono dal lavoro reale, non in anticipo.
   la fonte sono i documenti di `sviluppo/`.
 - Versione esportabile della SF: `iniziative/<id>/specifiche-funzionali/` (SF in md dal Word,
   `immagini/`, `allegati/`), rigenerata con `python contesto/modelli/esporta_sf.py <id>` dopo ogni
-  rigenerazione del Word. Non si modifica a mano.
+  rigenerazione del Word. Non si modifica a mano. Lo stesso per il DP:
+  `iniziative/<id>/documento-progettazione/` con `python contesto/modelli/esporta_sf.py <id> dp`.
 - Ogni iniziativa attiva ha un `iniziative/<id>/PUNTO.md` per il PM. Lo tiene
   l'agente PM (John, `bmad-agent-pm`, voce di menu `PT`), oppure `/punto <id>`.
   È il primo file da leggere per sapere dove siamo.
