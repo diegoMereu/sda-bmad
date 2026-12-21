@@ -98,3 +98,42 @@ SELECT t.tabname, c.colno, c.colname, MOD(c.coltype,256) AS tipo, c.collength,
   FROM systables t JOIN syscolumns c ON c.tabid = t.tabid
  WHERE t.tabname IN ('stampa_ldv_pa','stampa_ldv_pa_sticker')
  ORDER BY t.tabname, c.colno;
+
+
+-- -----------------------------------------------------------------------------------------------------
+-- E. Le altre tre tabelle della join (ritiri, clienti, cen_anagrafica): righe originali collegate alle LDV
+--    gia' estratte il 21/12 con B e C1. Solo SELECT. Servono a creare in collaudo ritiro, cliente e
+--    anagrafica di prova (anonimizzati) invece di agganciarsi a quelli esistenti.
+-- -----------------------------------------------------------------------------------------------------
+
+-- E1. ritiri
+SELECT b.*
+  FROM ritiri b
+ WHERE b.id_ritiro IN (SELECT a.id_ritiro FROM stampa_ldv_pa a WHERE a.ldv IN ('C900012112573','C900012112574','C900012112575','C900012112576','C900012112577','C900012112791','C900012112796'));
+
+-- E2. clienti (cliente pagante del ritiro)
+SELECT c.*
+  FROM clienti c
+ WHERE c.id_cliente IN (SELECT b.id_cliente_pa FROM ritiri b
+                         WHERE b.id_ritiro IN (SELECT a.id_ritiro FROM stampa_ldv_pa a WHERE a.ldv IN ('C900012112573','C900012112574','C900012112575','C900012112576','C900012112577','C900012112791','C900012112796')));
+
+-- E3. cen_anagrafica
+SELECT d.*
+  FROM cen_anagrafica d
+ WHERE d.codice_cliente IN (SELECT c.codice_cliente FROM clienti c
+                             WHERE c.id_cliente IN (SELECT b.id_cliente_pa FROM ritiri b
+                                                     WHERE b.id_ritiro IN (SELECT a.id_ritiro FROM stampa_ldv_pa a
+                                                                            WHERE a.ldv IN ('C900012112573','C900012112574','C900012112575','C900012112576','C900012112577','C900012112791','C900012112796'))));
+
+-- E4. struttura delle tre tabelle (coltype >= 256 = NOT NULL)
+SELECT t.tabname, c.colno, c.colname, MOD(c.coltype,256) AS tipo, c.collength,
+       CASE WHEN c.coltype >= 256 THEN 'NOT NULL' ELSE '' END AS obbligatoria
+  FROM systables t JOIN syscolumns c ON c.tabid = t.tabid
+ WHERE t.tabname IN ('ritiri','clienti','cen_anagrafica')
+ ORDER BY t.tabname, c.colno;
+
+-- E5. indici unici delle tre tabelle (per scegliere chiavi di prova libere in collaudo)
+SELECT t.tabname, i.idxname, i.idxtype, i.part1, i.part2, i.part3
+  FROM systables t JOIN sysindexes i ON i.tabid = t.tabid
+ WHERE t.tabname IN ('ritiri','clienti','cen_anagrafica') AND i.idxtype = 'U'
+ ORDER BY t.tabname;
