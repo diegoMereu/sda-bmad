@@ -110,12 +110,17 @@ VALUES ('Z9999900004', 'Z9999900003', '2', CURRENT YEAR TO SECOND - 5 UNITS MINU
 -- filiale esistente: scegliere un cod_fil e scriverlo al posto di <COD_FIL>
 SELECT FIRST 5 cod_fil, nome_fil, cap, localita, prov FROM net_filiali ORDER BY cod_fil;
 
--- incasso di prova (se id_incassato e' SERIAL, 0 = valore assegnato da Informix)
-INSERT INTO cco_incassato (id_incassato, id_filiale) VALUES (0, '<COD_FIL>');
-INSERT INTO cco_incassato (id_incassato, id_filiale) VALUES (0, '<COD_FIL>');
+-- incasso di prova. id_incassato NON e' seriale (con 0 va in duplicato): si usano i due valori dopo il
+-- massimo attuale. Scrivere MAX+1 al posto di <ID_INCASSATO_1> e MAX+2 al posto di <ID_INCASSATO_2>.
+SELECT MAX(id_incassato) FROM cco_incassato;
 
--- id assegnati: scriverli al posto di <ID_INCASSATO_1> e <ID_INCASSATO_2>
-SELECT FIRST 2 id_incassato FROM cco_incassato WHERE id_filiale = '<COD_FIL>' ORDER BY id_incassato DESC;
+-- se una prova precedente ha inserito la riga con id 0, controllarla: se e' quella di prova (solo
+-- id_filiale valorizzato), si puo' cancellare
+-- SELECT * FROM cco_incassato WHERE id_incassato = 0;
+-- DELETE FROM cco_incassato WHERE id_incassato = 0 AND id_filiale = '<COD_FIL>';
+
+INSERT INTO cco_incassato (id_incassato, id_filiale) VALUES (<ID_INCASSATO_1>, '<COD_FIL>');
+INSERT INTO cco_incassato (id_incassato, id_filiale) VALUES (<ID_INCASSATO_2>, '<COD_FIL>');
 
 INSERT INTO cco_anagrafica (id_ldv_pa, data_stampa, id_incassato, ragione_sociale, indirizzo, cap, localita, provincia)
 VALUES ('C900099910001', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, <ID_INCASSATO_1>,
