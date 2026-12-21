@@ -90,7 +90,7 @@ SELECT 0, 'VA', '002', c.id_cliente, '100', TODAY, '1400',
  WHERE c.codice_cliente = '999999990001';
 
 -- id_ritiro_ch come in produzione (l'id del ritiro in testo)
-UPDATE ritiri SET id_ritiro_ch = id_ritiro || '' WHERE cod_prenotaz = 'PRV138972001';
+UPDATE ritiri SET id_ritiro_ch = id_ritiro::VARCHAR(16) WHERE cod_prenotaz = 'PRV138972001';
 
 
 -- -----------------------------------------------------------------------------------------------------
@@ -103,11 +103,11 @@ INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro
        provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
        fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
        nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
-SELECT 'PA2026122199000000001', r.id_ritiro || '', 'VA', '002', 'XXX', NULL,
+SELECT 'PA2026122199000000001', r.id_ritiro::VARCHAR(16), 'VA', '002', 'XXX', NULL::INTEGER,
        'VIA', 'DELLE PROVE', '210400000', 'GERENZANO', 'VA', 'MITTENTE PROVA UNO SRL', 1, '',
-       1.00, TODAY, '1400', NULL, 'VIA', 'DEI COLLAUDI', '200980000', 'SESTO ULTERIANO',
+       1.00, TODAY, '1400', NULL::INTEGER, 'VIA', 'DEI COLLAUDI', '200980000', 'SESTO ULTERIANO',
        'MI', 'DESTINATARIO PROVA UNO SRL', 'C900099900001', '1', '1', '041', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
-       'M', ' ', '   ', '  ', NULL, NULL, '',
+       'M', ' ', '   ', '  ', NULL::VARCHAR(3), NULL::CHAR(1), '',
        'ITALIA', '', '', '200980000'
   FROM ritiri r WHERE r.cod_prenotaz = 'PRV138972001';
 
@@ -117,11 +117,11 @@ INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro
        provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
        fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
        nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
-SELECT 'PA2026122199000000002', r.id_ritiro || '', 'VA', '002', 'XXX', NULL,
+SELECT 'PA2026122199000000002', r.id_ritiro::VARCHAR(16), 'VA', '002', 'XXX', NULL::INTEGER,
        'N.D.', 'VIA DELLE PROVE', '210530000', 'CASTELLANZA', 'VA', 'MITTENTE PROVA DUE SRL', 1, '',
-       5.00, TODAY, '1400', NULL, 'VIA', 'DEI COLLAUDI', '961000000', 'SIRACUSA',
+       5.00, TODAY, '1400', NULL::INTEGER, 'VIA', 'DEI COLLAUDI', '961000000', 'SIRACUSA',
        'SR', 'DESTINATARIO PROVA DUE SRL', 'C900099900002', '2', '2', '042', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
-       'M', ' ', '   ', '  ', NULL, NULL, '',
+       'M', ' ', '   ', '  ', NULL::VARCHAR(3), NULL::CHAR(1), '',
        'ITALIA', '', '', '961000000'
   FROM ritiri r WHERE r.cod_prenotaz = 'PRV138972001';
 
@@ -131,11 +131,11 @@ INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro
        provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
        fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
        nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
-SELECT 'PA2026122199000000003', r.id_ritiro || '', 'VA', '002', 'XXX', NULL,
+SELECT 'PA2026122199000000003', r.id_ritiro::VARCHAR(16), 'VA', '002', 'XXX', NULL::INTEGER,
        'N.D.', 'VIA DELLE PROVE', '210400000', 'UBOLDO', 'VA', 'MITTENTE PROVA TRE SRL', 1, '',
-       0.20, TODAY, '1400', NULL, 'VIA', 'DEI COLLAUDI', '290150000', 'CASTEL SAN GIOVANNI',
+       0.20, TODAY, '1400', NULL::INTEGER, 'VIA', 'DEI COLLAUDI', '290150000', 'CASTEL SAN GIOVANNI',
        'PC', 'DESTINATARIO PROVA TRE SRL', 'C900099900003', '3', '3/T', '045', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
-       'M', ' ', '   ', '  ', NULL, NULL, '',
+       'M', ' ', '   ', '  ', NULL::VARCHAR(3), NULL::CHAR(1), '',
        'ITALIA', '', '', '290150000'
   FROM ritiri r WHERE r.cod_prenotaz = 'PRV138972001';
 
@@ -146,11 +146,11 @@ INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro
        provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
        fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
        nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
-SELECT 'PA2026122199000000004', r.id_ritiro || '', 'VA', '002', 'XXX', NULL,
+SELECT 'PA2026122199000000004', r.id_ritiro::VARCHAR(16), 'VA', '002', 'XXX', NULL::INTEGER,
        'N.D.', 'VIA DELLE PROVE', '211000000', 'VARESE', 'VA', 'MITTENTE PROVA QUATTRO SRL', 1, 'RITIRO C/O UFFICIO PROVE',
-       1.00, TODAY, '0900', NULL, 'N.D.', 'STRADA PROVINCIALE DEI COLLAUDI', '200630000', 'CERNUSCO SUL NAVIGLIO',
+       1.00, TODAY, '0900', NULL::INTEGER, 'N.D.', 'STRADA PROVINCIALE DEI COLLAUDI', '200630000', 'CERNUSCO SUL NAVIGLIO',
        'MI', 'DESTINATARIO PROVA QUATTRO SRL', 'C900099900004', '4', '4', '063', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
-       'M', ' ', '   ', '  ', NULL, NULL, 'RIF-PROVA-4',
+       'M', ' ', '   ', '  ', NULL::VARCHAR(3), NULL::CHAR(1), 'RIF-PROVA-4',
        'ITALIA', '', '', '200630000'
   FROM ritiri r WHERE r.cod_prenotaz = 'PRV138972001';
 
@@ -161,11 +161,11 @@ INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro
        provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
        fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
        nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
-SELECT 'PA2026122199000000005', r.id_ritiro || '', 'AN', '016', 'XXX', NULL,
+SELECT 'PA2026122199000000005', r.id_ritiro::VARCHAR(16), 'AN', '016', 'XXX', NULL::INTEGER,
        'STRADA PROVINCIALE', 'DELLE PROVE', '600190000', 'SENIGALLIA', 'AN', 'MITTENTE PROVA CINQUE SRL', 3, 'RESO PROVA',
-       20.00, TODAY, '1400', NULL, 'N.D.', 'DEI COLLAUDI SS 11', '200640000', 'GORGONZOLA',
+       20.00, TODAY, '1400', NULL::INTEGER, 'N.D.', 'DEI COLLAUDI SS 11', '200640000', 'GORGONZOLA',
        'MI', 'DESTINATARIO PROVA CINQUE SPA', 'C900099900005', '5/B', '.', '027', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
-       'M', ' ', '   ', '  ', NULL, NULL, '',
+       'M', ' ', '   ', '  ', NULL::VARCHAR(3), NULL::CHAR(1), '',
        'ITALIA', '', '', '200640000'
   FROM ritiri r WHERE r.cod_prenotaz = 'PRV138972001';
 
