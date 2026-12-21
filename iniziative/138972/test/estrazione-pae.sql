@@ -1,5 +1,5 @@
 -- =====================================================================================================
--- 138972 Dichiarato non standard - estrazione della fonte M (PAE) COME LA FA IL PRODUCER, da eseguire in
+-- 138972 Dichiarato non standard - estrazione delle righe originali della fonte M (PAE), con i filtri del producer, da eseguire in
 -- PRODUZIONE (sola lettura). Dai risultati si costruiscono le insert anonimizzate per il collaudo.
 -- Informix, SELECT semplici: esportare ogni risultato in CSV dal client (con dbaccess si puo' anteporre
 -- UNLOAD TO '<file>.unl' DELIMITER '|').
@@ -40,104 +40,49 @@ SELECT '+ cen_anagrafica', COUNT(*)
 
 
 -- -----------------------------------------------------------------------------------------------------
--- B. Estrazione del producer: la SELECT di fonte.pae.query della properties, con watermark = 2 giorni fa
---    e lotto di 5 righe. Sono le colonne del messaggio. Se esce vuota, allargare "2 UNITS DAY".
+-- B. Righe originali di stampa_ldv_pa (tutte le colonne, senza trasformazioni) con gli stessi filtri e
+--    join del producer: watermark = 2 giorni fa, 5 righe. Se esce vuota, allargare "2 UNITS DAY".
+--    Le colonne id_ritiro e i dati di b, c, d servono solo per capire il cliente: in collaudo la riga
+--    si aggancia a un ritiro esistente.
 -- -----------------------------------------------------------------------------------------------------
-SELECT FIRST 5 * FROM (
-  SELECT 'SDA_INT'                                   AS canale,
-         'PAE'                                       AS id_canale,
-         a.ldv                                       AS id_ldv,
-         TRIM(a.ldv)                                 AS chiave_sorgente,
-         ''                                          AS id_ldv_madre,
-         a.data_ins_dati                             AS data_ins,
-         'PORTO ASSEGNATO'                           AS cod_servizio,
-         CASE WHEN NVL(a.numero_colli,0) = 0 THEN 1 ELSE a.numero_colli END AS numero_colli,
-         NVL(a.peso,0)                               AS peso_colli,
-         ''                                          AS cod_tipo_pagamento,
-         'N'                                         AS is_ass_percentuale,
-         d.id_anagrafico                             AS id_anagrafico_cen,
-         CASE WHEN LENGTH(TRIM(d.partita_iva))    = 11 THEN TRIM(d.partita_iva)    ELSE '' END AS partita_iva,
-         CASE WHEN LENGTH(TRIM(d.codice_fiscale)) = 16 THEN TRIM(d.codice_fiscale) ELSE '' END AS codice_fiscale,
-         UPPER(REPLACE(TRIM(a.ragione_sociale_mitt),'`',''''))  AS mitt_intestatario,
-         UPPER(REPLACE(TRIM(a.ragione_sociale_mitt),'`',''''))  AS mitt_referente,
-         UPPER(REPLACE(TRIM(a.tipo_via_mitt)||' '||TRIM(a.indirizzo_mitt)||' '||TRIM(a.civico_mitt),'`','''')) AS mitt_indirizzo,
-         TRIM(SUBSTR(a.cap_mitt,1,5))                AS mitt_cap,
-         UPPER(REPLACE(TRIM(a.localita_mitt),'`',''''))         AS mitt_citta,
-         UPPER(REPLACE(TRIM(a.provincia_mitt),'XX',''))         AS mitt_provincia,
-         'IT'                                        AS mitt_nazione,
-         UPPER(REPLACE(TRIM(a.ragione_sociale_dest),'`',''''))  AS dest_intestatario,
-         UPPER(REPLACE(TRIM(a.ragione_sociale_dest),'`',''''))  AS dest_referente,
-         UPPER(REPLACE(TRIM(a.tipo_via_dest)||' '||TRIM(a.indirizzo_dest)||' '||TRIM(a.civico_dest),'`','''')) AS dest_indirizzo,
-         TRIM(SUBSTR(a.cap_dest,1,5))                AS dest_cap,
-         UPPER(REPLACE(TRIM(a.localita_dest),'`',''''))         AS dest_citta,
-         CASE WHEN LENGTH(REPLACE(TRIM(a.provincia_dest),'XX','')) > 2 THEN ''
-              ELSE UPPER(REPLACE(TRIM(a.provincia_dest),'XX','')) END AS dest_provincia,
-         'IT'                                        AS dest_nazione,
-         ''                                          AS note
+SELECT FIRST 5 a.*
   FROM stampa_ldv_pa a
   JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
   JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
   JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
-  WHERE a.data_ins_dati >  CURRENT - 2 UNITS DAY
-    AND a.data_ins_dati <= CURRENT - 1 UNITS MINUTE
-    AND NVL(TRIM(a.id_ritiro),'') <> ''
-    AND isnumber(TRIM(a.id_ritiro)) = 0
+ WHERE a.data_ins_dati >  CURRENT - 2 UNITS DAY
+   AND a.data_ins_dati <= CURRENT - 1 UNITS MINUTE
+   AND NVL(TRIM(a.id_ritiro),'') <> ''
+   AND isnumber(TRIM(a.id_ritiro)) = 0
+ ORDER BY a.data_ins_dati;
 
-  UNION ALL
 
-  SELECT 'SDA_INT'                                   AS canale,
-         'PAE'                                       AS id_canale,
-         s.sticker                                   AS id_ldv,
-         TRIM(a.ldv) || '+' || TRIM(s.sticker)       AS chiave_sorgente,
-         a.ldv                                       AS id_ldv_madre,
-         a.data_ins_dati                             AS data_ins,
-         'PORTO ASSEGNATO'                           AS cod_servizio,
-         CASE WHEN NVL(a.numero_colli,0) = 0 THEN 1 ELSE a.numero_colli END AS numero_colli,
-         NVL(a.peso,0)                               AS peso_colli,
-         ''                                          AS cod_tipo_pagamento,
-         'N'                                         AS is_ass_percentuale,
-         d.id_anagrafico                             AS id_anagrafico_cen,
-         CASE WHEN LENGTH(TRIM(d.partita_iva))    = 11 THEN TRIM(d.partita_iva)    ELSE '' END AS partita_iva,
-         CASE WHEN LENGTH(TRIM(d.codice_fiscale)) = 16 THEN TRIM(d.codice_fiscale) ELSE '' END AS codice_fiscale,
-         UPPER(REPLACE(TRIM(a.ragione_sociale_mitt),'`',''''))  AS mitt_intestatario,
-         UPPER(REPLACE(TRIM(a.ragione_sociale_mitt),'`',''''))  AS mitt_referente,
-         UPPER(REPLACE(TRIM(a.tipo_via_mitt)||' '||TRIM(a.indirizzo_mitt)||' '||TRIM(a.civico_mitt),'`','''')) AS mitt_indirizzo,
-         TRIM(SUBSTR(a.cap_mitt,1,5))                AS mitt_cap,
-         UPPER(REPLACE(TRIM(a.localita_mitt),'`',''''))         AS mitt_citta,
-         UPPER(REPLACE(TRIM(a.provincia_mitt),'XX',''))         AS mitt_provincia,
-         'IT'                                        AS mitt_nazione,
-         UPPER(REPLACE(TRIM(a.ragione_sociale_dest),'`',''''))  AS dest_intestatario,
-         UPPER(REPLACE(TRIM(a.ragione_sociale_dest),'`',''''))  AS dest_referente,
-         UPPER(REPLACE(TRIM(a.tipo_via_dest)||' '||TRIM(a.indirizzo_dest)||' '||TRIM(a.civico_dest),'`','''')) AS dest_indirizzo,
-         TRIM(SUBSTR(a.cap_dest,1,5))                AS dest_cap,
-         UPPER(REPLACE(TRIM(a.localita_dest),'`',''''))         AS dest_citta,
-         CASE WHEN LENGTH(REPLACE(TRIM(a.provincia_dest),'XX','')) > 2 THEN ''
-              ELSE UPPER(REPLACE(TRIM(a.provincia_dest),'XX','')) END AS dest_provincia,
-         'IT'                                        AS dest_nazione,
-         ''                                          AS note
+-- -----------------------------------------------------------------------------------------------------
+-- C. Madri con sticker: righe originali di stampa_ldv_pa e di stampa_ldv_pa_sticker, stessi filtri,
+--    al massimo 3 madri. FIRST non si usa nelle subquery Informix: prima una tabella temporanea
+--    (eseguire le tre istruzioni nella stessa sessione).
+-- -----------------------------------------------------------------------------------------------------
+SELECT FIRST 3 a.ldv
   FROM stampa_ldv_pa a
-  JOIN stampa_ldv_pa_sticker s ON s.ldv = a.ldv AND NVL(s.sticker,'') <> ''
   JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
   JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
   JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
-  WHERE a.data_ins_dati >  CURRENT - 2 UNITS DAY
-    AND a.data_ins_dati <= CURRENT - 1 UNITS MINUTE
-    AND NVL(TRIM(a.id_ritiro),'') <> ''
-    AND isnumber(TRIM(a.id_ritiro)) = 0
+ WHERE a.data_ins_dati >  CURRENT - 7 UNITS DAY
+   AND a.data_ins_dati <= CURRENT - 1 UNITS MINUTE
+   AND NVL(TRIM(a.id_ritiro),'') <> ''
+   AND isnumber(TRIM(a.id_ritiro)) = 0
+   AND EXISTS (SELECT 'x' FROM stampa_ldv_pa_sticker x WHERE x.ldv = a.ldv AND NVL(x.sticker,'') <> '')
+  INTO TEMP t_madri_pae WITH NO LOG;
 
-) t
-ORDER BY data_ins;
+-- C1. righe madri (originali)
+SELECT a.* FROM stampa_ldv_pa a WHERE a.ldv IN (SELECT ldv FROM t_madri_pae);
 
-
--- -----------------------------------------------------------------------------------------------------
--- C. Righe complete delle stesse LDV (tutte le colonne, servono per le insert). Mettere al posto di
---    <LDV_...> gli id_ldv della B (per uno sticker usare la sua id_ldv_madre).
--- -----------------------------------------------------------------------------------------------------
-SELECT a.* FROM stampa_ldv_pa a
- WHERE a.ldv IN ('<LDV_1>', '<LDV_2>', '<LDV_3>');
-
+-- C2. sticker delle madri (originali)
 SELECT s.* FROM stampa_ldv_pa_sticker s
- WHERE s.ldv IN ('<LDV_1>', '<LDV_2>', '<LDV_3>');
+ WHERE s.ldv IN (SELECT ldv FROM t_madri_pae) AND NVL(s.sticker,'') <> ''
+ ORDER BY s.ldv;
+
+DROP TABLE t_madri_pae;
 
 
 -- -----------------------------------------------------------------------------------------------------
