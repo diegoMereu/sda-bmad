@@ -1,136 +1,173 @@
 -- =====================================================================================================
--- 138972 Dichiarato non standard - prova in collaudo della fonte M (id_canale PAE, porto assegnato ERMES)
--- Informix di COLLAUDO. Da eseguire a passi, nell'ordine, con dbaccess o un client SQL.
+-- 138972 Dichiarato non standard - prova in COLLAUDO della fonte M (id_canale PAE, porto assegnato ERMES)
+-- Informix di COLLAUDO (questo script SCRIVE: non eseguirlo in produzione).
 --
--- Dati anonimizzati, ricavati dal messaggio di prova del 21/12/2026: ragioni sociali e vie inventate.
--- CAP e localita' sono veri (servono a filiale di consegna e matrice_n): mittente 07041 FERTILIA,
--- destinatario 09030 ELMAS (filiale CA). Peso 2,00 kg, 1 collo.
+-- Righe costruite dalle estrazioni di produzione del 21/12/2026 (estrazione-pae.sql), con la struttura
+-- reale di stampa_ldv_pa (41 colonne). Anonimizzate: ragioni sociali, vie, civici, note e riferimento
+-- cliente sono inventati. CAP e localita' sono veri (servono a filiale e matrice_n), nel formato della
+-- tabella (CAP + 0000). Gli id_indirizzo di produzione sono NULL (non letti dal producer).
 --
--- La DDL di stampa_ldv_pa non e' nel repo: la riga nuova si ottiene copiando una riga gia' presente
--- (passo 2), cosi' le colonne obbligatorie che non conosciamo restano valorizzate. Si cambiano solo le
--- colonne che la SELECT del producer legge.
---
--- Cliente pagante: arriva dal ritiro della riga copiata (ritiri.id_cliente_pa -> clienti -> cen_anagrafica).
--- Nessun dato anagrafico viene inserito.
---
--- LDV di prova: C900011022412. Se il passo 1b la trova gia', sostituirla OVUNQUE in questo file con
--- un'altra LDV libera (stessa lunghezza, prefisso C). La C900011022411 e' gia' stata usata il 21/12.
+-- Contenuto:
+--   4 LDV senza sticker  C900099900001 ... C900099900004
+--   1 LDV madre          C900099900005 (3 colli) con 2 sticker 999000001, 999000002
+--   -> 7 messaggi attesi su preadvising.pre-enrichment (madre + 2 sticker come eventi separati)
+-- Se il passo 1 trova LDV o id gia' presenti, cambiarli ovunque in questo file.
 -- =====================================================================================================
 
 
 -- -----------------------------------------------------------------------------------------------------
--- 1. Controlli preliminari (sola lettura)
+-- 1. Controlli preliminari (lettura)
 -- -----------------------------------------------------------------------------------------------------
 
--- 1a. Watermark della fonte M: deve esistere. Il valore deve essere precedente all'ora dell'insert,
---     altrimenti la riga non viene letta (il producer legge data_ins_dati > watermark).
-SELECT classe, chiave, valore
-  FROM properties_pt_online
- WHERE area = 'preadvising' AND classe = 'INT_STAMPA_LDV_PA';
+-- 1a. LDV, sticker e id di prova liberi (nessuna riga attesa)
+SELECT ldv FROM stampa_ldv_pa WHERE ldv LIKE 'C9000999000%';
+SELECT id_stampaldvpa FROM stampa_ldv_pa WHERE id_stampaldvpa LIKE 'PA2026122199%';
+SELECT sticker FROM stampa_ldv_pa_sticker WHERE ldv = 'C900099900005' OR sticker IN ('999000001','999000002');
 
--- 1b. La LDV di prova non deve esistere (nessuna riga attesa in entrambe).
-SELECT ldv FROM stampa_ldv_pa         WHERE ldv     = 'C900011022412';
-SELECT ldv FROM stampa_ldv_pa_sticker WHERE sticker = 'C900011022412';
-
--- 1c. Riga modello: una riga esistente con id_ritiro numerico, ritiro e cliente pagante risolti e
---     cliente NON in blocco (con il blocco il producer sostituisce gli indirizzi). Prenderne una e
---     scriverne la ldv al posto di <LDV_MODELLO> nel passo 2.
-SELECT FIRST 5 a.ldv, a.id_ritiro, a.data_ins_dati, d.id_anagrafico
-  FROM stampa_ldv_pa a
-  JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
+-- 1b. Ritiro di collaudo a cui agganciare le righe: id numerico, cliente pagante risolto e non in blocco.
+--     Scriverne l'id al posto di <ID_RITIRO> nel passo 2 (tutte le occorrenze).
+SELECT FIRST 5 b.id_ritiro, b.id_cliente_pa, d.id_anagrafico
+  FROM ritiri b
   JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
   JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
- WHERE NVL(TRIM(a.id_ritiro),'') <> ''
-   AND isnumber(TRIM(a.id_ritiro)) = 0
-   AND NOT EXISTS (SELECT 'x' FROM stampa_ldv_pa_sticker s WHERE s.ldv = a.ldv)
+ WHERE isnumber(TRIM(b.id_ritiro || '')) = 0
    AND NOT EXISTS (SELECT 'x' FROM cen_blocchi_cliente_attivi k
                     WHERE k.id_anagrafico = d.id_anagrafico AND k.data_a IS NULL AND k.id_livello = '001')
- ORDER BY a.data_ins_dati DESC;
+ ORDER BY b.id_ritiro DESC;
 
-
--- 1d. Colonne seriali di stampa_ldv_pa (6 = SERIAL, 18 = SERIAL8, 53 = BIGSERIAL). Se ne esce una,
---     nel passo 2 aggiungere all'UPDATE "<colonna> = 0": Informix assegna il valore nuovo all'insert,
---     altrimenti la copia duplica quello della riga modello.
-SELECT c.colname, MOD(c.coltype,256) AS tipo
-  FROM systables t JOIN syscolumns c ON c.tabid = t.tabid
- WHERE t.tabname = 'stampa_ldv_pa' AND MOD(c.coltype,256) IN (6,18,53);
+-- 1c. Watermark della fonte M: deve esistere ed essere precedente all'ora dell'insert (passo 3)
+SELECT classe, chiave, valore FROM properties_pt_online
+ WHERE area = 'preadvising' AND classe = 'INT_STAMPA_LDV_PA';
 
 
 -- -----------------------------------------------------------------------------------------------------
--- 2. Inserimento della LDV di prova (copia della riga modello con i dati anonimizzati)
+-- 2. Inserimento (data_ins_dati = 5 minuti fa: il producer legge fino a CURRENT - 1 minuto)
 -- -----------------------------------------------------------------------------------------------------
 
-SELECT * FROM stampa_ldv_pa WHERE ldv = '<LDV_MODELLO>' INTO TEMP t_prova_pae WITH NO LOG;
+INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro, id_status, id_indirizzo_mitt,
+       tipo_via_mitt, indirizzo_mitt, cap_mitt, localita_mitt, provincia_mitt, ragione_sociale_mitt, numero_colli, note,
+       peso, data_ritiro, ora_ritiro, id_indirizzo_p, tipo_via_dest, indirizzo_dest, cap_dest, localita_dest,
+       provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
+       fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
+       nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
+VALUES ('PA2026122199000000001', '<ID_RITIRO>', 'VA', '002', 'XXX', NULL,
+       'VIA', 'DELLE PROVE', '210400000', 'GERENZANO', 'VA', 'MITTENTE PROVA UNO SRL', 1, '',
+       1.00, TODAY, '1400', NULL, 'VIA', 'DEI COLLAUDI', '200980000', 'SESTO ULTERIANO',
+       'MI', 'DESTINATARIO PROVA UNO SRL', 'C900099900001', '1', '1', '041', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
+       'M', ' ', '   ', '  ', NULL, NULL, '',
+       'ITALIA', '', '', '200980000');
 
--- deve aggiornare esattamente 1 riga
-UPDATE t_prova_pae SET
-       ldv                  = 'C900011022412',
-       data_ins_dati        = CURRENT YEAR TO SECOND - 5 UNITS MINUTE,  -- il producer legge fino a CURRENT - 1 minuto
-       numero_colli         = 1,
-       peso                 = 2.00,
-       ragione_sociale_mitt = 'MITTENTE PROVA INTEGRAZIONI SRL',
-       tipo_via_mitt        = 'VIA',
-       indirizzo_mitt       = 'DELLE PROVE',
-       civico_mitt          = '1',
-       cap_mitt             = '07041',
-       localita_mitt        = 'FERTILIA',
-       provincia_mitt       = 'SS',
-       ragione_sociale_dest = 'DESTINATARIO PROVA INTEGRAZIONI SRL',
-       tipo_via_dest        = 'VIA',
-       indirizzo_dest       = 'DEI COLLAUDI',
-       civico_dest          = '2',
-       cap_dest             = '09030',
-       localita_dest        = 'ELMAS',
-       provincia_dest       = 'CA';
+INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro, id_status, id_indirizzo_mitt,
+       tipo_via_mitt, indirizzo_mitt, cap_mitt, localita_mitt, provincia_mitt, ragione_sociale_mitt, numero_colli, note,
+       peso, data_ritiro, ora_ritiro, id_indirizzo_p, tipo_via_dest, indirizzo_dest, cap_dest, localita_dest,
+       provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
+       fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
+       nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
+VALUES ('PA2026122199000000002', '<ID_RITIRO>', 'VA', '002', 'XXX', NULL,
+       'N.D.', 'VIA DELLE PROVE', '210530000', 'CASTELLANZA', 'VA', 'MITTENTE PROVA DUE SRL', 1, '',
+       5.00, TODAY, '1400', NULL, 'VIA', 'DEI COLLAUDI', '961000000', 'SIRACUSA',
+       'SR', 'DESTINATARIO PROVA DUE SRL', 'C900099900002', '2', '2', '042', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
+       'M', ' ', '   ', '  ', NULL, NULL, '',
+       'ITALIA', '', '', '961000000');
 
-INSERT INTO stampa_ldv_pa SELECT * FROM t_prova_pae;
-DROP TABLE t_prova_pae;
+INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro, id_status, id_indirizzo_mitt,
+       tipo_via_mitt, indirizzo_mitt, cap_mitt, localita_mitt, provincia_mitt, ragione_sociale_mitt, numero_colli, note,
+       peso, data_ritiro, ora_ritiro, id_indirizzo_p, tipo_via_dest, indirizzo_dest, cap_dest, localita_dest,
+       provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
+       fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
+       nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
+VALUES ('PA2026122199000000003', '<ID_RITIRO>', 'VA', '002', 'XXX', NULL,
+       'N.D.', 'VIA DELLE PROVE', '210400000', 'UBOLDO', 'VA', 'MITTENTE PROVA TRE SRL', 1, '',
+       0.20, TODAY, '1400', NULL, 'VIA', 'DEI COLLAUDI', '290150000', 'CASTEL SAN GIOVANNI',
+       'PC', 'DESTINATARIO PROVA TRE SRL', 'C900099900003', '3', '3/T', '045', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
+       'M', ' ', '   ', '  ', NULL, NULL, '',
+       'ITALIA', '', '', '290150000');
+
+-- con nota (diventa nota di consegna; prefisso CCR - se il cliente del ritiro e' CCR)
+INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro, id_status, id_indirizzo_mitt,
+       tipo_via_mitt, indirizzo_mitt, cap_mitt, localita_mitt, provincia_mitt, ragione_sociale_mitt, numero_colli, note,
+       peso, data_ritiro, ora_ritiro, id_indirizzo_p, tipo_via_dest, indirizzo_dest, cap_dest, localita_dest,
+       provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
+       fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
+       nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
+VALUES ('PA2026122199000000004', '<ID_RITIRO>', 'VA', '002', 'XXX', NULL,
+       'N.D.', 'VIA DELLE PROVE', '211000000', 'VARESE', 'VA', 'MITTENTE PROVA QUATTRO SRL', 1, 'RITIRO C/O UFFICIO PROVE',
+       1.00, TODAY, '0900', NULL, 'N.D.', 'STRADA PROVINCIALE DEI COLLAUDI', '200630000', 'CERNUSCO SUL NAVIGLIO',
+       'MI', 'DESTINATARIO PROVA QUATTRO SRL', 'C900099900004', '4', '4', '063', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
+       'M', ' ', '   ', '  ', NULL, NULL, 'RIF-PROVA-4',
+       'ITALIA', '', '', '200630000');
+
+-- madre con sticker (reso), 3 colli
+INSERT INTO stampa_ldv_pa (id_stampaldvpa, id_ritiro, id_filiale, id_tipo_ritiro, id_status, id_indirizzo_mitt,
+       tipo_via_mitt, indirizzo_mitt, cap_mitt, localita_mitt, provincia_mitt, ragione_sociale_mitt, numero_colli, note,
+       peso, data_ritiro, ora_ritiro, id_indirizzo_p, tipo_via_dest, indirizzo_dest, cap_dest, localita_dest,
+       provincia_dest, ragione_sociale_dest, ldv, civico_mitt, civico_dest, codice_giro, data_ins_dati, id_operatore,
+       fascia_oraria, flag_ins_manuale, status_giustificativo, flag_pa_occasionale, barcode, checkdigit, rif_cliente,
+       nazione_dest, cod_giro, id_fil_dest, cap_dest_print)
+VALUES ('PA2026122199000000005', '<ID_RITIRO>', 'AN', '016', 'XXX', NULL,
+       'STRADA PROVINCIALE', 'DELLE PROVE', '600190000', 'SENIGALLIA', 'AN', 'MITTENTE PROVA CINQUE SRL', 3, 'RESO PROVA',
+       20.00, TODAY, '1400', NULL, 'N.D.', 'DEI COLLAUDI SS 11', '200640000', 'GORGONZOLA',
+       'MI', 'DESTINATARIO PROVA CINQUE SPA', 'C900099900005', '5/B', '.', '027', CURRENT YEAR TO SECOND - 5 UNITS MINUTE, 0,
+       'M', ' ', '   ', '  ', NULL, NULL, '',
+       'ITALIA', '', '', '200640000');
+
+-- sticker della madre (id SERIAL8: 0 = valore assegnato da Informix)
+INSERT INTO stampa_ldv_pa_sticker (id, ldv, sticker) VALUES (0, 'C900099900005', '999000001');
+INSERT INTO stampa_ldv_pa_sticker (id, ldv, sticker) VALUES (0, 'C900099900005', '999000002');
 
 
 -- -----------------------------------------------------------------------------------------------------
--- 3. Watermark (solo se il passo 1a non ha trovato la riga, o se il valore e' successivo all'insert)
+-- 3. Watermark (solo se 1c non ha trovato la riga o il valore e' successivo all'insert)
 -- -----------------------------------------------------------------------------------------------------
 
--- 3a. Riga mancante:
+-- riga mancante:
 -- INSERT INTO properties_pt_online (id, area, classe, chiave, valore)
 -- VALUES (0, 'preadvising', 'INT_STAMPA_LDV_PA', 'data_ins', TO_CHAR(CURRENT YEAR TO SECOND - 10 UNITS MINUTE, '%Y-%m-%d %H:%M:%S'));
 
--- 3b. Riga presente ma con valore successivo all'insert:
+-- valore successivo all'insert:
 -- UPDATE properties_pt_online
 --    SET valore = TO_CHAR(CURRENT YEAR TO SECOND - 10 UNITS MINUTE, '%Y-%m-%d %H:%M:%S')
 --  WHERE area = 'preadvising' AND classe = 'INT_STAMPA_LDV_PA' AND chiave = 'data_ins';
 
 
 -- -----------------------------------------------------------------------------------------------------
--- 4. Verifica: la riga deve uscire dalla SELECT della fonte M (stessa logica del producer)
+-- 4. Verifica: le righe escono dalla SELECT della fonte M (attese 7: 5 righe + 2 sticker)
 -- -----------------------------------------------------------------------------------------------------
 
-SELECT a.ldv, a.data_ins_dati, a.numero_colli, a.peso, d.id_anagrafico AS id_anagrafico_cen,
-       a.cap_mitt, a.localita_mitt, a.cap_dest, a.localita_dest
+SELECT a.ldv AS id_ldv, '' AS id_ldv_madre, a.data_ins_dati, d.id_anagrafico
   FROM stampa_ldv_pa a
   JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
   JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
   JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
- WHERE a.ldv = 'C900011022412'
+ WHERE a.ldv LIKE 'C9000999000%'
    AND a.data_ins_dati <= CURRENT - 1 UNITS MINUTE
-   AND NVL(TRIM(a.id_ritiro),'') <> ''
+   AND isnumber(TRIM(a.id_ritiro)) = 0
+UNION ALL
+SELECT s.sticker, a.ldv, a.data_ins_dati, d.id_anagrafico
+  FROM stampa_ldv_pa a
+  JOIN stampa_ldv_pa_sticker s ON s.ldv = a.ldv AND NVL(s.sticker,'') <> ''
+  JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
+  JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
+  JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
+ WHERE a.ldv LIKE 'C9000999000%'
+   AND a.data_ins_dati <= CURRENT - 1 UNITS MINUTE
    AND isnumber(TRIM(a.id_ritiro)) = 0;
 
--- Poi lanciare il producer con la properties di collaudo (fonti=pae basta per la prova; con
--- producer.send.enabled=false il JSON va solo nel log). Lungo la catena si cerca la LDV C900011022412:
--- validatore (flusso TFI) -> ce-dichiarato-ldv (semplificato integrazioni) -> orchestratore ->
--- smistatore -> preadvising.completed.integrazioni e palmari PSDA-20-04.SDA.EVENTTT.ANALDV
--- -> consumer-sew_sped-integr -> sew_spedizioni_integrazioni.
+-- Poi giro del producer (fonti con pae). Lungo la catena: validatore (flusso TFI) -> ce-dichiarato-ldv
+-- (semplificato integrazioni) -> orchestratore -> smistatore -> preadvising.completed.integrazioni e palmari
+-- PSDA-20-04.SDA.EVENTTT.ANALDV -> consumer-sew_sped-integr -> sew_spedizioni_integrazioni.
 
--- Dopo il giro: il watermark e' avanzato e la riga e' in sew_spedizioni_integrazioni.
+-- Dopo il giro
 SELECT classe, valore FROM properties_pt_online WHERE area = 'preadvising' AND classe = 'INT_STAMPA_LDV_PA';
-SELECT id_ldv, id_canale, cod_servizio, id_fil_dest, data_ins_integr
-  FROM sew_spedizioni_integrazioni WHERE id_ldv = 'C900011022412';
+SELECT id_ldv, id_ldv_madre, id_canale, cod_servizio, id_fil_dest, data_ins_integr
+  FROM sew_spedizioni_integrazioni
+ WHERE id_ldv LIKE 'C9000999000%' OR id_ldv IN ('999000001','999000002');
 
 
 -- -----------------------------------------------------------------------------------------------------
 -- 5. Pulizia a fine prova (facoltativa)
 -- -----------------------------------------------------------------------------------------------------
 
--- DELETE FROM sew_spedizioni_integrazioni WHERE id_ldv = 'C900011022412';
--- DELETE FROM stampa_ldv_pa               WHERE ldv    = 'C900011022412';
+-- DELETE FROM sew_spedizioni_integrazioni WHERE id_ldv LIKE 'C9000999000%' OR id_ldv IN ('999000001','999000002');
+-- DELETE FROM stampa_ldv_pa_sticker       WHERE ldv = 'C900099900005';
+-- DELETE FROM stampa_ldv_pa               WHERE ldv LIKE 'C9000999000%';
