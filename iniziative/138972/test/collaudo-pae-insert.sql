@@ -48,6 +48,14 @@ SELECT FIRST 5 a.ldv, a.id_ritiro, a.data_ins_dati, d.id_anagrafico
  ORDER BY a.data_ins_dati DESC;
 
 
+-- 1d. Colonne seriali di stampa_ldv_pa (6 = SERIAL, 18 = SERIAL8, 53 = BIGSERIAL). Se ne esce una,
+--     nel passo 2 aggiungere all'UPDATE "<colonna> = 0": Informix assegna il valore nuovo all'insert,
+--     altrimenti la copia duplica quello della riga modello.
+SELECT c.colname, MOD(c.coltype,256) AS tipo
+  FROM systables t JOIN syscolumns c ON c.tabid = t.tabid
+ WHERE t.tabname = 'stampa_ldv_pa' AND MOD(c.coltype,256) IN (6,18,53);
+
+
 -- -----------------------------------------------------------------------------------------------------
 -- 2. Inserimento della LDV di prova (copia della riga modello con i dati anonimizzati)
 -- -----------------------------------------------------------------------------------------------------
