@@ -1,4 +1,5 @@
 # estrazioni di produzione (dati reali): mai versionate
 SELECT_*
+*_20[0-9][0-9][0-9][0-9][0-9][0-9]*.sql
 *.csv
 *.unl
