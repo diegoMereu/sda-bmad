@@ -764,7 +764,7 @@ La regola "Canale non valido" di `dominio-rules.drl` non si applica, perché il 
 | Servizio | Modifica | Dove |
 |---|---|---|
 | `ce-event-handler-monitoring` | `MONITORING_FILTRO_CANALE_ALLOWED` += `SDA_INT`, altrimenti gli eventi di queste fonti non compaiono nel monitoraggio | values `.helm`, svil, coll; default in `application.yaml` r.52 |
-| `ce-dichiarato-ldv` | Aggiungere `SDA_INT` a `isPreadvisingPortali`, accanto a `MYSDA`, `SDA_WS`, `INVIO_WEB` (oggi costanti nel codice). Così l'LDV fornita segue `processEventoSemplificato` | `kafka/consumer/KafkaConsumer.java` r.36-39, 233-240 |
+| `ce-dichiarato-ldv` | Processo dedicato **semplificato integrazioni** (`processEventoSemplificatoIntegrazioni`, canali in `DICHIARATO_CANALI_SEMPLIFICATO_INTEGRAZIONI`, default `SDA_INT`), separato dal semplificato dei portali che resta invariato. Senza postazione: prodotto da `prodotto-by-ldv`, vendita da `vendite/by-ldv`, conto contrattuale, filiale e data prevista, come `Db_Id_Prodotto`/`db_CercaVendita` delle procedure; il codice servizio della fonte resta. Nato dal collaudo del 21/12/2026: il semplificato falliva con `id_postazione` vuoto (PA-4) | `kafka/consumer/KafkaConsumer.java` r.36-39, 233-240 |
 | `ce-dichiarato-ldv` | `CANALI_TFI` += `SDA_INT` (tag delle metriche) | `util/TraceUtil.java` r.417 |
 | orchestratore | Passi del canale: `azioni.mappings.SDA_INT` con `check-ldv` e `normalizzazione`, come IS | `application.yaml` r.65-99 |
 | orchestratore | `CANALI_TFI` += `SDA_INT` (tag delle metriche) | `OrchestratoreService.java` r.825 |
