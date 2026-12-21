@@ -718,6 +718,7 @@ LEFT OUTER JOIN ( indirizzi di
              ON di.id_indirizzo = r.id_indirizzo_p
 WHERE EXTEND(r.data_ritiro, YEAR TO SECOND) > ${watermark}
   AND r.data_ritiro <= TODAY - 1 UNITS DAY
+  AND CURRENT >= EXTEND(TODAY, YEAR TO SECOND) + 5 UNITS HOUR
   AND r.id_tipo_ritiro IN ('002','051','014','015','016','041','047','053')
   AND r.id_status   = '100'
   AND r.flag_attivo = 'S'

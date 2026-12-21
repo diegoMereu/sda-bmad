@@ -158,7 +158,7 @@
 
   <div class="step s-mod"><span class="tag t-mod">MODIFICA</span>
     <b>orchestratore + ce-dichiarato-ldv</b>
-    <div class="what">Passi del canale come IS (check-ldv + normalizzazione). LDV già esistente: percorso semplificato.</div>
+    <div class="what">Passi del canale come IS (check-ldv + normalizzazione). ce-dichiarato-ldv: processo dedicato <b>semplificato integrazioni</b>, senza postazione; il semplificato dei portali resta invariato.</div>
   </div>
   <div class="down"></div>
 
@@ -176,7 +176,7 @@
   <div class="split">
     <div>
       <div class="step s-nuovo s-topic"><span class="tag t-nuovo">NUOVO TOPIC</span>
-        <b>preadvising.completed.sda.integrazioni</b>
+        <b>preadvising.completed.integrazioni</b>
       </div>
       <div style="display:flex;justify-content:center"><div class="down"></div></div>
       <div class="step s-nuovo"><span class="tag t-nuovo">NUOVO MODULO</span>
@@ -244,13 +244,13 @@
 <table>
   <tr><th style="width:24%">Componente</th><th style="width:12%">Tipo</th><th>Cosa si fa</th></tr>
   <tr><td><b>producer-sew-sped-integr</b></td><td><span class="tag t-nuovo">NUOVO MODULO</span></td>
-      <td>Nello stesso repository di <code>producer-sew-sped</code>, che resta intatto · 4 SELECT in properties (2 file: B/C/M e N) · watermark che avanza solo con invii confermati · blocco cliente (M) · note CCR</td></tr>
+      <td>Nello stesso repository di <code>producer-sew-sped</code>, che resta intatto · 4 SELECT in un'unica properties (<code>fonti=ups,ram,pae,pac</code>; N solo dalle 05:00) · watermark che avanza solo con invii confermati · blocco cliente (M) · note CCR</td></tr>
   <tr><td><b>validatore</b></td><td><span class="tag t-mod">MODIFICA</span></td><td><code>SDA_INT</code> sul flusso semplificato TFI · <code>SDA_INT</code> nei canali con peso in kg</td></tr>
-  <tr><td><b>ce-dichiarato-ldv</b></td><td><span class="tag t-mod">MODIFICA</span></td><td><code>SDA_INT</code> nel percorso semplificato · tag delle metriche</td></tr>
+  <tr><td><b>ce-dichiarato-ldv</b></td><td><span class="tag t-mod">MODIFICA</span></td><td>Processo dedicato <b>semplificato integrazioni</b> per <code>SDA_INT</code>, separato dal semplificato dei portali (MYSDA, SDA_WS, INVIO_WEB) che resta invariato · senza postazione: prodotto da <code>prodotto-by-ldv</code>, vendita da <code>vendite/by-ldv</code>, conto contrattuale, filiale e data prevista; il codice servizio della fonte resta · tag delle metriche</td></tr>
   <tr><td><b>orchestratore</b></td><td><span class="tag t-mod">CONFIG</span></td><td>Passi per <code>SDA_INT</code> = check-ldv + normalizzazione · tag delle metriche</td></tr>
   <tr><td><b>smistatore</b></td><td><span class="tag t-mod">MODIFICA</span></td><td>Nuova azione verso il topic integrazioni · <code>SDA_INT</code> in <code>CANALI_SDA</code> (mappatura palmari) ma <b>non</b> in <code>CANALI_BS_PALMARI</code></td></tr>
   <tr><td><b>monitoraggio</b></td><td><span class="tag t-mod">CONFIG</span></td><td><code>SDA_INT</code> nei canali ammessi</td></tr>
-  <tr><td><b>Kafka</b></td><td><span class="tag t-nuovo">NUOVO</span></td><td>Topic <code>preadvising.completed.sda.integrazioni</code> (svil, collaudo, produzione)</td></tr>
+  <tr><td><b>Kafka</b></td><td><span class="tag t-nuovo">NUOVO</span></td><td>Topic <code>preadvising.completed.integrazioni</code> (svil, collaudo, produzione)</td></tr>
   <tr><td><b>consumer-sew_sped-integr</b></td><td><span class="tag t-nuovo">NUOVO MODULO</span></td><td>Nello stesso repository di <code>consumer-sew_sped</code>, che resta intatto · scrive solo <code>sew_spedizioni_integrazioni</code> · riusa la logica di giro, filiale e pulizia dei testi</td></tr>
   <tr><td><b>Informix</b></td><td><span class="tag t-nuovo">NUOVO</span></td><td>Tabella <code>sew_spedizioni_integrazioni</code> · 4 righe di watermark iniziale in <code>properties_pt_online</code></td></tr>
 </table>
@@ -749,7 +749,7 @@ ORDER BY a.data_stampa</pre></details>
 ) t
 ORDER BY data_ins</pre></details>
 <details><summary><b>N · Porto assegnato cartaceo</b> &nbsp;<span class="code">classe watermark INT_RITIRI_PAC</span> &nbsp;watermark su <code>ritiri.data_ritiro (giorno)</code></summary>
-<p style="font-size:13px;margin:8px 0">producer-sew-sped-integr-pac.xml, fonte <code>pac</code>, nessun limite, una volta al giorno dalle 05:00. <code>${watermark}</code> diventa un parametro legato al valore letto; <code>${limite}</code> il numero di righe del lotto.</p>
+<p style="font-size:13px;margin:8px 0">Stessa properties <code>producer-sew-sped-integr.xml</code>, fonte <code>pac</code>, nessun limite: la SELECT legge giorni chiusi (fino a D-1) e solo dalle 05:00 (<code>CURRENT &gt;= oggi 05:00</code>), quindi trova righe una volta al giorno. <code>${watermark}</code> diventa un parametro legato al valore letto; <code>${limite}</code> il numero di righe del lotto.</p>
 <pre class="sql">SELECT &#x27;SDA_INT&#x27;                                      AS canale,
        &#x27;PAC&#x27;                                          AS id_canale,
        sp.lettera_di_vettura                          AS id_ldv,
@@ -800,6 +800,7 @@ LEFT OUTER JOIN ( indirizzi di
              ON di.id_indirizzo = r.id_indirizzo_p
 WHERE EXTEND(r.data_ritiro, YEAR TO SECOND) &gt; ${watermark}
   AND r.data_ritiro &lt;= TODAY - 1 UNITS DAY
+  AND CURRENT &gt;= EXTEND(TODAY, YEAR TO SECOND) + 5 UNITS HOUR
   AND r.id_tipo_ritiro IN (&#x27;002&#x27;,&#x27;051&#x27;,&#x27;014&#x27;,&#x27;015&#x27;,&#x27;016&#x27;,&#x27;041&#x27;,&#x27;047&#x27;,&#x27;053&#x27;)
   AND r.id_status   = &#x27;100&#x27;
   AND r.flag_attivo = &#x27;S&#x27;
@@ -859,7 +860,7 @@ UPDATE properties_pt_online SET valore = &#x27;2026-12-15 08:00:00&#x27;
   <div>
     <table>
       <tr><th>Da decidere / verificare</th></tr>
-      <tr><td><b>Nomi</b> (proposta): canale <code>SDA_INT</code>; <code>UPS</code> / <code>RAM</code> / <code>PAE</code> / <code>PAC</code>; topic <code>preadvising.completed.sda.integrazioni</code>, da concordare con cliente ed ERMES</td></tr>
+      <tr><td><b>Nomi</b> (proposta): canale <code>SDA_INT</code>; <code>UPS</code> / <code>RAM</code> / <code>PAE</code> / <code>PAC</code>; topic <code>preadvising.completed.integrazioni</code> (deciso); canale e fonti da concordare con cliente ed ERMES</td></tr>
       <tr><td><b>Evento 81</b> del cliente in blocco: proposta che lo scriva il producer, su madre e su ogni sticker</td></tr>
       <tr><td><b>Prodotto, postazione e contratto</b> per B, C, M: verificare in svil se la catena li valorizza; se no, il producer chiama le procedure Informix</td></tr>
       <tr><td><b>Variazioni del contrassegno UPS</b> (V07): fuori dalla prima fase?</td></tr>
