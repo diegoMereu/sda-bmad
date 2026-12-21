@@ -83,7 +83,7 @@ ce-dichiarato-orchestratore       canale SDA_INT: check-ldv + normalizzazione (c
 preadvising.completed
    ▼
 ce-dichiarato-smistatore          canale SDA_INT → nuova azione "sda-integrazioni"
-   ├──► preadvising.completed.sda.integrazioni  (NUOVO topic)
+   ├──► preadvising.completed.integrazioni  (NUOVO topic)
    │        ▼
    │     consumer-sew_sped-integr (modulo NUOVO)
    │        ▼
@@ -806,14 +806,14 @@ if (isCanalePoste(dto.getCanale())) {
 | Dove | Voce |
 |---|---|
 | `application.yaml`, `application-prod.yaml` | `routing.azioni.mappings.sda-integrazioni.topic: ${KAFKA_TOPIC_OUTPUT_SDA_INTEGRAZIONI:smistato-sda-integrazioni}`; `smistatore.canali.sda-integrazioni: ${CANALI_SDA_INTEGRAZIONI:SDA_INT}`; `SDA_INT` aggiunto al default di `smistatore.canali.sda` |
-| values `.helm`, `deploy-svil`, `deploy-coll`, `deploy-config/values_TEMPLATE.yaml` | `KAFKA_TOPIC_OUTPUT_SDA_INTEGRAZIONI: 'preadvising.completed.sda.integrazioni'`; `CANALI_SDA_INTEGRAZIONI: 'SDA_INT'`; `CANALI_SDA` += `SDA_INT`. **`CANALI_BS_PALMARI` resta senza `SDA_INT`** |
+| values `.helm`, `deploy-svil`, `deploy-coll`, `deploy-config/values_TEMPLATE.yaml` | `KAFKA_TOPIC_OUTPUT_SDA_INTEGRAZIONI: 'preadvising.completed.integrazioni'`; `CANALI_SDA_INTEGRAZIONI: 'SDA_INT'`; `CANALI_SDA` += `SDA_INT`. **`CANALI_BS_PALMARI` resta senza `SDA_INT`** |
 | `SmistatoreConsumerService`, `PalmariMapperService` | `SDA_INT` nei default dei `@Value` di `smistatore.canali.sda` e nella `List.of` di `PalmariMapperService` r.40 |
-| `TraceUtil` | `TOPIC_PREADVISING_SDA_INTEGRAZIONI = "preadvising.completed.sda.integrazioni"`; `CANALI_TFI` += `SDA_INT` (tag delle metriche) |
+| `TraceUtil` | `TOPIC_PREADVISING_SDA_INTEGRAZIONI = "preadvising.completed.integrazioni"`; `CANALI_TFI` += `SDA_INT` (tag delle metriche) |
 | `inviaErmes` | Durata di pubblicazione: `business_timer_publish_sda_integrazioni_duration_seconds` |
 
 ### 7.3 Nuovo topic
 
-`preadvising.completed.sda.integrazioni`. Partizioni e retention come `preadvising.completed.sda`. La creazione va
+`preadvising.completed.integrazioni`. Partizioni e retention come `preadvising.completed.sda`. La creazione va
 richiesta all'infrastruttura Kafka per svil, collaudo e produzione. Il nome è una proposta (§13.1).
 
 ### 7.4 Palmari
@@ -840,7 +840,7 @@ Stessa struttura di progetto: Eclipse/Maven, Java 8, `sdaKafkaLibrary.jar` (`Sda
 
 ### 8.1 Cosa fa
 
-Legge `preadvising.completed.sda.integrazioni` e scrive **solo** in `sew_spedizioni_integrazioni`. Non contiene niente
+Legge `preadvising.completed.integrazioni` e scrive **solo** in `sew_spedizioni_integrazioni`. Non contiene niente
 di quello che il consumer attuale fa per gli altri flussi:
 - aggiornamento di `sew_spedizioni_work`, `sew_spedizioni` e `cli_dati_stampa_tf`;
 - `temp_ritiri_clienti`;
@@ -871,7 +871,7 @@ e usarle da entrambi i consumer; si può fare in un secondo passo.
 ### 8.3 Configurazione
 
 ```xml
-<entry key="kafka.topic">preadvising.completed.sda.integrazioni</entry>
+<entry key="kafka.topic">preadvising.completed.integrazioni</entry>
 <entry key="kafka.group-id">consumer-sew_sped-integr</entry>
 <entry key="kafka.client-id">consumer-sew_sped-integr</entry>
 <entry key="kafka.autocommit">false</entry>
@@ -1277,7 +1277,7 @@ inserisce una riga di prova nelle tabelle sorgente di svil (dati sintetici) e si
 | T-1 | Messaggio su `preadvising.pre-enrichment` con `canale=SDA_INT`, `id_canale` corretto, blocchi obbligatori presenti | log del producer, topic |
 | T-2 | Validatore: flusso `TfiFlussoHandler`, nessuno `098` o `099` al primo invio, `peso_grammi` valorizzato | log, Mongo `dichiarato_events` |
 | T-3 | Orchestratore: `check-ldv` e `normalizzazione` completati; `ce-dichiarato-ldv` sul percorso semplificato, anche con una LDV UPS | log, eventi di stato |
-| T-4 | Smistatore: messaggio su `preadvising.completed.sda.integrazioni` e **non** su `completed.sda`; traccia sul topic dei palmari **reali**, con prodotto e note mappati come SDA | topic, log |
+| T-4 | Smistatore: messaggio su `preadvising.completed.integrazioni` e **non** su `completed.sda`; traccia sul topic dei palmari **reali**, con prodotto e note mappati come SDA | topic, log |
 | T-5 | Riga in `sew_spedizioni_integrazioni` con `id_canale`, `id_preadvising`, giro e filiale valorizzati | Informix svil |
 | T-6 | Secondo invio della stessa LDV → `099` sul validatore, nessuna seconda riga | log, Informix |
 | T-7 | M con sticker: un evento e una riga per la madre e per ogni sticker, `id_ldv_madre` corretto | Informix, Mongo |
@@ -1315,7 +1315,7 @@ inserisce una riga di prova nelle tabelle sorgente di svil (dati sintetici) e si
 | `id_canale` C | `RAM` | **R**itorno **AM**ministrativo |
 | `id_canale` M | `PAE` | **P**orto **A**ssegnato **E**RMES |
 | `id_canale` N | `PAC` | **P**orto **A**ssegnato **C**artaceo |
-| Topic | `preadvising.completed.sda.integrazioni` | Segue `preadvising.completed.sda` e `.poste`: si capisce subito che è un'uscita dello smistatore |
+| Topic | `preadvising.completed.integrazioni` | Segue `preadvising.completed.sda` e `.poste`: si capisce subito che è un'uscita dello smistatore |
 | Consumer | `consumer-sew_sped-integr` (modulo, group-id e client-id) | Modulo dedicato (DP-2) |
 | Producer | `producer-sew-sped-integr` (modulo); properties `producer-sew-sped-integr.xml` (B, C, M) e `producer-sew-sped-integr-pac.xml` (N) | Modulo dedicato (DP-2), due schedulazioni |
 | Classi watermark | `INT_UPS_BZ0_ARCH`, `INT_CCO_ANAGRAFICA`, `INT_STAMPA_LDV_PA`, `INT_RITIRI_PAC` | Prefisso comune, nome della tabella sorgente |

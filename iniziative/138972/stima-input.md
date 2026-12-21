@@ -42,7 +42,7 @@ saranno.
 
 ### INT-02 – `consumer-sew_sped-integr` (modulo nuovo, Java consumer Kafka)
 
-- **Descrizione**: nuovo consumer che legge `preadvising.completed.sda.integrazioni` e scrive solo in
+- **Descrizione**: nuovo consumer che legge `preadvising.completed.integrazioni` e scrive solo in
   `sew_spedizioni_integrazioni`.
 - **Macro attività**:
   - creazione del modulo (struttura come `consumer-sew_sped`);
@@ -93,7 +93,7 @@ saranno.
 ### INT-08 – `ce-event-handler-monitoring` e infrastruttura Kafka
 
 - **Descrizione**: `SDA_INT` fra i canali del monitoraggio; creazione del topic
-  `preadvising.completed.sda.integrazioni` in svil, collaudo e produzione.
+  `preadvising.completed.integrazioni` in svil, collaudo e produzione.
 - **Macro attività**: values; richiesta del topic all'infrastruttura.
 
 ## Attività trasversali
