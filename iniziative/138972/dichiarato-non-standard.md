@@ -165,12 +165,11 @@ DTO risultano duplicati, si possono escludere dal controllo duplicazioni, oppure
 
 ### 3.3 Configurazione e schedulazione
 
-Un jar, due file di properties:
-
-| File | Fonti | Schedulazione |
-|---|---|---|
-| `producer-sew-sped-integr.xml` | B, C, M | Ogni pochi minuti, con la cadenza attuale del ciclo `clicon_sew_fil` |
-| `producer-sew-sped-integr-pac.xml` | N | Una volta al giorno dalle 05:00. La finestra 05:00-07:00 non serve più: il watermark recupera i giorni saltati |
+Un jar e un solo file di properties, `producer-sew-sped-integr.xml`, con le quattro fonti (`fonti=ups,ram,pae,pac`),
+lanciato ogni pochi minuti con la cadenza attuale del ciclo `clicon_sew_fil` (decisione di Diego, 21/12/2026).
+N trova righe una volta al giorno: la sua SELECT legge giorni chiusi (fino a D-1) e solo dalle 05:00
+(`CURRENT >= oggi 05:00`), perché i ritiri di D-1 si chiudono anche nella notte. Il watermark recupera i giorni saltati.
+Una finestra a ritroso per N (PA-10) non si può usare così: a ogni giro rimanderebbe gli stessi giorni.
 
 ```xml
 <entry key="kafka.topic">preadvising.pre-enrichment</entry>
