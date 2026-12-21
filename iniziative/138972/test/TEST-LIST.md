@@ -26,9 +26,10 @@ costruiti restano in questa cartella fuori da git.
 | Fonte | Producer → `pre-enrichment` | Catena fino a `completed.integrazioni` | Palmari | `sew_spedizioni_integrazioni` |
 |---|---|---|---|---|
 | B UPS | ✅ 4/4 | ✅ 4/4, `PREAD_COMPLETO` | ✅ 4/4 (⚠️ prodotto multicollo) | **⛔ MANCA verifica** |
-| C RAM | **⛔ MANCA** (nessun messaggio) | ⏳ | ⏳ | ⏳ |
+| C RAM (dati di collaudo) | ✅ 1.643 messaggi (13:50), 1.622 LDV distinte | ✅ 1.622/1.622, `PREAD_COMPLETO`; 21 `PREAD_DUPLICATO` attesi (A-4) | **⛔ MANCA verifica** | **⛔ MANCA verifica** |
+| C RAM (LDV di prova `C90009991000x`) | **⛔ MANCA** (insert incassi da rieseguire) | ⏳ | ⏳ | ⏳ |
 | M PAE (script) | **⛔ MANCA** (nessun messaggio) | ⏳ | ⏳ | ⏳ |
-| M PAE (manuale) | n.a. | ✅ dopo le correzioni del 21/12 | ✅ | **⛔ MANCA verifica** |
+| M PAE (manuali, 7 messaggi 09:11-11:42) | n.a. | ✅ l'ultimo dopo le correzioni del 21/12 | ✅ | **⛔ MANCA verifica** |
 | N PAC | **⛔ MANCA** (nessun messaggio) | ⏳ | ⏳ | ⏳ |
 
 ## 1. Producer `producer-sew-sped-integr` (T-1, T-9, T-10)
@@ -36,7 +37,8 @@ costruiti restano in questa cartella fuori da git.
 | ID | P | Caso | Verifica | Esito |
 |---|---|---|---|---|
 | TC-138972-001 | C | B: le 4 LDV UPS escono su `preadvising.pre-enrichment` | `canale=SDA_INT`, `id_canale=UPS`, madre valorizzata solo per la multicollo, contrassegno sulla `…002` | ✅ 15:10, 4 messaggi |
-| TC-138972-002 | C | C: le 2 LDV RAM escono | `id_canale=RAM`, mittente `FILIALE DI <filiale>`, `cod_servizio` RITORNO AMMINISTRATIVO | **⛔ MANCA**: nessun messaggio. Verificare insert di `cco_incassato` (corretta in `8199a0d`), righe in `cco_anagrafica`, watermark `INT_CCO_ANAGRAFICA`, `fonti` |
+| TC-138972-002 | C | C: le LDV RAM escono | `id_canale=RAM`, `cod_servizio` RITORNO AMMINISTRATIVO | ✅ con i dati gia' in collaudo: 1.643 messaggi alle 13:50 (arretrato dal 2022, watermark vecchio). **⛔ MANCA** con le LDV di prova `C90009991000x`: rieseguire l'insert di `cco_incassato` (corretta in `8199a0d`) |
+| TC-138972-002b | A | C: lotti pieni con pari merito | righe con la stessa `data_stampa` al confine del lotto rilette, scartate dal validatore come `099` | ✅ 21 LDV rilette ai confini dei lotti da 500 (`data_stampa` 7, 8 e 9/12/2022), 21 `PREAD_DUPLICATO`; vedi A-4 |
 | TC-138972-003 | C | M: 5 righe + 2 sticker escono (7 messaggi) | `id_canale=PAE`, `id_anagrafico_cen` del cliente di prova, P.IVA 11 caratteri | **⛔ MANCA**: nessun messaggio. Verificare watermark `INT_STAMPA_LDV_PA` rispetto a `data_ins_dati`, `fonti` con `pae`, log del producer |
 | TC-138972-004 | C | N: 2 LDV PAC escono dopo le 05:00 | `id_canale=PAC`, `data_ins` = data del ritiro (ieri) | **⛔ MANCA**: nessun messaggio. Verificare insert di `spedizioni` (colonne obbligatorie non note), watermark `INT_RITIRI_PAC`, `fonti` con `pac` |
 | TC-138972-005 | A | Watermark avanza dopo il giro | `properties_pt_online`: nuovo valore = massimo letto | **⛔ MANCA verifica** (Informix) |
@@ -48,7 +50,7 @@ costruiti restano in questa cartella fuori da git.
 
 | ID | P | Caso | Verifica | Esito |
 |---|---|---|---|---|
-| TC-138972-010 | C | `SDA_INT` sul flusso TFI | `validato` su `preadvising.enrichment`, nessuna regola Drools, nessun 098/099 | ✅ B (4/4), M manuale |
+| TC-138972-010 | C | `SDA_INT` sul flusso TFI | `validato` su `preadvising.enrichment`, nessuna regola Drools, nessun 098/099 | ✅ B (5/5), C (1.622/1.622), M manuale |
 | TC-138972-011 | A | `peso_grammi` valorizzato (canale in kg) | `collo.peso_grammi` = peso × 1000 | **⛔ MANCA verifica** del campo |
 | TC-138972-012 | A | Secondo invio della stessa LDV | `099 Ldv presente`, nessuna seconda riga | ⏳ |
 | TC-138972-013 | M | Lunghezze campi (es. `dug` ≤ 5) | scarto con errore di validazione | ✅ osservato sul canale IS (`PIAZZA` → errore `dug`) |
@@ -57,7 +59,7 @@ costruiti restano in questa cartella fuori da git.
 
 | ID | P | Caso | Verifica | Esito |
 |---|---|---|---|---|
-| TC-138972-020 | C | Messaggio senza `id_postazione` non va in errore | `check-ldv` OK (prima del 21/12: errore 099 dopo 3 retry) | ✅ B 4/4, M manuale (`cffa91f`) |
+| TC-138972-020 | C | Messaggio senza `id_postazione` non va in errore | `check-ldv` OK (prima del 21/12: errore 099 dopo 3 retry) | ✅ B 5/5, C 1.622/1.622, M manuale (`cffa91f`) |
 | TC-138972-021 | A | Prodotto dall'LDV (`prodotto-by-ldv`) | `codice_prodotto`, `codice_prodotto_aptus` | ⚠️ multicollo UPS: il producer manda `441`, ce-rules lo sostituisce con `328` (vedi §7) |
 | TC-138972-022 | A | Vendita e contratto dall'LDV (`vendite/by-ldv`) | `id_vendita`, `codice_contratto_sda`, conto Poste, SAP | **⛔ MANCA**: in collaudo nessuna vendita per le LDV di prova; serve un'LDV coperta da `cen_vendite` |
 | TC-138972-023 | A | `codice_servizio` della fonte non sovrascritto | `PORTO ASSEGNATO` / `UPS` / `RITORNO AMMINISTRATIVO` restano | **⛔ MANCA verifica** del campo su `completed` |
@@ -68,8 +70,8 @@ costruiti restano in questa cartella fuori da git.
 
 | ID | P | Caso | Verifica | Esito |
 |---|---|---|---|---|
-| TC-138972-030 | C | Passi `check-ldv` e `normalizzazione` completati | messaggio su `preadvising.completed` | ✅ B 4/4, M manuale |
-| TC-138972-031 | C | Smistatore: topic delle integrazioni | su `preadvising.completed.integrazioni`, **non** su `completed.sda` | ✅ B 4/4, M manuale (topic rinominato in `49b52e1`, ConfigMap aggiornata) |
+| TC-138972-030 | C | Passi `check-ldv` e `normalizzazione` completati | messaggio su `preadvising.completed` | ✅ B 5/5, C 1.622/1.622, M manuale |
+| TC-138972-031 | C | Smistatore: topic delle integrazioni | su `preadvising.completed.integrazioni`, **non** su `completed.sda` | ✅ B 5/5, C 1.622/1.622, M manuale (topic rinominato in `49b52e1`, ConfigMap aggiornata) |
 | TC-138972-032 | C | Palmari reali (non business simulation) | traccia su `PSDA-20-04.SDA.EVENTTT.ANALDV` | ✅ B 4/4, M manuale |
 | TC-138972-033 | A | Mappatura SDA verso i palmari (`CANALI_SDA` con `SDA_INT`) | `ID_PRODOTTO` = aptus, `ID_SERVIZIO` = codice prodotto, note = `consegna.note` | ✅ B (`SINT` / `328`) dopo la ConfigMap delle 11:05; ⚠️ M manuale inviato prima (mappatura generica) |
 | TC-138972-034 | A | Note di consegna e prefisso `CCR - ` ai palmari | `NOTE` valorizzata per M con nota / cliente CCR | **⛔ MANCA**: M da script non risalita; nessun cliente CCR di prova |
@@ -102,4 +104,5 @@ costruiti restano in questa cartella fuori da git.
 |---|---|---|---|
 | A-1 | `ce-dichiarato-ldv` | Multicollo UPS: il producer mette `441` (con sticker), `calcolaCodiceProdotto` lo sostituisce con il prodotto di ce-rules (`328`, `SINT`). La procedura B usava le costanti `441`/`328` | Nel semplificato integrazioni, non sovrascrivere `codice_prodotto` se già valorizzato dalla fonte (come per `codice_servizio`). Da decidere |
 | A-2 | Palmari, ramo SDA | `ID_SERVIZIO` = codice prodotto SDA, mentre la procedura M scriveva `id_servizio` vuoto | Confermare con chi legge `ana` |
+| A-4 | Producer, lotti pieni | Le righe a pari merito al confine del lotto vengono rimandate per scelta (non si perdono righe): il validatore le scarta come `099` e nel monitoraggio compaiono come `PREAD_DUPLICATO` (21 su 1.643 nel giro RAM) | Accettarlo, oppure nel producer tenere le chiavi gia' inviate nel giro e non rimandarle. Da decidere |
 | A-3 | Smistatore collaudo | Immagine senza la costante del topic nuovo: solo l'etichetta della metrica è sbagliata | Ridistribuire da `develop` (`49b52e1`) |
