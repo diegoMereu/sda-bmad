@@ -1,8 +1,7 @@
 -- =====================================================================================================
 -- 138972 Dichiarato non standard - estrazione delle righe originali della fonte M (PAE), con i filtri del producer, da eseguire in
--- PRODUZIONE (sola lettura). Dai risultati si costruiscono le insert anonimizzate per il collaudo.
--- Informix, SELECT semplici: esportare ogni risultato in CSV dal client (con dbaccess si puo' anteporre
--- UNLOAD TO '<file>.unl' DELIMITER '|').
+-- PRODUZIONE. SOLO SELECT: nessuna scrittura, nessuna tabella temporanea. Dai risultati si costruiscono le insert anonimizzate per il collaudo.
+-- Informix, SELECT semplici: esportare ogni risultato in CSV dal client.
 --
 -- I CSV contengono dati reali (nomi, indirizzi, P.IVA): NON vanno versionati. Metterli nello scratchpad o
 -- in una cartella locale; nel repo entra solo lo script anonimizzato.
@@ -58,11 +57,11 @@ SELECT FIRST 5 a.*
 
 
 -- -----------------------------------------------------------------------------------------------------
--- C. Madri con sticker: righe originali di stampa_ldv_pa e di stampa_ldv_pa_sticker, stessi filtri,
---    al massimo 3 madri. FIRST non si usa nelle subquery Informix: prima una tabella temporanea
---    (eseguire le tre istruzioni nella stessa sessione).
+-- C. Madri con sticker: righe originali, stessi filtri. Solo SELECT (nessuna tabella, neanche temporanea).
 -- -----------------------------------------------------------------------------------------------------
-SELECT FIRST 3 a.ldv
+
+-- C1. le 3 madri piu' recenti con sticker (stampa_ldv_pa, tutte le colonne)
+SELECT FIRST 3 a.*
   FROM stampa_ldv_pa a
   JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
   JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
@@ -72,17 +71,22 @@ SELECT FIRST 3 a.ldv
    AND NVL(TRIM(a.id_ritiro),'') <> ''
    AND isnumber(TRIM(a.id_ritiro)) = 0
    AND EXISTS (SELECT 'x' FROM stampa_ldv_pa_sticker x WHERE x.ldv = a.ldv AND NVL(x.sticker,'') <> '')
-  INTO TEMP t_madri_pae WITH NO LOG;
+ ORDER BY a.data_ins_dati DESC;
 
--- C1. righe madri (originali)
-SELECT a.* FROM stampa_ldv_pa a WHERE a.ldv IN (SELECT ldv FROM t_madri_pae);
-
--- C2. sticker delle madri (originali)
-SELECT s.* FROM stampa_ldv_pa_sticker s
- WHERE s.ldv IN (SELECT ldv FROM t_madri_pae) AND NVL(s.sticker,'') <> ''
- ORDER BY s.ldv;
-
-DROP TABLE t_madri_pae;
+-- C2. gli sticker delle madri recenti (stampa_ldv_pa_sticker, tutte le colonne), dalle piu' recenti.
+--     Tenere quelli delle ldv uscite dalla C1.
+SELECT FIRST 30 s.*
+  FROM stampa_ldv_pa_sticker s
+  JOIN stampa_ldv_pa a  ON a.ldv = s.ldv
+  JOIN ritiri b         ON b.id_ritiro      = a.id_ritiro
+  JOIN clienti c        ON c.id_cliente     = b.id_cliente_pa
+  JOIN cen_anagrafica d ON d.codice_cliente = c.codice_cliente
+ WHERE a.data_ins_dati >  CURRENT - 7 UNITS DAY
+   AND a.data_ins_dati <= CURRENT - 1 UNITS MINUTE
+   AND NVL(TRIM(a.id_ritiro),'') <> ''
+   AND isnumber(TRIM(a.id_ritiro)) = 0
+   AND NVL(s.sticker,'') <> ''
+ ORDER BY a.data_ins_dati DESC, s.ldv;
 
 
 -- -----------------------------------------------------------------------------------------------------
