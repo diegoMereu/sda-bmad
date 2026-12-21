@@ -19,8 +19,8 @@ Catena di ogni fonte: producer → `preadvising.pre-enrichment` → validatore (
 
 | Fonte | Messaggi su `pre-enrichment` | Fino a `completed.integrazioni` | Palmari | Tabella |
 |---|---|---|---|---|
-| B UPS | ✅ 5 (4 di prova alle 15:10, 1 reale alle 13:50) | ✅ 5/5, `PREAD_COMPLETO` | ✅ 4/4 di prova (⚠️ A-1) | **⛔ MANCA verifica** |
-| C RAM | ✅ 1.643 (13:50, 1.622 LDV distinte, dati gia' in collaudo) | ✅ 1.622/1.622, `PREAD_COMPLETO`; 21 `PREAD_DUPLICATO` attesi (A-4) | **⛔ MANCA verifica** | **⛔ MANCA verifica** |
+| B UPS | ✅ 5 (4 di prova alle 15:10, 1 reale alle 13:50) | ✅ 5/5, `PREAD_COMPLETO` | ✅ 4/4 di prova (⚠️ A-1, A-6, A-7); ⚠️ A-5 traccia doppia dalla procedura B alle 15:42 | **⛔ MANCA verifica** |
+| C RAM | ✅ 1.643 (13:50, 1.622 LDV distinte, dati gia' in collaudo) | ✅ 1.622/1.622, `PREAD_COMPLETO`; 21 `PREAD_DUPLICATO` attesi (A-4) | ⚠️ 1.622/1.622 tracce, senza `ID_PRODOTTO`/`ID_SERVIZIO` (A-8) | **⛔ MANCA verifica** |
 | C RAM, LDV di prova | **⛔ MANCA** (insert incassi da rieseguire) | ⏳ | ⏳ | ⏳ |
 | M PAE, script | **⛔ MANCA** (nessun messaggio) | ⏳ | ⏳ | ⏳ |
 | M PAE, iniettati a mano | n.a. (7 messaggi 09:11-11:42) | ✅ l'ultimo, dopo le correzioni del 21/12 | ✅ | **⛔ MANCA verifica** |
@@ -43,12 +43,12 @@ Catena di ogni fonte: producer → `preadvising.pre-enrichment` → validatore (
 | TC-138972-B04 | A | `ce-dichiarato-ldv`, prodotto | `codice_prodotto` `441` per la multicollo, `328` per le altre (come la procedura B) | ⚠️ A-1: la multicollo arriva con `328` |
 | TC-138972-B05 | C | Orchestratore e smistatore | su `completed` e `completed.integrazioni`, non su `completed.sda` | ✅ 5/5 |
 | TC-138972-B06 | C | Palmari | traccia sul topic reale, mappatura SDA (`ID_PRODOTTO` `SINT`, `ID_SERVIZIO` `328`), `FILIALE_SDA` ed `EAD` valorizzati | ✅ 4/4 |
-| TC-138972-B07 | M | Palmari, contrassegno | importo e flag nella traccia della `…002` | **⛔ MANCA verifica** |
+| TC-138972-B07 | M | Palmari, contrassegno | importo e flag nella traccia della `…002` | ⚠️ 16:05: `IMPORTO_CONTRASS` 4990 e `COD_TIPO_PAGAMENTO` `VAR` come la procedura B; `SERVIZI` `CA1 - Contrassegno Ass. Post/Banc` contro `CA3 - Contrassegno C/C` della procedura B (A-6) |
 | TC-138972-B08 | M | Monitoraggio | `PREAD_EMESSO` → `PREAD_COMPLETO` | ✅ topic; **⛔ MANCA** a video |
 | TC-138972-B09 | C | Tabella | 4 righe, `id_canale` `UPS`, `id_fil_dest` | **⛔ MANCA verifica** |
 | TC-138972-B10 | A | Tabella, contrassegno | `flag_contr` `S`, `importo_contrass` 49,90 (euro), `cod_tipo_pagamento` `VAR` | **⛔ MANCA verifica** |
 | TC-138972-B11 | A | Tabella, multicollo | `id_ldv_madre` `Z9999900003` sulle due righe | **⛔ MANCA verifica** |
-| TC-138972-B12 | M | Producer, filtro z_label | z_label di 11 caratteri non conforme scartata | **⛔ MANCA** riga di prova |
+| TC-138972-B12 | M | Producer, filtro z_label | z_label di 11 caratteri non conforme scartata | **⛔ MANCA** riga di prova (`ZZ999900005` non vista su nessun topic fino alle 16:05: da confermare che la riga sia stata inserita) |
 
 
 ## C — Ritorno amministrativo (`id_canale = RAM`)
@@ -65,7 +65,7 @@ Catena di ogni fonte: producer → `preadvising.pre-enrichment` → validatore (
 | TC-138972-C03 | A | Producer, watermark | avanza al massimo letto | **⛔ MANCA verifica** (Informix) |
 | TC-138972-C04 | C | Validatore e `ce-dichiarato-ldv` | `validato`, `check-ldv` OK | ✅ 1.622/1.622 |
 | TC-138972-C05 | C | Orchestratore e smistatore | su `completed.integrazioni` | ✅ 1.622/1.622 |
-| TC-138972-C06 | C | Palmari | traccia sul topic reale | **⛔ MANCA verifica** |
+| TC-138972-C06 | C | Palmari | traccia sul topic reale | ⚠️ 16:05: 1.622 tracce (1.622 LDV distinte) tra le 13:50 e le 14:30, mittente `FILIALE DI …`; mancano `ID_PRODOTTO` e `ID_SERVIZIO` (A-8), 128 senza `FILIALE_SDA`, `EAD` su 573 |
 | TC-138972-C07 | C | Tabella | una riga per LDV distinta, nessun doppione | **⛔ MANCA verifica** |
 
 
@@ -109,8 +109,8 @@ Catena di ogni fonte: producer → `preadvising.pre-enrichment` → validatore (
 | ID | P | Caso | Verifica | Esito |
 |---|---|---|---|---|
 | TC-138972-X01 | A | Seconda pubblicazione della stessa LDV (T-6) | `099 Ldv presente`, nessuna seconda riga | ✅ osservato con i pari merito RAM (C02); in tabella **⛔ MANCA verifica** |
-| TC-138972-X02 | A | `peso_grammi` (canale in kg) | `collo.peso_grammi` = peso × 1000 | **⛔ MANCA verifica** del campo |
-| TC-138972-X03 | A | `codice_servizio` della fonte non sovrascritto | `UPS`, `RITORNO AMMINISTRATIVO`, `PORTO ASSEGNATO` restano su `completed` | **⛔ MANCA verifica** del campo |
+| TC-138972-X02 | A | `peso_grammi` (canale in kg) | `collo.peso_grammi` = peso × 1000 | **⛔ MANCA**: le UPS di prova hanno peso 0 (`peso_totale` "0" su `completed`, `PESO_COLLI` 0 anche nella procedura B), `peso_grammi` assente; serve una riga con peso |
+| TC-138972-X03 | A | `codice_servizio` della fonte non sovrascritto | `UPS`, `RITORNO AMMINISTRATIVO`, `PORTO ASSEGNATO` restano su `completed` | ✅ 16:05 `UPS` 4/4, `RITORNO AMMINISTRATIVO` 1.622/1.622; **⛔ MANCA** `PORTO ASSEGNATO` (M, N) |
 | TC-138972-X04 | A | Vendita e contratto dall'LDV | `id_vendita`, contratto SDA e Poste, SAP | **⛔ MANCA**: LDV di prova coperta da una vendita in `cen_vendite` di collaudo |
 | TC-138972-X05 | M | `id_postazione`, `is_odd` | valorizzati | **⛔ MANCA**: serve estendere `ce-vendite /vendite/by-ldv` |
 | TC-138972-X06 | A | Regressione canali portali (MYSDA, SDA_WS, INVIO_WEB) | esito invariato | **⛔ MANCA**: non eseguita |
@@ -125,3 +125,7 @@ Catena di ogni fonte: producer → `preadvising.pre-enrichment` → validatore (
 | A-2 | Palmari, ramo SDA | `ID_SERVIZIO` = codice prodotto SDA; la procedura M scriveva `id_servizio` vuoto | Confermare con chi legge `ana` |
 | A-3 | Smistatore collaudo | Immagine senza la costante del topic nuovo: solo l'etichetta della metrica e' sbagliata | Ridistribuire da `develop` (`49b52e1`) |
 | A-4 | Producer, lotti pieni | Le righe a pari merito al confine del lotto si rimandano per scelta: `099` sul validatore e `PREAD_DUPLICATO` nel monitoraggio (21 su 1.643 nel giro RAM) | Accettarlo, oppure tenere nel producer le chiavi gia' inviate nel giro. Da decidere |
+| A-5 | Palmari, procedura B legacy ancora attiva in collaudo | Alle 15:42 un messaggio senza `traceparent` (14 tracce, formato procedura B: `ID_LDV_UPS`, `PESO_COLLI`, `DIM_*`) ripubblica `Z9999900001..004` gia' tracciate dalla catena nuova alle 15:10: doppia traccia `ANA_LDV` per LDV | Confermare se in collaudo le due procedure girano in parallelo per confronto; in produzione la B va spenta al rilascio |
+| A-6 | Palmari, contrassegno UPS | `Z9999900002`: catena nuova `SERVIZI` `CA1 - Contrassegno Ass. Post/Banc`, procedura B `CA3 - Contrassegno C/C` (stesso importo 4990, `VAR`) | Allineare la trascodifica del tipo contrassegno alla procedura B |
+| A-7 | Palmari, UPS | La traccia nuova non ha `ID_LDV_UPS` (procedura B: z_label, es. `99990033334` per la `…001`, l'LDV stessa per la multicollo); manca anche `IMPORTO_ASS` 0 | Valorizzare `ID_LDV_UPS` dalla z_label se chi legge `ana` lo usa |
+| A-8 | `ce-dichiarato-ldv` / palmari, RAM | Su `completed` le 1.622 RAM non hanno `codice_prodotto` ne' `codice_prodotto_aptus` (le UPS si': `328`/`SINT`), quindi la traccia palmari esce senza `ID_PRODOTTO` e `ID_SERVIZIO` | Verificare la regola ce-rules per `SDA_INT`/RAM o una costante di prodotto per il ritorno amministrativo |
