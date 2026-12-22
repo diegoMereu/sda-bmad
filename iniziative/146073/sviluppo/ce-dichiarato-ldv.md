@@ -1,6 +1,6 @@
 # `ce-dichiarato-ldv` — Documento funzionale per lo sviluppo (Compliance USA, fase 1)
 
-**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.2 · **Data**: 2026-12-01
+**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.3 · **Data**: 2026-12-22
 **Autrice**: Mary (analyst) · **Destinatario**: sviluppatore del ldv (Amelia)
 **Intervento HLD**: nessuno. Il ldv non è nell'HLD della fase 1 (PA-10); la verifica Compliance USA è la logica dell'intervento 01 (validatore), spostata qui da Diego il 2026-11-25
 **Repository**: `gitlab.alm.poste.it/CORRIERE-ESPRESSO/PREADVISING/ce-dichiarato-ldv` (in locale `gitposte/SDA/preadvising/ce-dichiarato-ldv`)
@@ -10,6 +10,9 @@
 **Fonti**: [analisi.md](../analisi.md), "Contratto della fase 1" (AS-01…AS-07, **vincolante**); `cliente/20261116_descrizione_compliance_usa_entry_type_13.md` (§4 `ce-dichiarato-ldv`); decisione di Diego del 25-11; campi sul collo (Diego, 26-11); codice di `origin/develop` al commit `51e0fd4`
 **Documento collegato**: [ce-dichiarato-validatore.md](ce-dichiarato-validatore.md) 0.5 (il validatore ora porta solo i campi)
 **Modifiche della 0.2**: `zonos_account_key` e `zonos_declaration_id` passano dalla spedizione al **collo** (una Account Key per LDV, e la LDV sta sul collo, `collo[].id_ldv`); `1320`/`1321` si verificano per collo e le occorrenze indicano il collo; spedizione soggetta senza colli: nessun errore, solo WARN
+**Modifiche della 0.3** (2026-12-22, commit `2c1a9a3`): testi di `1320`…`1323` nel formato standard degli errori
+del ldv, `Campo: descrizione, valore` (nome leggibile `Zonos Account Key` / `Zonos Product Id`, occorrenze
+dopo `, ` unite con ` | `, senza parentesi); chiuso LDV-AS-07
 
 Etichette usate nel documento:
 - **[FATTO]**: scritto nell'HLD, nella descrizione o nel codice; la fonte è indicata.
@@ -159,28 +162,30 @@ Una spedizione soggetta senza colli (o con soli colli nulli) non produce errori:
 `id_preadvising`. Con i colli ma senza articoli non produce errori di Product ID, solo il WARN
 (LDV-AS-04). Un collo nullo si salta senza rinumerare gli altri.
 
-### 5.4 Errori: descrizioni e un solo errore per messaggio [DECISO, AS-03; FATTO, `1bd3517`]
+### 5.4 Errori: descrizioni e un solo errore per messaggio [DECISO, AS-03; FATTO, `1bd3517`, testi `2c1a9a3`]
 
 | Codice | Descrizione |
 |---|---|
-| `1320` | `zonos_account_key: Campo obbligatorio mancante` |
-| `1321` | `zonos_account_key: lunghezza non valida (attesi 52 caratteri)` |
-| `1322` | `zonos_product_id: Campo obbligatorio mancante` |
-| `1323` | `zonos_product_id: lunghezza non valida, attesi 1-255 caratteri` |
+| `1320` | `Zonos Account Key: Campo obbligatorio mancante` |
+| `1321` | `Zonos Account Key: Lunghezza diversa da 52 caratteri` |
+| `1322` | `Zonos Product Id: Campo obbligatorio mancante` |
+| `1323` | `Zonos Product Id: Lunghezza superiore a 255 caratteri` |
 
-- Le occorrenze vanno fra parentesi, separate da `"; "`: per `1320`/`1321` il collo, `(collo 2)`;
-  per `1322`/`1323` collo e articolo, `(collo 1 articolo 2; collo 2 articolo #1)`. `<n>` del collo
-  parte da 1; l'articolo è `posizione`, oppure `#<k>` (indice da 1) se manca.
-- Con più elementi in `spedizione[]` ogni occorrenza ha il prefisso `spedizione <k>`, dentro le
-  parentesi: `(spedizione 2 collo 1 articolo 1)`; per l'Account Key `(spedizione 2 collo 1)`.
-- La descrizione di `1321` contiene già `(attesi 52 caratteri)`: l'errore esce con due parentesi di
-  seguito, `1321-zonos_account_key: lunghezza non valida (attesi 52 caratteri) (collo 1)` [FATTO,
-  `b3a7319`]. Da rivedere (LDV-AS-07).
+- Formato standard degli errori del ldv (`Utils.descrizioneCampo`): `Campo: descrizione, valore`.
+  Le occorrenze seguono la descrizione dopo `, `, senza virgolette; più occorrenze dello stesso codice
+  si uniscono con ` | ` (`Utils.SEPARATORE_ERRORI`). Per `1320`/`1321` il collo,
+  `Zonos Account Key: Campo obbligatorio mancante, collo 2`; per `1322`/`1323` collo e articolo,
+  `Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 2 | collo 2 articolo #1`. `<n>` del
+  collo parte da 1; l'articolo è `posizione`, oppure `#<k>` (indice da 1) se manca.
+- Con più elementi in `spedizione[]` ogni occorrenza ha il prefisso `spedizione <k>`:
+  `spedizione 2 collo 1 articolo 1`; per l'Account Key `spedizione 2 collo 1`.
+- Fino a `2c1a9a3` i testi erano `zonos_account_key: …` / `zonos_product_id: …` con le occorrenze fra
+  parentesi separate da `"; "`, e `1321` usciva con due parentesi di seguito (LDV-AS-07, chiuso).
 - Le descrizioni non contengono mai i valori dei campi.
 - **Un solo errore per messaggio**, come per le altre verifiche del ldv: vale il **primo nell'ordine
   `1320`, `1321`, `1322`, `1323`**, con le sue occorrenze. `Utils.addError` imposta `result` = `KO` e
-  `description` = `<codice>-<descrizione>` (es. `1322-zonos_product_id: Campo obbligatorio mancante
-  (collo 1 articolo 2)`). Gli altri codici trovati vanno solo sull'attributo dello span e nella riga di
+  `description` = `<codice>-<descrizione>` (es. `1322-Zonos Product Id: Campo obbligatorio mancante,
+  collo 1 articolo 2`). Gli altri codici trovati vanno solo sull'attributo dello span e nella riga di
   log. Conseguenza: **il cliente vede `1322` solo dopo aver corretto `1320`** (LDV-AS-01).
 
 ### 5.5 Effetto dello scarto [FATTO, codice di ldv e orchestratore]
@@ -189,8 +194,8 @@ Una spedizione soggetta senza colli (o con soli colli nulli) non produce errori:
   `result` `KO` su `preadvising.enrichment`.
 - L'orchestratore (`Utils.gestisciErroreLavorazione`) divide `description` al primo `-`: chiave =
   codice, valore = descrizione. Salva l'errore su `dichiarato_events` e manda l'evento
-  `PREADVISING_PARZIALE_E_BLOCCATO` con la mappa `{"1322": "zonos_product_id: …"}`. Il monitoring
-  legge il campo prima dei due punti, come per gli altri errori (nessuna modifica).
+  `PREADVISING_PARZIALE_E_BLOCCATO` con la mappa `{"1322": "Zonos Product Id: …"}`. Il monitoring
+  legge il campo prima dei due punti (`Zonos Product Id`), come per gli altri errori (nessuna modifica).
 - **IF/IE: LDV già consumata.** Nel processo GenerazioneLdv il KO di compliance arriva dopo la
   generazione della LDV: la LDV risulta consumata. Succede già oggi per tutti gli errori successivi
   (tipo azzeramento, contrassegno, consegna…); anticipare la verifica non si può, perché il prodotto è
@@ -239,12 +244,12 @@ Come 6.1 ma `"canale": "IS"`, senza `zonos_account_key` sul collo e con il secon
 `zonos_product_id`. Errori trovati: `1320` e `1322`. In uscita (ridotto):
 
 ```json
-{ "result": "KO", "description": "1320-zonos_account_key: Campo obbligatorio mancante (collo 1)" }
+{ "result": "KO", "description": "1320-Zonos Account Key: Campo obbligatorio mancante, collo 1" }
 ```
 
 Span: `errore.codice` = `1320,1322`. Log: `COMPLIANCE_USA | id_preadvising=… soggette=1 esito=ko
-codici=1320,1322`. Il cliente corregge l'Account Key, reinvia e riceve `1322-zonos_product_id: Campo
-obbligatorio mancante (collo 1 articolo 2)`.
+codici=1320,1322`. Il cliente corregge l'Account Key, reinvia e riceve `1322-Zonos Product Id: Campo
+obbligatorio mancante, collo 1 articolo 2`.
 
 ### 6.3 Non soggetta
 
@@ -294,10 +299,10 @@ Liste separate da virgola; elenco prodotti vuoto = tutti i prodotti. Nessun secr
 |---|---|
 | AC-01 | Dato 6.1 con flag acceso, su `preadvising.enrichment` esce `result` `OK` con i tre campi identici e nelle stesse posizioni |
 | AC-02 | Con flag spento nessuna verifica, nessuna metrica di compliance, campi propagati |
-| AC-03 | Dato 6.2, `result` `KO` e `description` `1320-zonos_account_key: Campo obbligatorio mancante (collo 1)`; span con `1320,1322` |
-| AC-04 | Account Key di 51 e 53 caratteri → `1321`; 52 (spazi compresi) → nessun errore. Multicollo con Account Key mancante solo sul secondo collo → `1320` con `(collo 2)` |
+| AC-03 | Dato 6.2, `result` `KO` e `description` `1320-Zonos Account Key: Campo obbligatorio mancante, collo 1`; span con `1320,1322` |
+| AC-04 | Account Key di 51 e 53 caratteri → `1321`; 52 (spazi compresi) → nessun errore. Multicollo con Account Key mancante solo sul secondo collo → `1320` con `, collo 2` |
 | AC-05 | Product ID mancante o blank → `1322` con collo e articolo; 256 caratteri → `1323`; 1 e 255 → nessun errore |
-| AC-06 | Più articoli senza Product ID → una sola descrizione con le occorrenze fra parentesi, separate da `"; "` |
+| AC-06 | Più articoli senza Product ID → una sola descrizione con le occorrenze dopo `, `, unite con ` | ` |
 | AC-07 | Spedizione non USA, solo documenti o prodotto fuori elenco → nessun errore; prodotto su `id_servizio` in elenco con `codice_prodotto` fuori elenco → soggetta |
 | AC-08 | Stesso messaggio di 6.2 su canale portale (`MYSDA`, `SDA_WS`, `INVIO_WEB`, `TFI`, `TWS`, `BNC`) → processo semplificato, nessun errore di compliance |
 | AC-09 | Verifica attiva sia in AutoProduttore sia in GenerazioneLdv; con errore di compliance i controlli successivi (tipo azzeramento, contrassegno…) non vengono eseguiti |
@@ -327,7 +332,7 @@ fase 1), AS-07 (assente = `null`).
 | LDV-AS-04 | Spedizione soggetta senza colli o senza articoli: nessun errore per i campi non verificabili, WARN | come il validatore (VAL-DA-05) | Poste |
 | LDV-AS-05 | `values_TEMPLATE` cert/prod non toccato: vale `false` | da valorizzare quando si accende | Diego |
 | LDV-AS-06 | Il ldv non è nell'HLD della fase 1: la verifica è a carico della stima dell'intervento 01 | da allineare con Poste (PA-10) | Diego |
-| LDV-AS-07 | La descrizione di `1321` ha già una parentesi, `(attesi 52 caratteri)`, e le occorrenze ne aggiungono una seconda | lasciato com'è; eventuale correzione: `lunghezza non valida, attesi 52 caratteri`, come per `1323` | Diego |
+| LDV-AS-07 | **Chiuso il 22-12-2026** (`2c1a9a3`): con il formato standard il testo è `Zonos Account Key: Lunghezza diversa da 52 caratteri, collo 1`, senza parentesi. Prima la descrizione aveva già `(attesi 52 caratteri)` e le occorrenze aggiungevano una seconda parentesi | risolto dal formato `Campo: descrizione, valore` | Diego |
 
 ## 12. Riferimenti
 

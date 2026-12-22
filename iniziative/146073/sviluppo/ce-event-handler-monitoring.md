@@ -1,6 +1,6 @@
 # `ce-event-handler-monitoring` — Documento funzionale per lo sviluppo (Compliance USA, fase 1)
 
-**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.3 · **Data**: 2026-12-03
+**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.4 · **Data**: 2026-12-22
 **Autrice**: Mary (analyst) · **Destinatario**: sviluppatore del monitoring (Amelia) e test manager
 **Intervento HLD**: 04 della fase 1 ("Adeguamento ce-dichiarato-monitoring, event store, bff"), stima TOW 1.2 di 0,40 per i tre servizi insieme; nel foglio Impatti "Adeguamento ce-dichiarato-monitoring", impatto M50
 **Repository**: `gitlab.alm.poste.it/CORRIERE-ESPRESSO/PREADVISING/ce-event-handler-monitoring` (in locale `gitposte/SDA/preadvising/ce-event-handler-monitoring`)
@@ -37,6 +37,12 @@ Etichette:
 > e `1321` con `(collo <n>)`, `1321` con due parentesi di seguito (LDV-AS-07), prefisso
 > `spedizione <k>` con più spedizioni, **un solo errore per messaggio**. Variante B con i due campi in
 > `ColloDTO`. **Nessuna modifica di codice** nella variante A: il verdetto non cambia.
+>
+> **Modifiche della 0.4 (2026-12-22).** Testi di `1320`…`1323` nel formato standard degli errori di
+> `ce-dichiarato-ldv` (`2c1a9a3`): `Campo: descrizione, valore`, occorrenze dopo `, ` unite con ` | `,
+> niente più parentesi (chiusa la doppia parentesi di `1321`, LDV-AS-07). Il `nomeCampoInErrore` diventa
+> il nome leggibile `Zonos Account Key` / `Zonos Product Id` invece di `zonos_account_key` /
+> `zonos_product_id`. **Nessuna modifica di codice**: il taglio al primo `:` non cambia.
 
 ---
 
@@ -134,23 +140,24 @@ Stima indicativa: tre campi in tre DTO, un metodo di mapping, test unitari in
 L'evento di scarto `ST_R0006` porta `eventData.errori`. Ogni voce diventa un `Errore` di ogni
 `Record` (cioè di ogni collo) della spedizione, con `esito` `KO`. Il ldv manda **un solo errore per
 messaggio**, il primo nell'ordine `1320`, `1321`, `1322`, `1323`: la mappa ha una sola voce. Testi come
-escono oggi [FATTO, `ce-dichiarato-ldv` `b3a7319`]:
+escono oggi [FATTO, `ce-dichiarato-ldv` `2c1a9a3`]:
 
 | `errori` (chiave: valore) | `codiceErrore` | `nomeCampoInErrore` | `descrizioneErrore` |
 |---|---|---|---|
-| `1320: zonos_account_key: Campo obbligatorio mancante (collo 1)` | `1320` | `zonos_account_key` | `Campo obbligatorio mancante (collo 1)` |
-| `1321: zonos_account_key: lunghezza non valida (attesi 52 caratteri) (collo 2)` | `1321` | `zonos_account_key` | `lunghezza non valida (attesi 52 caratteri) (collo 2)` |
-| `1322: zonos_product_id: Campo obbligatorio mancante (collo 1 articolo 2)` | `1322` | `zonos_product_id` | `Campo obbligatorio mancante (collo 1 articolo 2)` |
-| `1323: zonos_product_id: lunghezza non valida, attesi 1-255 caratteri (collo 2 articolo 1)` | `1323` | `zonos_product_id` | `lunghezza non valida, attesi 1-255 caratteri (collo 2 articolo 1)` |
-| `1322: zonos_product_id: Campo obbligatorio mancante (collo 1 articolo 1; collo 2 articolo 3)` | `1322` | `zonos_product_id` | `Campo obbligatorio mancante (collo 1 articolo 1; collo 2 articolo 3)` |
-| `1320: zonos_account_key: Campo obbligatorio mancante (spedizione 2 collo 1)` | `1320` | `zonos_account_key` | `Campo obbligatorio mancante (spedizione 2 collo 1)` |
+| `1320: Zonos Account Key: Campo obbligatorio mancante, collo 1` | `1320` | `Zonos Account Key` | `Campo obbligatorio mancante, collo 1` |
+| `1321: Zonos Account Key: Lunghezza diversa da 52 caratteri, collo 2` | `1321` | `Zonos Account Key` | `Lunghezza diversa da 52 caratteri, collo 2` |
+| `1322: Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 2` | `1322` | `Zonos Product Id` | `Campo obbligatorio mancante, collo 1 articolo 2` |
+| `1323: Zonos Product Id: Lunghezza superiore a 255 caratteri, collo 2 articolo 1` | `1323` | `Zonos Product Id` | `Lunghezza superiore a 255 caratteri, collo 2 articolo 1` |
+| `1322: Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 1 \| collo 2 articolo 3` | `1322` | `Zonos Product Id` | `Campo obbligatorio mancante, collo 1 articolo 1 \| collo 2 articolo 3` |
+| `1320: Zonos Account Key: Campo obbligatorio mancante, spedizione 2 collo 1` | `1320` | `Zonos Account Key` | `Campo obbligatorio mancante, spedizione 2 collo 1` |
 
 Il taglio al primo `:` è il comportamento di oggi e non cambia. Le descrizioni di `ce-dichiarato-ldv`
-(AS-03) mettono il nome del campo prima dei due punti e le occorrenze fra parentesi (il collo per
-`1320`/`1321`, collo e articolo per `1322`/`1323`, con il prefisso `spedizione <k>` se le spedizioni
-sono più di una): il "campo in errore" è quindi `zonos_account_key` o `zonos_product_id` e la
-descrizione contiene tutte le occorrenze (MON-02). La descrizione di `1321` oggi ha due parentesi di
-seguito; c'è una proposta di correzione aperta nel ldv (LDV-AS-07), che non tocca il monitoring. Inoltre ogni collo riceve tutti gli errori della
+(AS-03) seguono il formato standard `Campo: descrizione, valore`: il nome leggibile del campo prima dei
+due punti e le occorrenze dopo `, `, unite con ` | ` (il collo per `1320`/`1321`, collo e articolo per
+`1322`/`1323`, con il prefisso `spedizione <k>` se le spedizioni sono più di una): il "campo in errore"
+è quindi `Zonos Account Key` o `Zonos Product Id` e la descrizione contiene tutte le occorrenze
+(MON-02). Fino a `2c1a9a3` il campo era il nome tecnico (`zonos_account_key`, `zonos_product_id`) e le
+occorrenze stavano fra parentesi, separate da `"; "`. Inoltre ogni collo riceve tutti gli errori della
 spedizione, anche quelli di un altro collo: è il comportamento attuale per tutti gli errori.
 
 ## 5. Esempi [dati inventati]
@@ -192,8 +199,8 @@ Variante B: lo stesso `Record` con in più `"zonosAccountKey": "TESTACCOUNTKEY�
 
 ### 5.2 Scarto `ST_R0006` con Account Key corta e Product ID mancante
 
-Il ldv trova `1321` e `1322` ma manda solo il primo: `errori` = `{"1321": "zonos_account_key: lunghezza
-non valida (attesi 52 caratteri) (collo 1)"}`.
+Il ldv trova `1321` e `1322` ma manda solo il primo: `errori` = `{"1321": "Zonos Account Key: Lunghezza
+diversa da 52 caratteri, collo 1"}`.
 
 Uscita: un `Record` con `esito` `KO` e un `errore` come nella riga 2 della tabella 4.2 (con `collo 1`).
 Corretta l'Account Key e reinviato il preavviso, arriva lo scarto `1322` (riga 3).
@@ -218,8 +225,8 @@ Variante A: nessuna proprietà nuova, nessun cambio ai values. Variante B: nessu
 |---|---|
 | AC-01 | Dato l'evento 5.1, il messaggio su `PRE-ADV.MONITORAGGIO-CAMBIO-STATO` è uguale, campo per campo, a quello di un evento identico senza i tre campi |
 | AC-02 | Dato un evento con `zonos_account_key` di 52 caratteri, `zonos_declaration_id: null` e `zonos_product_id` di 255 caratteri, non ci sono eccezioni né incrementi di `business_monitoring_error_total` |
-| AC-03 | Dato l'evento 5.2, il `Record` ha `esito` `KO` e un solo `Errore` `1321` come nella tabella 4.2 (codice, campo `zonos_account_key`, descrizione con `(collo 1)`, `CLIENTE`, `BLOCCANTE`) |
-| AC-04 | Dato uno scarto con `1322` su più articoli (descrizioni concatenate con `"; "`), `nomeCampoInErrore` è `zonos_product_id` e `descrizioneErrore` contiene tutte le occorrenze (collo e articolo), senza eccezioni |
+| AC-03 | Dato l'evento 5.2, il `Record` ha `esito` `KO` e un solo `Errore` `1321` come nella tabella 4.2 (codice, campo `Zonos Account Key`, descrizione con `, collo 1`, `CLIENTE`, `BLOCCANTE`) |
+| AC-04 | Dato uno scarto con `1322` su più articoli (occorrenze unite con ` | `), `nomeCampoInErrore` è `Zonos Product Id` e `descrizioneErrore` contiene tutte le occorrenze (collo e articolo), senza eccezioni |
 | AC-05 | Dato uno scarto `1322` su una spedizione con due colli, entrambi i `Record` hanno l'errore |
 | AC-06 | Eventi non USA, `FILE` e storici producono gli stessi messaggi di prima (test esistenti verdi) |
 | AC-07 | Variante A: nessuna modifica a codice e values (diff vuoto). Variante B: AC-08…AC-10 |
@@ -238,10 +245,10 @@ di regressione. In variante A non si aggiungono test al repo; si verifica in svi
 |---|---|---|---|---|
 | TC-01 | integrato svil | evento 5.1 su `preadvising.evensource`, e lo stesso senza i campi | due messaggi in uscita uguali (a parte gli identificativi) | AC-01 |
 | TC-02 | integrato svil | campi alle lunghezze massime, `zonos_declaration_id: null` | nessun errore, metriche di errore ferme | AC-02 |
-| TC-03 | integrato svil | evento 5.2 (un solo errore, `1321` con due parentesi) | `Record` KO con l'`Errore` di 4.2 | AC-03 |
+| TC-03 | integrato svil | evento 5.2 (un solo errore, `1321`) | `Record` KO con l'`Errore` di 4.2 | AC-03 |
 | TC-04 | integrato svil | scarto `1322` concatenato, due colli | AC-04 e AC-05 | AC-04, AC-05 |
 | TC-05 | regressione | `mvn -o test` su `origin/develop` | 19 test verdi | AC-06 |
-| TC-06 | integrato svil, catena | preavviso USA da `preadvising.pre-enrichment` (AS-05), valido e con Account Key mancante su un collo, dopo i rilasci di validatore, `ce-dichiarato-ldv` (flag acceso), orchestratore e smistatore | stati `ST_R0002`/`ST_R0004` e scarto `ST_R0006` con `1320 (collo <n>)` arrivano alla console | AC-01, AC-03 |
+| TC-06 | integrato svil, catena | preavviso USA da `preadvising.pre-enrichment` (AS-05), valido e con Account Key mancante su un collo, dopo i rilasci di validatore, `ce-dichiarato-ldv` (flag acceso), orchestratore e smistatore | stati `ST_R0002`/`ST_R0004` e scarto `ST_R0006` con `1320` (`, collo <n>`) arrivano alla console | AC-01, AC-03 |
 | TC-07 | unit, solo variante B | `MacchinaStatiServiceTest`: 1 collo 2 articoli; 2 colli; nessun campo | AC-08…AC-10 | AC-08…AC-10 |
 
 ## 10. Assunzioni e domande aperte
@@ -251,7 +258,7 @@ Valgono AS-01…AS-06 di [analisi.md](../analisi.md). Nuove (Mary, 16-11):
 | ID | Assunzione o domanda | Default adottato | Da confermare con |
 |---|---|---|---|
 | MON-01 | L'HLD dice "propagazione dei nuovi campi sul topic" e il foglio Impatti cita il monitoring con impatto M50. Il topic del monitoring è `PRE-ADV.MONITORAGGIO-CAMBIO-STATO`, verso la console, e il suo contratto non ha dati di spedizione né di articolo. Il contratto della fase 1 (AS-01…AS-06) non lo cita. La console deve ricevere Account Key, Product ID e Declaration ID? Che cos'è M50? | variante A: nessun campo nuovo sul topic. Se sì, variante B (3.4) con nuova versione dell'ICD della console | Poste |
-| MON-02 | [DECISO 2026-11-16, testi decisi da Diego il 23-11] Le descrizioni degli errori di compliance (AS-03, oggi prodotte da `ce-dichiarato-ldv`) mettono il nome del campo prima dei due punti: `zonos_product_id: Campo obbligatorio mancante (collo 1 articolo 2; collo 2 articolo 3)`, `zonos_account_key: Campo obbligatorio mancante (collo 1)`. La console mostra quindi il campo in errore e tutte le occorrenze nella descrizione; un solo errore per messaggio | nessuna modifica al monitoring | — |
+| MON-02 | [DECISO 2026-11-16, testi decisi da Diego il 23-11] Le descrizioni degli errori di compliance (AS-03, oggi prodotte da `ce-dichiarato-ldv`) mettono il nome del campo prima dei due punti; dal 22-12 (`ce-dichiarato-ldv` `2c1a9a3`) nel formato standard `Campo: descrizione, valore`: `Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 2 \| collo 2 articolo 3`, `Zonos Account Key: Campo obbligatorio mancante, collo 1`. La console mostra quindi il campo in errore e tutte le occorrenze nella descrizione; un solo errore per messaggio | nessuna modifica al monitoring | — |
 | MON-03 | L'Account Key è un dato riservato? Il servizio logga l'evento intero | non riservata: nessuna modifica | Poste |
 | MON-04 | La stima di 0,40 dell'int. 04 copre tre servizi | quota monitoring = test di non regressione (A); la variante B non è stimata nell'HLD come modifica di DTO | Diego |
 

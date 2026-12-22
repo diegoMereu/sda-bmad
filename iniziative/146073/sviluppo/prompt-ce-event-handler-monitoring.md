@@ -10,6 +10,10 @@
 > Aggiornato il 2026-12-03 (versione 0.3 del documento): `zonos_account_key` e `zonos_declaration_id`
 > sul collo (decisione di Diego del 26-11); testi degli errori `1320`…`1323` come escono oggi dal ldv;
 > un solo errore per messaggio. Nessuna modifica di codice nella variante A.
+>
+> Aggiornato il 2026-12-22 (versione 0.4 del documento): testi degli errori `1320`…`1323` nel formato
+> standard del ldv `Campo: descrizione, valore` (`2c1a9a3`): nome campo leggibile, occorrenze dopo `, `
+> unite con ` | `, niente parentesi; chiusa la doppia parentesi di `1321` (LDV-AS-07).
 
 ---
 
@@ -21,9 +25,10 @@ fase 1**: il preavviso porta `zonos_account_key` (ogni `spedizione[].collo[]`, u
 predisposto per la fase 2, fuori dall'ICD v13). I due campi del collo erano sulla spedizione fino al
 26-11 (decisione di Diego: la LDV sta sul collo). `ce-dichiarato-ldv` (processo normale; fino al 25-11
 era il validatore) aggiunge quattro errori nuovi, **uno per messaggio** (il primo in ordine di codice):
-`1320 zonos_account_key: Campo obbligatorio mancante (collo <n>)`, `1321 zonos_account_key: lunghezza
-non valida (attesi 52 caratteri) (collo <n>)` (oggi con due parentesi di seguito, proposta di
-correzione LDV-AS-07), `1322`/`1323` su `zonos_product_id` con `(collo <n> articolo <pos>)`; con più
+`1320 Zonos Account Key: Campo obbligatorio mancante, collo <n>`, `1321 Zonos Account Key: Lunghezza
+diversa da 52 caratteri, collo <n>`, `1322 Zonos Product Id: Campo obbligatorio mancante, collo <n>
+articolo <pos>`, `1323 Zonos Product Id: Lunghezza superiore a 255 caratteri, collo <n> articolo <pos>`
+(formato standard `Campo: descrizione, valore`, più occorrenze unite con ` | `); con più
 spedizioni le occorrenze hanno il prefisso `spedizione <k>`. Sui flussi `PDB_*` ed `EUD_*` la verifica
 la fa BEP (errori 100/101). L'HLD, intervento 04, chiede di adeguare monitoring,
 event store e bff per "ricevere e propagare i nuovi campi sul topic"; il foglio Impatti cita

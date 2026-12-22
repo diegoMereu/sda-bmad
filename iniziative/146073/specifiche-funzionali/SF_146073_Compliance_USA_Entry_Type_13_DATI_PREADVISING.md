@@ -8,7 +8,7 @@ Codice Iniziativa: 146073
 |---|---|---|
 | *Verificato da* | *:* |  |
 | *Approvato da* | *:* |  |
-| *Versione* | *:* | *0.6* |
+| *Versione* | *:* | *0.7* |
 | *Distribuito a* | *:* | *DTO/IT/BASSPDCB/IT AS COR ESPR* |
 
 **Revisioni**
@@ -21,6 +21,7 @@ Codice Iniziativa: 146073
 | 01/12/2026 | 0.4 | Bozza | Nuova sezione Invio verso BEP (ICD BEP canale file v2.6 e web service v2.2, errori 100/101); verifica sui flussi PDB a carico di BEP, Open Point 1 riformulato; Account Key e Declaration ID sul collo; ce-dichiarato-ldv-pdb e ce-dichiarato-ldv-pdb-sync fra i sistemi impattati; ICD BEP negli allegati | ACN |
 | 03/12/2026 | 0.5 | Bozza | Livelli dei campi (Account Key e Declaration ID sul collo, Product ID sull'articolo); acquisizione PDB da ANAG_LDV sviluppata, PDW secondo il nuovo tracciato InvioPreWeb, ILP aperto (Open Point 1); nuove colonne zonos_accountkey e zonos_productid su sew_spedizioni_work, cli_dati_stampa_tf e sew_spedizioni_poste_extender (Open Point 3); occorrenze degli errori 1320-1323; percorso productId verso BEP; nuovo HLD fase 1, ICD preadvising v13 e tracciato InvioPreWeb negli allegati | ACN |
 | 09/12/2026 | 0.6 | Bozza | Tabelle Poste: Account Key in sew_spedizioni_poste_extender, Product ID su ogni riga articolo di sew_spedizioni_poste_inter e prtn_articolo; Open Point 3 limitato alle tabelle SDA, nuovi Open Point 4 (colonne su sew_spedizioni_poste_inter e prtn_articolo) e 5 (Product ID dei preavvisi PDW nelle tabelle Poste) | ACN |
+| 22/12/2026 | 0.7 | Bozza | Descrizioni degli errori 1320-1323 nel formato standard Campo: descrizione, valore (nome leggibile del campo, occorrenze dopo la virgola, più occorrenze separate da \|) | ACN |
 
 # Introduzione
 
@@ -201,14 +202,14 @@ Sulle spedizioni soggette vengono controllate solo presenza e lunghezza dei due 
 
 | **Codice** | **Controllo** | **Descrizione dell'errore** |
 |---|---|---|
-| 1320 | zonos_account_key mancante su un collo | zonos_account_key: Campo obbligatorio mancante |
-| 1321 | zonos_account_key di lunghezza diversa da 52 caratteri su un collo | zonos_account_key: lunghezza non valida (attesi 52 caratteri) |
-| 1322 | zonos_product_id mancante su un articolo | zonos_product_id: Campo obbligatorio mancante (collo <n> articolo <posizione>) |
-| 1323 | zonos_product_id più lungo di 255 caratteri | zonos_product_id: lunghezza non valida, attesi 1-255 caratteri (collo <n> articolo <posizione>) |
+| 1320 | zonos_account_key mancante su un collo | Zonos Account Key: Campo obbligatorio mancante, collo <n> |
+| 1321 | zonos_account_key di lunghezza diversa da 52 caratteri su un collo | Zonos Account Key: Lunghezza diversa da 52 caratteri, collo <n> |
+| 1322 | zonos_product_id mancante su un articolo | Zonos Product Id: Campo obbligatorio mancante, collo <n> articolo <posizione> |
+| 1323 | zonos_product_id più lungo di 255 caratteri | Zonos Product Id: Lunghezza superiore a 255 caratteri, collo <n> articolo <posizione> |
 
 Tabella 4: Errori della verifica Compliance USA
 
-Il nome del campo precede sempre i due punti, perché la console di monitoraggio legge così il campo in errore. La descrizione riporta sempre fra parentesi le occorrenze dell'errore. Per l'Account Key indica il collo (numero d'ordine, da 1), per esempio 1320-zonos_account_key: Campo obbligatorio mancante (collo 1). Per il Product ID indica il collo e la posizione dell'articolo (se assente, il numero d'ordine dell'articolo preceduto da #), per esempio 1322-zonos_product_id: Campo obbligatorio mancante (collo 1 articolo 2). Se il preavviso contiene più spedizioni, l'occorrenza indica anche la spedizione, per esempio 1320-zonos_account_key: Campo obbligatorio mancante (spedizione 2 collo 1). Più occorrenze dello stesso errore vengono elencate nella stessa descrizione, separate da punto e virgola, per esempio (collo 1 articolo 2; collo 2 articolo #1). Il preavviso viene scartato con un solo errore, il primo in ordine di codice, come per gli altri controlli di ce-dichiarato-ldv. Le descrizioni non riportano mai i valori dei campi.
+Le descrizioni seguono il formato standard degli errori di ce-dichiarato-ldv, Campo: descrizione, valore. Il nome del campo precede sempre i due punti, perché la console di monitoraggio legge così il campo in errore (Zonos Account Key o Zonos Product Id). Dopo la virgola la descrizione riporta le occorrenze dell'errore, senza virgolette. Per l'Account Key indica il collo (numero d'ordine, da 1), per esempio 1320-Zonos Account Key: Campo obbligatorio mancante, collo 1. Per il Product ID indica il collo e la posizione dell'articolo (se assente, il numero d'ordine dell'articolo preceduto da #), per esempio 1322-Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 2. Se il preavviso contiene più spedizioni, l'occorrenza indica anche la spedizione, per esempio 1320-Zonos Account Key: Campo obbligatorio mancante, spedizione 2 collo 1. Più occorrenze dello stesso errore vengono elencate nella stessa descrizione, separate da |, per esempio 1322-Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 2 | collo 2 articolo #1. Il preavviso viene scartato con un solo errore, il primo in ordine di codice, come per gli altri controlli di ce-dichiarato-ldv. Le descrizioni non riportano mai i valori dei campi.
 
 ### Esiti
 

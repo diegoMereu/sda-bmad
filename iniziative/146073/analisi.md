@@ -1,5 +1,9 @@
 # 146073 — Compliance USA Entry Type 13: nuovi campi e controlli sul preadvising — analisi
 
+Versione 0.10 del 2026-12-22. **Modifiche della 0.10** [FATTO, `ce-dichiarato-ldv` `2c1a9a3`]: testi
+degli errori `1320`…`1323` nel formato standard `Campo: descrizione, valore` (nome del campo leggibile,
+occorrenze dopo `, `, più occorrenze unite con ` | `); chiuso PA-17 (doppia parentesi di `1321`).
+
 Versione 0.9 del 2026-12-09. **Modifiche della 0.9** [DECISO, Diego 2026-12-09;
 `poste-ldv-preadv-consumer` `5127751`]: nel consumer Poste il Product ID **non va più sull'extender**;
 `sew_spedizioni_poste_extender` riceve solo `zonos_accountkey`, mentre `zonos_productid` va su ogni riga
@@ -180,16 +184,18 @@ messaggio**, come per le altre sue verifiche: il primo nell'ordine `1320`, `1321
 con le sue occorrenze, riportato come `result` `KO` e `description` `<codice>-<descrizione>`;
 l'orchestratore lo trasforma nella mappa degli errori dell'evento `PREADVISING_PARZIALE_E_BLOCCATO`.
 Il cliente vede quindi `1322` solo dopo aver corretto `1320`.
-Il nome del campo sta sempre prima dei due punti, perché il monitoring legge così il
-"campo in errore". Le occorrenze di più articoli si elencano fra parentesi, separate da
-`"; "`: la mappa degli errori ha una sola voce per codice.
+Formato standard degli errori del ldv (`2c1a9a3`, 22-12): `Campo: descrizione, valore`. Il nome
+leggibile del campo sta sempre prima dei due punti, perché il monitoring legge così il
+"campo in errore"; dopo `, ` le occorrenze (il collo, oppure collo e articolo, con il prefisso
+`spedizione <k>` se le spedizioni sono più di una), senza virgolette e unite con ` | ` se più di una:
+la mappa degli errori ha una sola voce per codice.
 
 | Codice | Errore | Descrizione |
 |---|---|---|
-| `1320` | Account Key assente | `zonos_account_key: Campo obbligatorio mancante` |
-| `1321` | Account Key di lunghezza diversa da 52 | `zonos_account_key: lunghezza non valida (attesi 52 caratteri)` |
-| `1322` | Product ID assente | `zonos_product_id: Campo obbligatorio mancante (collo <n> articolo <posizione>; ...)` |
-| `1323` | Product ID più lungo di 255 | `zonos_product_id: lunghezza non valida, attesi 1-255 caratteri (collo <n> articolo <posizione>; ...)` |
+| `1320` | Account Key assente | `Zonos Account Key: Campo obbligatorio mancante, collo <n> \| ...` |
+| `1321` | Account Key di lunghezza diversa da 52 | `Zonos Account Key: Lunghezza diversa da 52 caratteri, collo <n> \| ...` |
+| `1322` | Product ID assente | `Zonos Product Id: Campo obbligatorio mancante, collo <n> articolo <posizione> \| ...` |
+| `1323` | Product ID più lungo di 255 | `Zonos Product Id: Lunghezza superiore a 255 caratteri, collo <n> articolo <posizione> \| ...` |
 
 **AS-04, SEW** [FATTO, colonne create dal DBA con i nomi decisi dal cliente; superano la DDL 0.3 con
 le colonne `zonos_*` decise il 23 e 24-11]:
@@ -446,7 +452,7 @@ Ci sono anche due punti da chiarire nel contenuto:
 | PA-14 | **Chiuso il 2026-12-01 (Diego): la verifica sui flussi PDB la fa BEP** con gli errori 100/101; la catena propaga e invia i campi. Testo originale: regola di compliance per i flussi PDB (PDB, PDW, ILP, EUD): la verifica è nel processo normale di `ce-dichiarato-ldv` (flussi SDA) e sui flussi PDB non si fa; il validatore propaga i campi senza controlli. Servono da Poste le informazioni sui flussi PDB (quali spedizioni sono soggette, su quale campo prodotto, es. `id_servizio`) e il punto della catena dove verificarli (`ce-dichiarato-ldv-pdb`?). Va nel punto 2 della fase 1 | Punto 2 |
 | PA-15 | **Nuovo (03-12).** Regola del Product ID nelle tabelle SEW con una riga per LDV: oggi il primo `zonos_product_id` valorizzato del collo (assunzione); alternativa proposta a Diego, tutti i valori separati da `\|` (servirebbe una colonna più lunga). **Dal 09-12 non riguarda più il consumer Poste** (una riga per articolo su inter e `prtn_articolo`, Diego) | Consumer SDA, producer (SF, Open Point 3) |
 | PA-16 | **Nuovo (03-12).** PDW: obbligatorietà dei tre campi e ordine degli articoli in `PRODUCT_ID`; valore dichiarato solo sul primo articolo (da confermare con Diego) | Adapter (SF, Open Point 1) |
-| PA-17 | **Nuovo (03-12).** Testo di `1321`: contiene già `(attesi 52 caratteri)` e le occorrenze aggiungono una seconda parentesi; possibile correzione `lunghezza non valida, attesi 52 caratteri`, come `1323` (LDV-AS-07) | `ce-dichiarato-ldv` |
+| PA-17 | **Chiuso il 22-12-2026** (`ce-dichiarato-ldv` `2c1a9a3`): con il formato standard `Campo: descrizione, valore` il testo di `1321` è `Zonos Account Key: Lunghezza diversa da 52 caratteri, collo 1`, senza parentesi. Testo originale: la descrizione conteneva già `(attesi 52 caratteri)` e le occorrenze aggiungevano una seconda parentesi (LDV-AS-07) | `ce-dichiarato-ldv` |
 | PA-18 | **Nuovo (03-12).** Tipi, lunghezze e default delle colonne create dal DBA (presunto `DEFAULT ''`) | Consumer SDA e Poste, producer |
 | PA-19 | **Nuovo (03-12).** Codici prodotto della regola: numerici (`456`…`516`) o di tre lettere? Va chiarito prima di accendere `COMPLIANCE_USA_ABILITATA` nel ldv (vedi anche PA-12) | `ce-dichiarato-ldv` (configurazione) |
 | PA-20 | **Nuovo (09-12).** Colonna `zonos_productid` su `sew_spedizioni_poste_inter` e `prtn_articolo`: nome assunto come gli altri del DBA, da creare o confermare dal DBA, tipo non noto (almeno 255). Senza la colonna l'INSERT di un articolo con Product ID va in errore: la DDL precede il rilascio. La colonna già creata sull'extender non è più scritta | Consumer Poste (SWP-12, SWP-13) |

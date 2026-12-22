@@ -10,6 +10,11 @@
 > Aggiornato il 2026-12-03 (versione 0.3 del documento): `zonos_account_key` e `zonos_declaration_id`
 > sul collo (decisione di Diego del 26-11) nei servizi che pubblicano l'evento; errori `1320`…`1323`
 > di `ce-dichiarato-ldv` con le occorrenze per collo, uno per messaggio. Nessuna modifica di codice.
+>
+> Aggiornato il 2026-12-22 (versione 0.4 del documento): testi degli errori `1320`…`1323` nel formato
+> standard del ldv `Campo: descrizione, valore` (`2c1a9a3`), per esempio
+> `Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 2`; niente parentesi. Nessuna
+> modifica di codice.
 
 ---
 

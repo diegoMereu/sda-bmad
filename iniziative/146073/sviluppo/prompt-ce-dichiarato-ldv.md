@@ -6,6 +6,12 @@
 >
 > Creato il 2026-11-25, dopo la decisione di Diego di spostare la verifica Compliance USA dal
 > validatore al ldv.
+>
+> Aggiornato il 2026-12-22 (versione 0.3 del documento): testi di `1320`…`1323` nel formato standard
+> degli errori del ldv, `Campo: descrizione, valore` (commit `2c1a9a3`): `Zonos Account Key: Campo
+> obbligatorio mancante, collo 1 | collo 2`, `Zonos Account Key: Lunghezza diversa da 52 caratteri,
+> collo 1`, `Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 2`, `Zonos Product Id:
+> Lunghezza superiore a 255 caratteri, collo 1 articolo 3`; chiuso LDV-AS-07.
 
 ---
 
@@ -33,7 +39,8 @@ Stato del codice: commit `1bd3517` su `develop` del ldv. Il documento descrive q
   toccato;
 - regola identica a quella del validatore (tipo merce non documenti, destinatario USA, prodotto
   456-459/515/516 su `codice_prodotto` o `id_servizio`; trim e maiuscole; elenco vuoto = tutti);
-  errori `1320`…`1323` con le descrizioni di AS-03 e le occorrenze fra parentesi;
+  errori `1320`…`1323` con le descrizioni di AS-03 nel formato `Campo: descrizione, valore` (occorrenze
+  dopo `, `, unite con ` | `; `2c1a9a3`);
 - aggancio **solo nel processo normale**, in `ProcessLdvService.doProcessEvento` subito dopo
   `assegnaLdv`, per AutoProduttore (IS) e GenerazioneLdv (IF/IE); non nel processo semplificato dei
   portali;

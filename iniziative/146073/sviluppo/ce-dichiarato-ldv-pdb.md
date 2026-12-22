@@ -144,7 +144,8 @@ Esempio: `BEP:100-zonos_account_key: Dati obbligatori mancanti: accountKey (obbl
 spedizioni merce verso USA)`. L'orchestratore separa al primo `-` (chiave `BEP:100`), il monitoring al
 primo `:` (campo `zonos_account_key`, descrizione con il testo BEP intero, compreso `articolo <n>`).
 L'esito del preavviso è uno scarto come gli altri errori BEP (`PREADVISING_PARZIALE_E_BLOCCATO`). I
-nomi dei campi sono quelli del tracciato, come negli errori `1320`…`1323` di `ce-dichiarato-ldv`.
+nomi dei campi sono quelli del tracciato (gli errori `1320`…`1323` di `ce-dichiarato-ldv` usano invece,
+dal 22-12, i nomi leggibili `Zonos Account Key` / `Zonos Product Id`, commit `2c1a9a3`).
 
 ### 5.6 Nomi `costCenterCode` e `fileRecordOrder`
 

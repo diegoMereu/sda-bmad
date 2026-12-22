@@ -1,6 +1,6 @@
 # `ce-event-handler-event-store` — Documento funzionale per lo sviluppo (Compliance USA, fase 1)
 
-**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.3 · **Data**: 2026-12-03
+**Iniziativa**: 146073 — Compliance USA Entry Type 13 (AP-00988 Corriere Espresso / PK-03089 ce-dichiarato) · **Versione**: 0.4 · **Data**: 2026-12-22
 **Autrice**: Mary (analyst) · **Destinatario**: sviluppatore dell'event store (Amelia) e test manager
 **Intervento HLD**: 04 della fase 1 ("Adeguamento ce-dichiarato-monitoring, event store, bff"), stima TOW 1.2 di 0,40 per i tre servizi insieme
 **Repository**: `gitlab.alm.poste.it/CORRIERE-ESPRESSO/PREADVISING/ce-event-handler-event-store` (in locale `gitposte/SDA/preadvising/ce-event-handler-event-store`)
@@ -32,6 +32,11 @@ Etichette:
 > pubblicano l'evento (validatore `08955e6`, orchestratore `5a62549`, smistatore `b03bdac`). Percorsi,
 > esempi e criteri aggiornati. Gli errori `1320`…`1323` di `ce-dichiarato-ldv` arrivano come gli altri,
 > uno per messaggio, con le occorrenze per collo. **Nessuna modifica di codice**: il verdetto non cambia.
+>
+> **Modifiche della 0.4 (2026-12-22).** Testi di `1320`…`1323` nel formato standard degli errori di
+> `ce-dichiarato-ldv` (`2c1a9a3`): `Campo: descrizione, valore`, con il nome leggibile del campo e le
+> occorrenze dopo `, ` unite con ` | `; niente più parentesi (chiusa la doppia parentesi di `1321`,
+> LDV-AS-07). L'event store salva la mappa `errori` così com'è: **nessuna modifica di codice**.
 
 ---
 
@@ -189,15 +194,15 @@ sul suo articolo.
 
 ### 5.2 Scarto `ST_R0006` per Product ID mancante
 
-`eventData.errori` = `{"1322": "zonos_product_id: Campo obbligatorio mancante (collo 1 articolo 2)"}` (codice di
+`eventData.errori` = `{"1322": "Zonos Product Id: Campo obbligatorio mancante, collo 1 articolo 2"}` (codice di
 `ce-dichiarato-ldv`, mandato dall'orchestratore con lo stato `PREADVISING_PARZIALE_E_BLOCCATO`), il secondo articolo senza `zonos_product_id`. Si salva com'è: l'articolo senza `zonos_product_id`
 resta senza la chiave.
 
 Il ldv manda **un solo errore per messaggio** (il primo nell'ordine `1320`…`1323`). Per l'Account Key
-le occorrenze indicano il collo, `1320` → `zonos_account_key: Campo obbligatorio mancante (collo 1)`;
-il testo di `1321` oggi esce con due parentesi di seguito, `lunghezza non valida (attesi 52 caratteri)
-(collo 1)` (proposta di correzione aperta, LDV-AS-07). Con più spedizioni le occorrenze hanno il
-prefisso `spedizione <k>`. L'event store salva la mappa `errori` così com'è in tutti i casi.
+le occorrenze indicano il collo, `1320` → `Zonos Account Key: Campo obbligatorio mancante, collo 1`;
+`1321` → `Zonos Account Key: Lunghezza diversa da 52 caratteri, collo 1` (formato standard
+`Campo: descrizione, valore` del ldv, `2c1a9a3`; più occorrenze unite con ` | `). Con più spedizioni le
+occorrenze hanno il prefisso `spedizione <k>`. L'event store salva la mappa `errori` così com'è in tutti i casi.
 
 ### 5.3 Spedizione non USA
 
@@ -227,7 +232,7 @@ Nessuna proprietà nuova, nessun cambio ai values (`.helm`, `deploy-svil`, `depl
 | AC-02 | Nello stesso documento `articolo[0].zonos_product_id` = `PRD-TEST-0001` e `articolo[1].zonos_product_id` = `PRD-TEST-0002`: nessuno spostamento né accorpamento |
 | AC-03 | `zonos_declaration_id` è `null` o assente nel documento; nessun errore nei log |
 | AC-04 | Con due colli con Account Key diverse e tre articoli ciascuno, ogni `zonos_account_key` è sul collo di partenza e ogni `zonos_product_id` sull'articolo di partenza; un `zonos_product_id` di 255 caratteri è salvato intero |
-| AC-05 | L'evento 5.2 (articolo senza `zonos_product_id`) si salva senza la chiave sull'articolo e con `errori` invariato; lo stesso per uno scarto `1320`/`1321` con l'occorrenza `(collo <n>)` |
+| AC-05 | L'evento 5.2 (articolo senza `zonos_product_id`) si salva senza la chiave sull'articolo e con `errori` invariato; lo stesso per uno scarto `1320`/`1321` con l'occorrenza `, collo <n>` |
 | AC-06 | L'evento 5.3 (non USA) e un evento `file` si salvano come prima: confronto con un evento equivalente salvato da `94bb901` senza i campi |
 | AC-07 | Il BFF legge con `EventStoreEntry` sia un documento della fase 1 sia uno storico, senza errori |
 | AC-08 | Nessuna modifica a codice, values, topic, collection, metriche (diff vuoto sul repo) |
@@ -244,7 +249,7 @@ test al repo se non emerge una modifica: le verifiche si fanno in svil. Regole d
 | TC-01 | integrato svil | evento 5.1 iniettato su `preadvising.evensource` | documento in `event_store` con i tre campi al posto giusto | AC-01, AC-02 |
 | TC-02 | integrato svil | 2 colli con Account Key diverse × 3 articoli, `zonos_product_id` di 1 e di 255 caratteri | cardinalità e valori invariati, ogni Account Key sul suo collo | AC-04 |
 | TC-03 | integrato svil | evento con `zonos_declaration_id: null` e uno senza la chiave | `null` o assente (annotare quale), nessun errore | AC-03 |
-| TC-04 | integrato svil | evento 5.2; scarto `1320` con `(collo 2)` | articolo senza chiave, `errori` invariato | AC-05 |
+| TC-04 | integrato svil | evento 5.2; scarto `1320` con `, collo 2` | articolo senza chiave, `errori` invariato | AC-05 |
 | TC-05 | regressione svil | evento non USA, evento `file` | come prima | AC-06 |
 | TC-06 | integrato svil, catena | preavviso USA vero da `preadvising.pre-enrichment` (AS-05), dopo i rilasci di validatore, orchestratore e smistatore | gli eventi `ST_R0002` e `ST_R0004` di quell'`aggregateId` hanno i campi in `event_store` | AC-01, AC-02 |
 | TC-07 | integrato svil | lettura dal BFF dei documenti di TC-01 e di un evento storico | nessun errore, campi presenti dove c'erano | AC-07 |

@@ -1,6 +1,6 @@
 # 146073 — Compliance USA Entry Type 13 — nuovi campi e controlli sul preadvising
 
-**Data**: 2026-12-09 · **Stato**: in_corso · **Semaforo**: 🟡
+**Data**: 2026-12-22 · **Stato**: in_corso · **Semaforo**: 🟡
 **Owner cliente**: da definire · **PRJ**: da assegnare
 
 ## In una riga
@@ -17,6 +17,7 @@ collaudo ldv, bff, `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, consumer 
 - 2026-12-03 — Adapter su `develop`: PDB da ANAG_LDV (`7c85f38`, `09bb240`), PDW dal nuovo tracciato InvioPreWeb (`6f026ee`: `PRODUCT_ID` diviso sul `|`, un articolo per ID), valori zonos mascherati nei log. ILP aperto.
 - 2026-12-03 — Nuovo HLD fase 1 (interventi 01-17 per Accenture 10-17; nel nome 146023 è un refuso). SF 0.5 e DP 0.4 aggiornati; funzionali di consumer, producer, adapter e DDL riallineati, analisi 0.8.
 - 2026-12-09 — `poste-ldv-preadv-consumer` `5127751` su `develop`: extender solo `ZONOS_ACCOUNTKEY`; `ZONOS_PRODUCTID` su ogni riga articolo di `SEW_SPEDIZIONI_POSTE_INTER` (non sullo scarto inter) e `PRTN_ARTICOLO`, col valore dell'articolo (`ColonneZonosTest` 15 OK). Funzionale 0.4, DDL 0.5, analisi 0.9, SF 0.6 e DP 0.5 aggiornati.
+- 2026-12-22 — `ce-dichiarato-ldv` `2c1a9a3` su `develop`: errori `1320`…`1323` nel formato standard `Campo: descrizione, valore` (es. `Zonos Account Key: Lunghezza diversa da 52 caratteri, collo 1`); chiusa la doppia parentesi di `1321` (PA-17). Analisi 0.10, funzionali ldv 0.3, event store e monitoring 0.4, SF 0.7 aggiornati; in console il campo in errore è ora `Zonos Account Key` / `Zonos Product Id`.
 
 ## Prossimi passi
 - Rilascio in collaudo di ldv, bff, `ldv-pdb`, `ldv-pdb-sync`, `sda-ldv-preadv-consumer` (dopo build in Eclipse), `poste-ldv-preadv-consumer` — Diego — da pianificare
@@ -37,7 +38,6 @@ collaudo ldv, bff, `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, consumer 
 - 🟡 `sda-ldv-preadv-consumer` mai compilato con le librerie reali (jar di `L:`).
 - 🟡 Due commit non pushati di Diego sull'adapter con possibile conflitto su `PdwMapper`.
 - 🟡 La verifica gira solo nel processo normale del ldv (IF, IS, IE); PDB la fa BEP; portali, web service e ILP senza verifica. Un solo errore per messaggio.
-- 🟡 Testo di `1321` con doppia parentesi (`attesi 52 caratteri` più le occorrenze): da correggere o confermare.
 
 ## Serve dal cliente
 - ILP: nomi e livello di Account Key e Product ID nel messaggio sorgente.
@@ -58,3 +58,4 @@ collaudo ldv, bff, `ldv-pdb`, `ldv-pdb-sync`, consumer SDA e producer, consumer 
 - 2026-12-01 — Sui canali PDB la verifica la fa BEP (errori 100/101); l'invio di `accountKey` e `productId` a BEP entra nello sviluppo (Diego).
 - 2026-12-03 — Colonne SEW quelle create dal DBA con i nomi del cliente (`zonos_accountkey`, `zonos_productid`), nessuna per il Declaration ID; `sda-ldv-preadv-consumer` su `develop`.
 - 2026-12-09 — Consumer Poste: Product ID non più sull'extender (solo Account Key), ma su ogni riga articolo di `sew_spedizioni_poste_inter` e `prtn_articolo`; consumer SDA e producer invariati (Diego).
+- 2026-12-22 — Errori di `ce-dichiarato-ldv` nel formato standard `Campo: descrizione, valore`, anche `1320`…`1323` (Diego).
