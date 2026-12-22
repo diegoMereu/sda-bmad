@@ -19,7 +19,7 @@ preadvising.pre-enrichment -> ce-dichiarato-validatore -> preadvising.enrichment
 | Servizio | Cosa fa |
 |---|---|
 | `ce-dichiarato-builder` | Riceve i file dei clienti (`preadvising.file.upload`), li converte nel tracciato unico ICD, pubblica gli eventi di stato del file. Configurazione per cliente in `docstructureconfigs/client/` (es. il cliente fisso del flusso EUD a file) |
-| `ce-dichiarato-validatore` | Validazione del tracciato con regole Drools, handler per famiglia di canale (`PdbChannel`, `PdbPreadvisingHandler`, `SdaFlussoHandler`). Un canale non riconosciuto finisce nel flusso SDA di default (errore 143 "cliente non configurato") |
+| `ce-dichiarato-validatore` | Validazione del tracciato con regole Drools, handler per famiglia di canale (`PdbChannel`, `PdbPreadvisingHandler`, `SdaFlussoHandler`). Elenchi di canali per flusso in configurazione (`CANALI_SDA` IS,IF,IE; `CANALI_TFI`; `CANALI_PDB`; `CANALI_TUP` TUP,OMP,RTZ; `ID_CANALI`). Dal 22/12/2026 nessun flusso di default: un canale in nessun elenco si scarta con errore 400 "canale non configurato" |
 | `ce-dichiarato-orchestratore` | Decide i passi per canale in `application.yaml` (sezione dei canali con l'elenco dei `nome:`) e in `CANALI_PDB` di `OrchestratoreService` |
 | `ce-dichiarato-ldv-pdb` | Crea la LDV su BEP/PDB (`preadvising.enrichment.pdb`). Il canale BEP si ricava in `BepChannel.fromCanale` (toglie i prefissi `PDB_` ed `EUD_`) |
 | `ce-dichiarato-ldv-pdb-sync` | Variante sincrona verso PDB `waybillCreate` (`preadvising.enrichment.bepsync`). Progetto distinto da `ce-dichiarato-ldv-pdb` |
@@ -52,7 +52,7 @@ Nota su `ce-vendite`: `configurazione-postazione-da-seme` cerca anche in `sfa_po
 
 Va toccato in tutti questi punti, altrimenti il messaggio si ferma a metà catena:
 
-1. **validatore**: enum dei canali (`PdbChannel` o equivalente), handler, regole Drools che citano i canali;
+1. **validatore**: elenco del flusso in configurazione (`CANALI_SDA`/`TFI`/`PDB`/`TUP`) o `PdbChannel`, regole Drools che citano i canali. Senza, il canale si scarta con 400;
 2. **orchestratore**: passi del canale in `application.yaml`, `CANALI_PDB`;
 3. **ldv-pdb / ldv-pdb-sync**: conversione nel canale BEP (`BepChannel`);
 4. **smistatore**: `CANALI_POSTE` (values svil, coll, `.helm`, `application*.yaml`, default nel codice), `CANALI_ESCLUSI_PALMARI`, elenchi in `MacchinaStatiService` e `TraceUtil`;
